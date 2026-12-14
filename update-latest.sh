@@ -4,6 +4,7 @@ umask 022
 
 # Configure this to the root-owned Git checkout used as the update source.
 SOURCE=/opt/klimdagboek-source
+BRANCH=coach-en-workouts
 cd "$SOURCE"
 
 exec 9>/var/lock/klimdagboek-update.lock
@@ -14,6 +15,6 @@ if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
   exit 1
 fi
 
-git fetch origin main
-git switch --detach origin/main
+git fetch origin "$BRANCH"
+git switch --detach "origin/$BRANCH"
 exec bash "$SOURCE/update.sh"

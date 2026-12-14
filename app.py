@@ -5,7 +5,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, boardsesh, database
+import ai, boardsesh, database, oefeningen, onderzoek
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -17,7 +17,7 @@ DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "
 FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
           "gevoel", "slaap_uren", "pijn", "notities",
           "start_tijd", "eind_tijd", "slaap_van", "slaap_tot", "blokken",
-          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen"]
+          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets"]
 BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
            ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
 
@@ -230,6 +230,30 @@ def boulder_list():
     return json.dumps(items[:200]) if items else None
 
 
+def workout_list():
+    """De gekozen oefeningen: reps of tijd, met gewicht."""
+    def num(text, low, high, kind=int):
+        try:
+            value = kind(text.strip().replace(",", "."))
+        except ValueError:
+            return None
+        return value if low <= value <= high else None
+
+    names = ("set_oefening", "set_eigen", "set_modus", "set_sets", "set_reps", "set_sec", "set_kg")
+    out = []
+    for name, own, mode, sets, reps, sec, kg in list(zip(*(request.form.getlist(n) for n in names)))[:60]:
+        name = (own if name == "__eigen" else name).strip()[:80]
+        if not name:
+            continue
+        item = {"naam": name, "sets": num(sets, 1, 100), "kg": num(kg, -200, 500, float)}
+        if mode == "tijd":
+            item["sec"] = num(sec, 1, 7200)
+        else:
+            item["reps"] = num(reps, 1, 1000)
+        out.append(item)
+    return json.dumps(out) if out else None
+
+
 def form_values(old=None):
     d = parse_date(request.form.get("datum"))
     kind = request.form.get("type")
@@ -261,7 +285,7 @@ def form_values(old=None):
             stars("gevoel"), sleep, text("pijn"), text("notities"),
             start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,
             text("cafeine"), text("eten_voor"), text("eten_na"), stars("plezier"), boulder_list(),
-            number("gewicht", 20, 250, float), text("supplementen")]
+            number("gewicht", 20, 250, float), text("supplementen"), workout_list()]
 
 
 def month_data(year, month, per_day):
@@ -325,7 +349,8 @@ def index():
     return render_template(
         "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
-        show_form=show_form, climbs=climbs, heeft_ai=bool(ai.available(ai.load(DB_PATH))))
+        show_form=show_form, climbs=climbs,
+        oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
 
 
 @app.get("/maanden")
@@ -426,6 +451,18 @@ def diary_text(weeks):
 @app.get("/ai")
 def coach():
     return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)))
+
+
+@app.get("/onderzoek")
+def research():
+    return render_template("onderzoek.html", bronnen=onderzoek.BRONNEN, coach_prompt=ai.COACH)
+
+
+@app.get("/ai/prompt")
+def coach_prompt():
+    """Alles wat de coach meekrijgt, om zelf in ChatGPT te plakken."""
+    system = ai.RESEARCH if request.args.get("soort") == "onderzoek" else ai.COACH
+    return {"tekst": system + "\n\n" + diary_text(weeks_value(request.args.get("weken")))[0]}
 
 
 @app.get("/ai/aantal")

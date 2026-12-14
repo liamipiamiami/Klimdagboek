@@ -94,7 +94,8 @@ if (form) {
     const boulders = +$('#boulders').dataset.imported
       + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
     $('#n-boulders').textContent = boulders || '';
-    $('#n-workouts').textContent = filled(form.querySelectorAll('[name=oefening]')) || '';
+    $('#n-workouts').textContent = (filled(form.querySelectorAll('[name=oefening]'))
+      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length) || '';
     form.querySelectorAll('output').forEach(out => {
       const value = form[out.dataset.for].value;
       out.textContent = value ? value.replace('.', ',') : '';
@@ -112,9 +113,27 @@ if (form) {
     return input;
   };
   $('#add').addEventListener('click', () => {
-    const input = field('oefening', 'bijv. max hangs 5x10s', 'Workout');
-    $('#exercises').append(input);
-    input.focus();
+    $('#exercises').append($('#workout-leeg').content.cloneNode(true));
+  });
+  $('#exercises').addEventListener('change', e => {
+    const row = e.target.closest('.workout');
+    if (!row) return;
+    const part = name => row.querySelector(`[name=set_${name}]`);
+    if (e.target.name === 'set_oefening') {
+      const own = e.target.value === '__eigen';
+      part('eigen').hidden = !own;
+      if (own) part('eigen').focus();
+    }
+    if (e.target.name === 'set_modus') {
+      const time = e.target.value === 'tijd';
+      part('reps').hidden = time;
+      part('sec').hidden = !time;
+    }
+  });
+  $('#exercises').addEventListener('click', e => {
+    if (!e.target.classList.contains('weg')) return;
+    e.target.closest('.workout').remove();
+    count();
   });
   $('#add-boulder').addEventListener('click', () => {
     const row = document.createElement('div');
@@ -197,6 +216,45 @@ if ($('#coach') && $('#weeks')) {
     $('#empty').hidden = false;
   };
 
+  // [2] in een antwoord wordt een link naar die bron
+  const fill = (el, text) => {
+    el.textContent = '';
+    text.split(/(\[[1-6]\])/).forEach((part, i) => {
+      if (!(i % 2)) return el.append(part);
+      const a = document.createElement('a');
+      a.href = '/onderzoek#bron-' + part[1];
+      a.textContent = part;
+      el.append(a);
+    });
+  };
+
+  // voor ChatGPT: vooraf ophalen, want iOS laat kopiëren alleen direct na een tik toe
+  let prompt_ = '';
+  const loadPrompt = async () => {
+    prompt_ = '';
+    const res = await fetch(`/ai/prompt?weken=${weeks.value}&soort=${soort}`);
+    if (res.ok && !res.redirected) prompt_ = (await res.json()).tekst;
+  };
+  const gpt = $('#chatgpt'), note = $('#gpt-note'), manual = $('#gpt-text');
+  gpt.addEventListener('click', e => {
+    note.hidden = false;
+    if (!prompt_) {
+      e.preventDefault();
+      note.textContent = 'Nog even laden, tik zo opnieuw.';
+      return loadPrompt();
+    }
+    const text = `${prompt_}\n\nMijn vraag: ${question.value.trim() || 'Analyseer mijn trainingen en geef advies.'}`;
+    const failed = () => {
+      note.textContent = 'Kopiëren lukte niet. Kopieer de tekst hieronder zelf.';
+      manual.value = text;
+      manual.hidden = false;
+    };
+    manual.hidden = true;
+    note.textContent = 'Gekopieerd. Plak het in ChatGPT en verstuur.';
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(text).catch(failed);
+  });
+
   const bubble = (who, text) => {
     $('#empty').hidden = true;
     const p = document.createElement('p');
@@ -222,15 +280,16 @@ if ($('#coach') && $('#weeks')) {
     showSoort();
     clearChat();
     count();
+    loadPrompt();
   }));
   providerSelect.addEventListener('change', () => store('kd-provider', providerSelect.value));
-  weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); });
+  weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); loadPrompt(); });
   mode.addEventListener('change', () => store('kd-stand', mode.value));
 
   const ask = async () => {
     const text = question.value.trim();
     if (!text) return question.focus();
-    if (send.disabled) return;
+    if (send.disabled || send.hidden) return;
     send.disabled = true;
     question.value = '';
     bubble('me', text);
@@ -253,7 +312,7 @@ if ($('#coach') && $('#weeks')) {
       try { data = JSON.parse(raw); } catch {}
       if (data) {
         answer = data.antwoord;
-        reply.textContent = answer || data.fout || 'Onbekende fout. Probeer opnieuw.';
+        fill(reply, answer || data.fout || 'Onbekende fout. Probeer opnieuw.');
       } else if (res.redirected) {
         reply.textContent = 'Je sessie is verlopen. Herlaad de pagina.';
       } else if (res.status === 504 || res.status === 524) {
@@ -274,10 +333,11 @@ if ($('#coach') && $('#weeks')) {
   };
   send.addEventListener('click', ask);
   document.querySelectorAll('.suggest').forEach(b =>
-    b.addEventListener('click', () => { question.value = b.textContent; ask(); }));
+    b.addEventListener('click', () => { question.value = b.textContent; if (send.hidden) question.focus(); else ask(); }));
 
   showSoort();
   count();
+  loadPrompt();
 }
 
 // profielfoto meteen uploaden na het kiezen

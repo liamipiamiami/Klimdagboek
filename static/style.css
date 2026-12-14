@@ -247,3 +247,20 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .account img{display:block;width:100%;height:100%;border-radius:50%}
 .account:active{transform:none;opacity:.8}
 .account{top:calc(env(safe-area-inset-top) + 20px)}
+
+/* workouts, ChatGPT en onderzoek */
+.workout{padding:10px 0;border-bottom:1px solid var(--line)}
+.workout [hidden],.gpt [hidden]{display:none}
+.workout>input{margin-top:6px}
+.maten{display:flex;gap:6px;margin-top:6px}
+.maten input,.maten select{flex:1;min-width:0;padding:6px;text-align:center;text-align-last:center}
+.maten .weg{flex:none;width:36px;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.4rem}
+.bron{margin:0 0 10px;font-size:.75rem;color:var(--muted)}
+.bron a,.studie a,.gpt a,.bubble a{color:var(--accent-text)}
+.gpt{text-align:center;margin:14px 0}
+.gpt a.wide{display:block;padding:12px;border-radius:999px;background:var(--card);border:1px solid var(--edge);color:var(--text);text-decoration:none}
+.gpt p{font-size:.85rem;margin:8px 0}
+.studie{scroll-margin-top:70px}
+.group.studie{padding:4px 14px}
+.prompt{white-space:pre-wrap;font-size:.85rem;color:var(--muted)}
+.group.studie:target{border-color:var(--accent)}

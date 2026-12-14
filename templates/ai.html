@@ -7,7 +7,6 @@
     <span></span>
   </div>
 
-  {% if providers %}
   <div class="coach-tabs" id="soort" role="tablist" aria-label="Coach of onderzoek">
     <button type="button" role="tab" data-soort="coach" class="on" aria-selected="true">Coach</button>
     <button type="button" role="tab" data-soort="onderzoek" aria-selected="false">Onderzoek</button>
@@ -43,21 +42,19 @@
     </div>
   </div>
 
+  <div class="gpt">
+    <a class="wide" id="chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener">Vraag in ChatGPT</a>
+    <p class="muted" id="gpt-note" hidden></p>
+    <textarea id="gpt-text" rows="6" readonly hidden aria-label="Tekst voor ChatGPT"></textarea>
+    <p class="muted">Kopieert je vraag, je dagboek en de coachregels, en opent jouw ChatGPT.</p>
+    <p class="muted"><a href="{{ url_for('research') }}">Op welk onderzoek steunt de coach?</a></p>
+    {% if not providers %}<p class="muted">Antwoorden hier in de app kan pas met een AI-sleutel{% if g.user.beheerder %} (<a href="{{ url_for('settings_page') }}">Instellingen</a>){% endif %}.</p>{% endif %}
+  </div>
+
   <input type="hidden" id="csrf" value="{{ csrf_token() }}">
   <div class="composer">
     <textarea id="question" rows="1" placeholder="Stel een vraag" aria-label="Je vraag"></textarea>
-    <button type="button" id="send" aria-label="Verstuur">&uarr;</button>
+    <button type="button" id="send" aria-label="Verstuur" {% if not providers %}hidden{% endif %}>&uarr;</button>
   </div>
-  {% else %}
-  <div class="setup">
-    <p>Nog geen AI gekoppeld.</p>
-    {% if g.user.beheerder %}
-    <p class="muted">Voeg een sleutel toe bij Instellingen om de coach te gebruiken.</p>
-    <a class="wide" href="{{ url_for('settings_page') }}">Naar Instellingen</a>
-    {% else %}
-    <p class="muted">Vraag de beheerder om een AI-sleutel toe te voegen.</p>
-    {% endif %}
-  </div>
-  {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,685 @@
+import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, threading, time, calendar
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, session, url_for
+from PIL import Image, ImageOps
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import ai, boardsesh, database
+
+DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
+PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
+TZ = ZoneInfo("Europe/Amsterdam")
+TYPES = ["Boulderen", "Lead", "Toprope", "Vingerkracht", "Kracht", "Conditie", "Mobiliteit", "Rust", "Anders"]
+MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli",
+           "augustus", "september", "oktober", "november", "december"]
+DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
+FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
+          "gevoel", "slaap_uren", "pijn", "notities",
+          "start_tijd", "eind_tijd", "slaap_van", "slaap_tot", "blokken",
+          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen"]
+BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
+           ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
+
+app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ["KD_SECRET"],
+    SESSION_COOKIE_SECURE=os.environ.get("KD_INSECURE") != "1",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    MAX_CONTENT_LENGTH=12 * 1024 * 1024,  # ruimte voor een profielfoto
+)
+DUMMY_HASH = generate_password_hash(secrets.token_hex(8))  # even lang rekenen bij een onbekende naam
+Image.MAX_IMAGE_PIXELS = 50_000_000
+failed = {}  # ip -> tijdstippen van mislukte logins
+
+
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH, timeout=10)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_):
+    conn = g.pop("db", None)
+    if conn:
+        conn.close()
+
+
+database.init(DB_PATH)
+
+
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return session["csrf"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+def asset(name):
+    """Versie in de URL, zodat Cloudflare na een update geen oude CSS/JS serveert."""
+    return url_for("static", filename=name, v=int(os.path.getmtime(os.path.join(app.static_folder, name))))
+
+
+app.jinja_env.globals["asset"] = asset
+app.jinja_env.filters["blokken"] = lambda raw: json.loads(raw) if raw else {}
+app.jinja_env.filters["lijst"] = lambda raw: json.loads(raw) if raw else []
+
+
+def fingerprint(password_hash):
+    """Verandert het wachtwoord, dan vervallen alle oude logins."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+
+def uid():
+    return g.user["id"]
+
+
+@app.before_request
+def guard():
+    if request.method == "POST":
+        sent = request.form.get("csrf", "")
+        if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
+            abort(400, "Formulier verlopen, ga terug en herlaad de pagina.")
+    if request.endpoint in ("login", "static", "privacy"):
+        return
+    user = db().execute("SELECT * FROM gebruikers WHERE id=?", (session.get("uid"),)).fetchone()
+    if not user or session.get("v") != fingerprint(user["wachtwoord"]):
+        session.clear()
+        return redirect(url_for("login"))
+    g.user = user
+
+
+@app.after_request
+def headers(resp):
+    resp.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    if request.endpoint != "static":
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        ip = request.headers.get("CF-Connecting-IP", request.remote_addr)
+        now = time.time()
+        recent = [t for t in failed.get(ip, []) if now - t < 900]
+        if len(recent) >= 8:
+            error = "Te veel pogingen. Probeer het over 15 minuten opnieuw."
+        else:
+            user = db().execute("SELECT * FROM gebruikers WHERE naam=?",
+                                (request.form.get("naam", "").strip(),)).fetchone()
+            good = check_password_hash(user["wachtwoord"] if user else DUMMY_HASH,
+                                       request.form.get("wachtwoord", ""))
+            if user and good:
+                failed.pop(ip, None)
+                session.clear()
+                session["uid"], session["v"] = user["id"], fingerprint(user["wachtwoord"])
+                session.permanent = True
+                return redirect(url_for("index"))
+            failed[ip] = recent + [now]
+            error = "Onjuiste naam of wachtwoord."
+    return render_template("login.html", error=error)
+
+
+@app.post("/uitloggen")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+def parse_date(text):
+    try:
+        d = date.fromisoformat(text or "")
+    except ValueError:
+        return None
+    return d if 2000 <= d.year <= 2100 else None
+
+
+def number(name, low, high, kind=int):
+    raw = request.form.get(name, "").strip().replace(",", ".")
+    if not raw:
+        return None
+    try:
+        value = kind(raw)
+    except ValueError:
+        abort(400, f"Ongeldige waarde bij {name}.")
+    if not low <= value <= high:
+        abort(400, f"{name} moet tussen {low} en {high} liggen.")
+    return value
+
+
+def clock(name):
+    raw = request.form.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        return datetime.strptime(raw[:5], "%H:%M").strftime("%H:%M")
+    except ValueError:
+        abort(400, f"Ongeldige tijd bij {name}.")
+
+
+def span(start, end):
+    """Minuten tussen twee tijden, ook over middernacht."""
+    if not start or not end:
+        return None
+    mins = lambda t: int(t[:2]) * 60 + int(t[3:])
+    return (mins(end) - mins(start)) % 1440 or None
+
+
+def stars(name):
+    value = number(name, 0.5, 5, float)
+    if value is not None and value * 2 % 1:
+        abort(400, f"{name} gaat in halve sterren.")
+    return value
+
+
+STATUSSEN = ["flash", "getopt", "poging"]  # ook de volgorde in de lijst
+V_NAAR_FONT = ["4", "5", "5+", "6A", "6B", "6C", "7A", "7A+", "7B", "7C", "7C+",
+               "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A"]
+
+
+def grade_rank(grade):
+    """Hoger is moeilijker; onbekende graden komen onderaan."""
+    text = (grade or "").strip().upper()
+    v = re.match(r"V\s*(\d{1,2})", text)
+    if v:
+        text = V_NAAR_FONT[min(int(v[1]), len(V_NAAR_FONT) - 1)]
+    font = re.match(r"([3-9])\s*([ABC]?)\s*(\+?)", text)
+    if not font:
+        return -1
+    return int(font[1]) * 10 + {"": 0, "A": 1, "B": 4, "C": 7}[font[2]] + (1 if font[3] else 0)
+
+
+def boulder_rows(imported, own):
+    """Flashes, dan tops, dan pogingen; binnen elke groep de moeilijkste bovenaan."""
+    rows = [{**c, "eigen": False} for c in imported]
+    rows += [{**b, "status": b.get("status") or "getopt", "eigen": True} for b in own]
+    return sorted(rows, key=lambda r: (STATUSSEN.index(r["status"]), -grade_rank(r["graad"])))
+
+
+app.jinja_env.globals["boulder_rows"] = boulder_rows
+
+# thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
+THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje"), "agenda": ("vuur", "paars")}
+
+
+def theme():
+    chosen = request.cookies.get("thema", "").split(".")
+    chosen += [""] * len(THEMA)
+    return {key: value if value in options else options[0]
+            for (key, options), value in zip(THEMA.items(), chosen)}
+
+
+app.jinja_env.globals["theme"] = theme
+
+
+def boulder_list():
+    rows = zip(request.form.getlist("boulder_graad"), request.form.getlist("boulder_naam"),
+               request.form.getlist("boulder_status"))
+    items = [{"graad": g.strip()[:20], "naam": n.strip()[:200], "status": s if s in STATUSSEN else "getopt"}
+             for g, n, s in rows if g.strip() or n.strip()]
+    return json.dumps(items[:200]) if items else None
+
+
+def form_values(old=None):
+    d = parse_date(request.form.get("datum"))
+    kind = request.form.get("type")
+    if not d or kind not in TYPES:
+        abort(400, "Datum of type is ongeldig.")
+    text = lambda n: request.form.get(n, "").strip()[:4000] or None
+
+    blocks = {}
+    for key, _ in BLOKKEN:
+        minutes, info = number(f"min_{key}", 0, 1440), text(f"info_{key}")
+        if minutes is not None or info:
+            blocks[key] = {"min": minutes, "info": info}
+
+    start, end = clock("start_tijd"), clock("eind_tijd")
+    sleep_from, sleep_to = clock("slaap_van"), clock("slaap_tot")
+    duration = span(start, end)
+    if duration is None:
+        # oude invoer zonder tijden houdt zijn duur, anders tellen de blokken
+        duration = old["duur_min"] if old and not old["start_tijd"] else None
+        duration = duration or sum(b["min"] or 0 for b in blocks.values()) or None
+    sleep = span(sleep_from, sleep_to)
+    if sleep is not None:
+        sleep = round(sleep / 60, 2)
+    elif old and not old["slaap_van"]:
+        sleep = old["slaap_uren"]
+
+    exercises = "\n".join(x.strip() for x in request.form.getlist("oefening") if x.strip())[:4000] or None
+    return [d.isoformat(), kind, duration, (old["intensiteit"] if old else None), (old["niveau"] if old else None), exercises,
+            stars("gevoel"), sleep, text("pijn"), text("notities"),
+            start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,
+            text("cafeine"), text("eten_voor"), text("eten_na"), stars("plezier"), boulder_list(),
+            number("gewicht", 20, 250, float), text("supplementen")]
+
+
+def month_data(year, month, per_day):
+    days = []
+    for n in range(1, calendar.monthrange(year, month)[1] + 1):
+        d = date(year, month, n)
+        rows = per_day.get(d.isoformat(), [])
+        minutes = sum(r["duur_min"] or 0 for r in rows if r["type"] != "Rust")
+        level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 0
+        days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes})
+    return [days[i:i + 7] for i in range(0, len(days), 7)]
+
+
+def months_between(first, count):
+    """count maanden vanaf first (jaar, maand), met de trainingen erbij."""
+    index = first[0] * 12 + first[1] - 1
+    wanted = [(i // 12, i % 12 + 1) for i in range(index, index + count) if 2000 <= i // 12 <= 2100]
+    if not wanted:
+        return []
+    rows = db().execute("SELECT datum, type, duur_min FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ?",
+                        (uid(), "%d-%02d-01" % wanted[0], "%d-%02d-31" % wanted[-1])).fetchall()
+    per_day = {}
+    for r in rows:
+        per_day.setdefault(r["datum"], []).append(r)
+    ticked = db().execute("SELECT DISTINCT datum FROM boardsesh_ticks WHERE gebruiker=? AND datum BETWEEN ? AND ?",
+                          (uid(), "%d-%02d-01" % wanted[0], "%d-%02d-31" % wanted[-1])).fetchall()
+    for r in ticked:
+        per_day.setdefault(r["datum"], [])
+    return [{"id": "%d-%02d" % (y, m), "naam": MAANDEN[m - 1], "jaar": y,
+             "weeks": month_data(y, m, per_day)} for y, m in wanted]
+
+
+def parse_month(text):
+    d = parse_date((text or "") + "-01")
+    return (d.year, d.month) if d else None
+
+
+def shift(month, by):
+    index = month[0] * 12 + month[1] - 1 + by
+    return index // 12, index % 12 + 1
+
+
+@app.get("/")
+def index():
+    today = datetime.now(TZ).date()
+    picked = parse_date(request.args.get("dag"))
+    day = picked or today
+    focus = parse_month(request.args.get("maand")) or (day.year, day.month)
+    # zonder parameters (= app openen) springt het logscherm open
+    show_form = picked is not None or not request.args
+
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
+                           (uid(), day.isoformat())).fetchall()
+    boardsesh.sync_in_background(DB_PATH, uid())
+    climbs = ticks_between(day, day).get(day.isoformat(), [])
+    edit = None
+    if entries and "nieuw" not in request.args:
+        edit_id = request.args.get("bewerk", type=int)
+        edit = next((r for r in entries if r["id"] == edit_id), entries[-1])
+
+    return render_template(
+        "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
+        focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
+        show_form=show_form, climbs=climbs, heeft_ai=bool(ai.available(ai.load(DB_PATH))))
+
+
+@app.get("/maanden")
+def more_months():
+    """Extra maanden voor het eindeloos scrollen."""
+    before, after = parse_month(request.args.get("voor")), parse_month(request.args.get("na"))
+    if before:
+        months = [m for m in months_between(shift(before, -12), 12)]
+    elif after:
+        months = months_between(shift(after, 1), 12)
+    else:
+        abort(400)
+    return render_template("maanden.html", months=months, today=datetime.now(TZ).date())
+
+
+def back(day_text):
+    """Terug naar de agenda (zonder pop-up), bij de juiste maand."""
+    d = parse_date(day_text) or datetime.now(TZ).date()
+    return redirect(url_for("index", maand=d.strftime("%Y-%m")))
+
+
+@app.post("/opslaan")
+@app.post("/opslaan/<int:entry_id>")
+def save(entry_id=None):
+    old = None
+    if entry_id is not None:
+        old = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=?", (entry_id, uid())).fetchone() or abort(404)
+    values = form_values(old)
+    if entry_id is None:
+        db().execute(f"INSERT INTO trainingen ({','.join(FIELDS)}, gebruiker) VALUES ({','.join('?' * len(FIELDS))}, ?)",
+                     values + [uid()])
+    else:
+        db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, "
+                     "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [entry_id, uid()])
+    db().commit()
+    return back(values[0])
+
+
+@app.post("/verwijderen/<int:entry_id>")
+def delete(entry_id):
+    day = request.form.get("dag")
+    if request.form.get("zeker") != "ja":
+        abort(400, "Vink eerst 'zeker weten' aan om te verwijderen.")
+    db().execute("DELETE FROM trainingen WHERE id=? AND gebruiker=?", (entry_id, uid()))
+    db().commit()
+    return back(day)
+
+
+def all_rows():
+    columns = ",".join(["id"] + FIELDS + ["aangemaakt", "gewijzigd"])
+    rows = db().execute(f"SELECT {columns} FROM trainingen WHERE gebruiker=? ORDER BY datum, id", (uid(),))
+    return [dict(r) for r in rows]
+
+
+@app.get("/export.json")
+def export_json():
+    ticks = [json.loads(r["data"]) for r in db().execute("SELECT data FROM boardsesh_ticks WHERE gebruiker=? ORDER BY datum", (uid(),))]
+    resp = app.json.response(trainingen=all_rows(), boardsesh=ticks)
+    resp.headers["Content-Disposition"] = "attachment; filename=klimdagboek.json"
+    return resp
+
+
+@app.get("/export.csv")
+def export_csv():
+    safe = lambda v: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v
+    out = io.StringIO()
+    writer = csv.writer(out)
+    cols = ["id"] + FIELDS
+    writer.writerow(cols)
+    for r in all_rows():
+        writer.writerow([safe(r[c]) for c in cols])
+    return Response(out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=klimdagboek.csv"})
+
+
+def weeks_value(raw):
+    try:
+        return min(520, max(1, int(raw)))
+    except (TypeError, ValueError):
+        return 4
+
+
+def diary_text(weeks):
+    today = datetime.now(TZ).date()
+    start = today - timedelta(days=weeks * 7 - 1)
+    rows = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ? ORDER BY datum, id",
+                        (uid(), start.isoformat(), today.isoformat())).fetchall()
+    text = ai.diary(rows, dict(BLOKKEN), weeks)
+    climbs = ticks_between(start, today)
+    if climbs:
+        text += "\n\nBeklimmingen uit Boardsesh:"
+        for datum, items in climbs.items():
+            text += f"\n- {datum}: " + "; ".join(
+                f'{c["graad"]} {c["status"]} ({c["pogingen"]}x, {c["hoek"]} graden)' for c in items[:60])
+    return text, len(rows)
+
+
+@app.get("/ai")
+def coach():
+    return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)))
+
+
+@app.get("/ai/aantal")
+def coach_count():
+    return {"aantal": diary_text(weeks_value(request.args.get("weken")))[1]}
+
+
+@app.post("/ai/vraag")
+def coach_ask():
+    question = request.form.get("vraag", "").strip()[:4000]
+    if not question:
+        return {"fout": "Typ eerst een vraag."}, 400
+    settings = ai.load(DB_PATH)
+    provider = ai.choose_provider(settings, request.form.get("provider"))
+    if not ai.key_for(settings, provider):
+        return {"fout": f"Er is nog geen {ai.PROVIDERS[provider]['label']}-sleutel ingesteld."}, 400
+    try:
+        history = json.loads(request.form.get("gesprek", "[]"))
+        history = [{"role": m["role"], "content": str(m["content"])[:6000]} for m in history[-6:]
+                   if m["role"] in ("user", "assistant")]
+    except (ValueError, KeyError, TypeError):
+        history = []
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+    text, _ = diary_text(weeks_value(request.form.get("weken")))
+    system = ai.RESEARCH if request.form.get("soort") == "onderzoek" else ai.COACH
+    stand = "high" if request.form.get("stand") == "grondig" else "low"
+    messages = history + [{"role": "user", "content": question}]
+    result = queue.Queue()
+
+    def work():
+        try:
+            result.put(("antwoord", ai.ask(settings, system + "\n\n" + text, messages, stand, provider)))
+        except RuntimeError as e:
+            result.put(("fout", str(e)))
+        except Exception:
+            app.logger.exception("AI-aanvraag via %s mislukte", provider)
+            result.put(("fout", f"Er ging iets mis bij {ai.PROVIDERS[provider]['label']}. Probeer het opnieuw."))
+
+    threading.Thread(target=work, daemon=True).start()
+
+    def stream():
+        """Houd de verbinding levend zolang een traag model nog bezig is."""
+        started = time.monotonic()
+        while True:
+            try:
+                kind, value = result.get(timeout=5)
+            except queue.Empty:
+                yield " " * 512
+                continue
+            took = time.monotonic() - started
+            if kind == "antwoord":
+                app.logger.info("AI %s antwoordde in %.1fs", provider, took)
+            else:
+                app.logger.warning("AI %s faalde na %.1fs: %s", provider, took, value)
+            yield json.dumps({kind: value})
+            return
+
+    return Response(stream(), mimetype="application/json")
+
+
+@app.post("/ai/sleutel")
+def coach_key():
+    admin_only()
+    provider = request.form.get("provider", "")
+    if provider not in ai.PROVIDERS:
+        abort(400, "Kies eerst een AI-provider.")
+    key = request.form.get("key", "").strip()
+    if not (key and key.isascii() and key.isprintable() and len(key) < 300):
+        abort(400, "Die sleutel ziet er niet goed uit.")
+    model = request.form.get("model", "").strip()
+    if model and not (model.isascii() and model.isprintable() and len(model) < 100):
+        abort(400, "Die modelnaam ziet er niet goed uit.")
+    settings = ai.load(DB_PATH)
+    keys = settings.get("keys") if isinstance(settings.get("keys"), dict) else {}
+    keys[provider] = key
+    settings["keys"] = keys
+    models = settings.get("models") if isinstance(settings.get("models"), dict) else {}
+    if model:
+        models[provider] = model
+    else:
+        models.pop(provider, None)
+    settings["models"] = models
+    # oude sleutel- en modelvelden van bestaande installaties gelijk houden
+    if provider == "gemini":
+        settings["gemini_key"] = settings["key"] = key
+        if model:
+            settings["model"] = model
+        else:
+            settings.pop("model", None)
+    elif provider == "groq":
+        settings["groq_key"] = key
+        if model:
+            settings["groq_model"] = model
+        else:
+            settings.pop("groq_model", None)
+    ai.save(DB_PATH, settings)
+    return redirect(url_for("settings_page"))
+
+
+def ticks_between(start, end):
+    days = {}
+    for r in db().execute("SELECT datum, data FROM boardsesh_ticks WHERE gebruiker=? AND datum BETWEEN ? AND ? ORDER BY datum",
+                          (uid(), start.isoformat(), end.isoformat())):
+        days.setdefault(r["datum"], []).append(boardsesh.describe(json.loads(r["data"])))
+    return days
+
+
+def redirect_uri():
+    return PUBLIC_URL + "/koppelingen/boardsesh/terug"
+
+
+@app.get("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.get("/koppelingen")
+def links():
+    settings = boardsesh.load(DB_PATH, uid())
+    state = db().execute("SELECT tijd, fout FROM boardsesh_sync WHERE gebruiker=?", (uid(),)).fetchone()
+    when = datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and state["tijd"] else None
+    return render_template(
+        "koppelingen.html", heeft_app=bool(settings.get("client_id")), verbonden=bool(settings.get("refresh")),
+        aantal=db().execute("SELECT COUNT(*) FROM boardsesh_ticks WHERE gebruiker=?", (uid(),)).fetchone()[0], laatst=when,
+        fout=session.pop("melding", None) or (state["fout"] if state else None),
+        url=PUBLIC_URL, redirect_uri=redirect_uri())
+
+
+@app.post("/koppelingen/boardsesh/app")
+def boardsesh_app():
+    admin_only()
+    client_id = request.form.get("client_id", "").strip()
+    secret = request.form.get("client_secret", "").strip()
+    if not all(v and v.isascii() and v.isprintable() and len(v) < 500 for v in (client_id, secret)):
+        abort(400, "Vul beide velden in.")
+    boardsesh.save_app(DB_PATH, {"client_id": client_id, "client_secret": secret})
+    return redirect(url_for("links"))
+
+
+@app.post("/koppelingen/boardsesh/verbind")
+def boardsesh_connect():
+    settings = boardsesh.load(DB_PATH, uid())
+    if not settings.get("client_id"):
+        return redirect(url_for("links"))
+    target, state, verifier = boardsesh.start(settings["client_id"], redirect_uri())
+    session["oauth"] = [state, verifier]
+    # gewone link i.p.v. redirect: de beveiligingsregel form-action staat geen andere site toe
+    return render_template("doorsturen.html", target=target)
+
+
+@app.get("/koppelingen/boardsesh/terug")
+def boardsesh_callback():
+    state, verifier = session.pop("oauth", [None, None])
+    code = request.args.get("code")
+    if not state or request.args.get("state", "") != state or not code:
+        session["melding"] = "Verbinden is afgebroken. Probeer het opnieuw."
+    else:
+        try:
+            boardsesh.finish(DB_PATH, uid(), code, verifier, redirect_uri())
+            session["melding"] = boardsesh.sync(DB_PATH, uid())
+        except (boardsesh.BoardseshError, KeyError) as e:
+            session["melding"] = f"Verbinden mislukt. {e}"
+    return redirect(url_for("links"))
+
+
+@app.post("/koppelingen/boardsesh/sync")
+def boardsesh_sync():
+    session["melding"] = boardsesh.sync(DB_PATH, uid())
+    return redirect(url_for("links"))
+
+
+@app.post("/koppelingen/boardsesh/stop")
+def boardsesh_stop():
+    boardsesh.disconnect(DB_PATH, uid())
+    return redirect(url_for("links"))
+
+
+@app.get("/instellingen")
+def settings_page():
+    settings = ai.load(DB_PATH)
+    return render_template(
+        "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
+        ai_providers=ai.status(settings), melding=session.pop("melding", None))
+
+
+@app.post("/instellingen/thema")
+def set_theme():
+    chosen = theme()
+    for key, options in THEMA.items():
+        if request.form.get(key) in options:
+            chosen[key] = request.form[key]
+    resp = redirect(url_for("settings_page"))
+    resp.set_cookie("thema", ".".join(chosen.values()), max_age=400 * 86400, samesite="Lax",
+                    secure=app.config["SESSION_COOKIE_SECURE"], httponly=True)
+    return resp
+
+
+def admin_only():
+    if not g.user["beheerder"]:
+        abort(403, "Alleen de beheerder kan dit aanpassen.")
+
+
+def avatar_path():
+    return os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "avatars", f"{uid()}.jpg")
+
+
+def avatar_url():
+    try:
+        return url_for("avatar", v=int(os.path.getmtime(avatar_path())))
+    except OSError:
+        return None
+
+
+app.jinja_env.globals["avatar_url"] = avatar_url
+
+
+@app.get("/profielfoto")
+def avatar():
+    if not os.path.exists(avatar_path()):
+        abort(404)
+    return send_file(avatar_path(), mimetype="image/jpeg")
+
+
+@app.post("/instellingen/foto")
+def set_avatar():
+    if request.form.get("wissen"):
+        if os.path.exists(avatar_path()):
+            os.remove(avatar_path())
+        return redirect(url_for("settings_page"))
+    upload = request.files.get("foto")
+    try:
+        image = Image.open(upload.stream, formats=["JPEG", "PNG", "WEBP", "MPO"])
+        # opnieuw opslaan haalt ook locatie en andere gegevens uit de foto
+        image = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (512, 512), Image.LANCZOS)
+    except Exception:
+        session["melding"] = "Die foto kon ik niet lezen. Kies een JPG of PNG."
+        return redirect(url_for("settings_page"))
+    os.makedirs(os.path.dirname(avatar_path()), mode=0o700, exist_ok=True)
+    image.save(avatar_path(), "JPEG", quality=92)
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/wachtwoord")
+def set_password():
+    new = request.form.get("nieuw", "")
+    if not check_password_hash(g.user["wachtwoord"], request.form.get("huidig", "")):
+        session["melding"] = "Je huidige wachtwoord klopt niet."
+    elif len(new) < 10 or new != request.form.get("nogmaals"):
+        session["melding"] = "Het nieuwe wachtwoord moet minstens 10 tekens zijn en twee keer gelijk."
+    else:
+        hashed = generate_password_hash(new)
+        db().execute("UPDATE gebruikers SET wachtwoord=? WHERE id=?", (hashed, uid()))
+        db().commit()
+        session["v"] = fingerprint(hashed)
+        session["melding"] = "Wachtwoord aangepast."
+    return redirect(url_for("settings_page"))

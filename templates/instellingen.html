@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai">
+  <div class="top">
+    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <h2>Account</h2><span></span>
+  </div>
+
+  {% if melding %}<p class="group text">{{ melding }}</p>{% endif %}
+
+  <div class="profile">
+    <span class="photo">{% if avatar_url() %}<img src="{{ avatar_url() }}" alt="">{% else %}{{ g.user.naam[0]|upper }}{% endif %}</span>
+    <b>{{ g.user.naam }}</b>
+    <form id="photo" method="post" action="{{ url_for('set_avatar') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="pick">Kies profielfoto<input type="file" name="foto" accept="image/jpeg,image/png,image/webp"></label>
+      <button class="upload">Uploaden</button>
+      {% if avatar_url() %}<button class="link error" name="wissen" value="1">Foto verwijderen</button>{% endif %}
+    </form>
+  </div>
+
+  {% set th = theme() %}
+  <h3 class="label">Thema</h3>
+  <form class="group" method="post" action="{{ url_for('set_theme') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% for key, title, options in [
+         ('mode', 'Weergave', [('donker', 'Donker'), ('licht', 'Licht'), ('auto', 'Auto')]),
+         ('accent', 'Kleur', [('paars', 'Paars'), ('blauw', 'Blauw'), ('oranje', 'Oranje')]),
+         ('agenda', 'Agenda', [('vuur', 'Geel-rood'), ('paars', 'Paars')])] %}
+    <div class="choice">
+      <span>{{ title }}</span>
+      <div class="segment">
+        {% for value, label in options %}<button name="{{ key }}" value="{{ value }}" {% if th[key] == value %}class="on" aria-pressed="true"{% endif %}>{{ label }}</button>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <p class="legend">1 uur {% for n in range(1,9) %}<i class="h{{ n }}"></i>{% endfor %} 8 uur</p>
+  </form>
+
+  <h3 class="label">Koppelingen</h3>
+  <div class="group">
+    <a class="line row-link" href="{{ url_for('links') }}">Boardsesh <span>{{ 'Verbonden' if boardsesh_on else 'Niet verbonden' }} &rsaquo;</span></a>
+  </div>
+
+  {% if g.user.beheerder %}
+  <h3 class="label">AI-coach</h3>
+  <div class="group">
+    {% for p in ai_providers %}
+    <details class="more">
+      <summary>{{ p.label }} <span>{{ 'Ingesteld' if p.has_key else 'Ontbreekt' }}</span></summary>
+      <form method="post" action="{{ url_for('coach_key') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="provider" value="{{ p.id }}">
+        <label>Sleutel <input type="password" name="key" autocomplete="off" required></label>
+        <label>Model <input type="text" name="model" value="{{ p.model }}" autocomplete="off"></label>
+        <button class="wide">Opslaan</button>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+  <p class="muted ai-note">Alleen AI's met een ingestelde sleutel verschijnen op de coachpagina.</p>
+  {% endif %}
+
+  <h3 class="label">Gegevens</h3>
+  <div class="group">
+    <a class="line row-link" href="{{ url_for('export_csv') }}">Export CSV <span>&rsaquo;</span></a>
+    <a class="line row-link" href="{{ url_for('export_json') }}">Export JSON <span>&rsaquo;</span></a>
+  </div>
+
+  <h3 class="label">Account</h3>
+  <details class="group more">
+    <summary>Wachtwoord wijzigen</summary>
+    <form method="post" action="{{ url_for('set_password') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Huidig wachtwoord <input type="password" name="huidig" required autocomplete="current-password"></label>
+      <label>Nieuw wachtwoord <input type="password" name="nieuw" required minlength="10" autocomplete="new-password"></label>
+      <label>Nogmaals <input type="password" name="nogmaals" required minlength="10" autocomplete="new-password"></label>
+      <button class="wide">Opslaan</button>
+    </form>
+  </details>
+
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="group remove">Uitloggen</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai" id="coach">
+  <div class="top">
+    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <h2>AI</h2>
+    <span></span>
+  </div>
+
+  {% if providers %}
+  <div class="coach-tabs" id="soort" role="tablist" aria-label="Coach of onderzoek">
+    <button type="button" role="tab" data-soort="coach" class="on" aria-selected="true">Coach</button>
+    <button type="button" role="tab" data-soort="onderzoek" aria-selected="false">Onderzoek</button>
+  </div>
+
+  <div class="ai-options">
+    <select id="weeks" aria-label="Periode">
+      {% for n in [1,2,3,4,6,8,12,16,26,52] %}<option value="{{ n }}" {% if n == 4 %}selected{% endif %}>{{ n }} {{ 'week' if n == 1 else 'weken' }}</option>{% endfor %}
+    </select>
+    <select id="mode" aria-label="Diepgang">
+      <option value="snel">Snel</option>
+      <option value="grondig">Grondig</option>
+    </select>
+    <select id="provider" aria-label="AI" {% if providers|length < 2 %}hidden{% endif %}>
+      {% for p in providers %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
+    </select>
+  </div>
+  <p class="muted" id="count"></p>
+
+  <div id="chat" aria-live="polite">
+    <div id="empty">
+      <p class="intro" id="intro">Je coach kijkt mee met je trainingen.</p>
+      <div class="suggesties" data-soort="coach">
+        <button type="button" class="suggest">Analyseer mijn trainingen</button>
+        <button type="button" class="suggest">Train ik te veel?</button>
+        <button type="button" class="suggest">Wat moet ik deze week doen?</button>
+      </div>
+      <div class="suggesties" data-soort="onderzoek" hidden>
+        <button type="button" class="suggest">Hoe bouw ik een trainingsweek voor een project?</button>
+        <button type="button" class="suggest">Wat zegt onderzoek over vingerblessures?</button>
+        <button type="button" class="suggest">Hoe periodiseer ik een piek in het boulderen?</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="hidden" id="csrf" value="{{ csrf_token() }}">
+  <div class="composer">
+    <textarea id="question" rows="1" placeholder="Stel een vraag" aria-label="Je vraag"></textarea>
+    <button type="button" id="send" aria-label="Verstuur">&uarr;</button>
+  </div>
+  {% else %}
+  <div class="setup">
+    <p>Nog geen AI gekoppeld.</p>
+    {% if g.user.beheerder %}
+    <p class="muted">Voeg een sleutel toe bij Instellingen om de coach te gebruiken.</p>
+    <a class="wide" href="{{ url_for('settings_page') }}">Naar Instellingen</a>
+    {% else %}
+    <p class="muted">Vraag de beheerder om een AI-sleutel toe te voegen.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

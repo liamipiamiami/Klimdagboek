@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai">
+  <div class="top">
+    <a href="{{ url_for('settings_page') }}">&lsaquo; Terug</a>
+    <h2>Boardsesh</h2><span></span>
+  </div>
+  {% if fout %}<p class="group text error">{{ fout }}</p>{% endif %}
+
+  {% macro post(route, label, cls='wide') %}
+  <form method="post" action="{{ url_for(route) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="{{ cls }}">{{ label }}</button>
+  </form>
+  {% endmacro %}
+
+  {% if verbonden %}
+    <p class="group text">Verbonden. {{ aantal }} beklimmingen opgehaald{% if laatst %}, laatst bijgewerkt {{ laatst }}{% endif %}.</p>
+    {{ post('boardsesh_sync', 'Nu bijwerken') }}
+    {{ post('boardsesh_stop', 'Ontkoppelen en beklimmingen wissen', 'wide link error') }}
+  {% elif heeft_app %}
+    {{ post('boardsesh_connect', 'Verbind Boardsesh') }}
+    <p class="muted note">Doe dit in Safari of op je pc, niet in de app op je beginscherm.</p>
+  {% endif %}
+
+  {% if g.user.beheerder %}
+  <details class="group more" {% if not heeft_app %}open{% endif %}>
+    <summary>{{ 'App-gegevens wijzigen' if heeft_app else 'Eenmalig instellen' }}</summary>
+    <div class="text">
+      <ol>
+        <li>Ga naar <a href="https://www.boardsesh.com/developers/apps" target="_blank" rel="noopener">boardsesh.com/developers/apps</a>, log in en bevestig je e-mail.</li>
+        <li>Maak een app. Naam: <code>Klimdagboek</code>. Uitgever: je eigen naam.</li>
+        <li>Homepage: <code>{{ url }}/</code></li>
+        <li>Privacybeleid: <code>{{ url }}/privacy</code></li>
+        <li>Type: <b>Confidential</b>, web.</li>
+        <li>Redirect URI: <code>{{ redirect_uri }}</code></li>
+        <li>Plak hieronder de client ID en het secret.</li>
+      </ol>
+      <form method="post" action="{{ url_for('boardsesh_app') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label>Client ID <input name="client_id" required autocapitalize="off" autocorrect="off"></label>
+        <label>Client secret <input type="password" name="client_secret" required autocomplete="off"></label>
+        <button>Opslaan</button>
+      </form>
+    </div>
+  </details>
+  {% elif not heeft_app %}
+  <p class="group text">De beheerder moet Boardsesh eerst instellen.</p>
+  {% endif %}
+</div>
+{% endblock %}

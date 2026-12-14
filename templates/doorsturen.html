@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card login">
+  <h1>Boardsesh verbinden</h1>
+  <p class="muted">Je logt in bij Boardsesh en geeft toestemming om je logboek te lezen.</p>
+  <a class="wide button" href="{{ target }}">Ga naar Boardsesh</a>
+  <a href="{{ url_for('links') }}">Annuleren</a>
+</div>
+{% endblock %}

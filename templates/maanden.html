@@ -1,0 +1,16 @@
+{% for m in months %}
+<section class="month" id="m{{ m.id }}" data-month="{{ m.id }}">
+  <div class="weeks">
+    {% for week in m.weeks %}
+    <div class="week">
+      {% for d in week %}
+      <a href="{{ url_for('index', dag=d.date) }}"
+         class="day h{{ d.level }}{% if d.logged %} logged{% endif %}{% if d.date == today %} today{% endif %}"
+         aria-label="{{ d.date.day }} {{ m.naam }} {{ m.jaar }}{% if d.minutes %}, {{ d.minutes }} minuten{% endif %}">{{ d.date.day }}</a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <h2>{{ m.naam|capitalize }} <small>{{ m.jaar }}</small></h2>
+</section>
+{% endfor %}

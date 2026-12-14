@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="nl" data-mode="{{ theme().mode }}" data-accent="{{ theme().accent }}" data-agenda="{{ theme().agenda }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+{% set th = theme() %}
+{% if th.mode != 'licht' %}<meta name="theme-color" content="#08070b"{% if th.mode == 'auto' %} media="(prefers-color-scheme: dark)"{% endif %}>{% endif %}
+{% if th.mode != 'donker' %}<meta name="theme-color" content="#f2f1f6"{% if th.mode == 'auto' %} media="(prefers-color-scheme: light)"{% endif %}>{% endif %}
+<meta name="apple-mobile-web-app-title" content="Klimdagboek">
+<link rel="apple-touch-icon" href="{{ asset('icon-180.png') }}">
+<link rel="icon" type="image/png" href="{{ asset('icon-180.png') }}">
+<title>Klimdagboek</title>
+<link rel="stylesheet" href="{{ asset('style.css') }}">
+<script src="{{ asset('app.js') }}" defer></script>
+</head>
+<body {% block attrs %}{% endblock %}><main>{% block body %}{% endblock %}</main>{% block sheet %}{% endblock %}</body>
+</html>

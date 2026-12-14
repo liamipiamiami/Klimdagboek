@@ -1,0 +1,65 @@
+"""Databaseschema, ook gebruikt door het accountscript. Oude gegevens gaan naar het eerste account."""
+import json, os, sqlite3
+
+KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
+            ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
+            ("plezier", "REAL"), ("boulders", "TEXT"), ("gewicht", "REAL"), ("gebruiker", "INTEGER"), ("supplementen", "TEXT"))
+
+
+def _columns(conn, table):
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def init(db_path):
+    conn = sqlite3.connect(db_path, timeout=10)
+    conn.execute("PRAGMA journal_mode=WAL")
+    with conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS trainingen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, datum TEXT NOT NULL, type TEXT NOT NULL,
+            duur_min INTEGER, intensiteit INTEGER, niveau TEXT, oefeningen TEXT, gevoel INTEGER,
+            slaap_uren REAL, pijn TEXT, notities TEXT,
+            aangemaakt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            gewijzigd TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        have = _columns(conn, "trainingen")
+        for column, kind in KOLOMMEN:
+            if column not in have:
+                conn.execute(f"ALTER TABLE trainingen ADD COLUMN {column} {kind}")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_gebruiker ON trainingen(gebruiker, datum)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS gebruikers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            wachtwoord TEXT NOT NULL, beheerder INTEGER NOT NULL DEFAULT 0)""")
+
+        old = _columns(conn, "boardsesh_ticks")
+        if old and "gebruiker" not in old:
+            conn.execute("ALTER TABLE boardsesh_ticks RENAME TO ticks_oud")
+            conn.execute("DROP TABLE IF EXISTS boardsesh_sync")
+        conn.execute("""CREATE TABLE IF NOT EXISTS boardsesh_ticks (
+            gebruiker INTEGER NOT NULL, id TEXT NOT NULL, datum TEXT NOT NULL, data TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, id))""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS boardsesh_sync (
+            gebruiker INTEGER PRIMARY KEY, cursor TEXT, tijd REAL, fout TEXT)""")
+        if old and "gebruiker" not in old:
+            conn.execute("INSERT INTO boardsesh_ticks SELECT 0, id, datum, data FROM ticks_oud")
+            conn.execute("DROP TABLE ticks_oud")
+    conn.close()
+
+
+def claim(db_path, user_id):
+    """Alles van voor de accounts (en de oude Boardsesh-koppeling) aan dit account geven."""
+    conn = sqlite3.connect(db_path, timeout=10)
+    with conn:
+        conn.execute("UPDATE trainingen SET gebruiker=? WHERE gebruiker IS NULL", (user_id,))
+        conn.execute("UPDATE boardsesh_ticks SET gebruiker=? WHERE gebruiker=0", (user_id,))
+    conn.close()
+    folder = os.path.dirname(os.path.abspath(db_path))
+    shared = os.path.join(folder, "boardsesh.json")
+    try:
+        with open(shared) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    tokens = {k: data.pop(k) for k in ("access", "refresh") if k in data}
+    if tokens:
+        for path, content in ((os.path.join(folder, f"boardsesh-{user_id}.json"), tokens), (shared, data)):
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+                json.dump(content, f)

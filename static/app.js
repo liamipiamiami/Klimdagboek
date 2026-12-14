@@ -1,0 +1,288 @@
+const $ = s => document.querySelector(s);
+const agenda = $('#agenda');
+
+if (agenda) {
+  history.scrollRestoration = 'manual';
+  const center = id => {
+    const month = document.getElementById(id);
+    if (!month) return false;
+    const box = month.getBoundingClientRect();
+    scrollTo(0, box.top + scrollY - Math.max(0, (innerHeight - box.height) / 2));
+    return true;
+  };
+  // iOS kent de schermhoogte pas laat: blijven centreren tot je zelf het scherm aanraakt
+  let touched = false;
+  const settle = () => { if (!touched) center(document.body.dataset.focus); };
+  ['touchstart', 'wheel', 'mousedown', 'keydown'].forEach(type =>
+    addEventListener(type, () => { touched = true; }, { once: true, passive: true }));
+  settle();
+  requestAnimationFrame(settle);
+  addEventListener('pageshow', settle);
+  addEventListener('resize', settle);
+  [100, 400, 900].forEach(ms => setTimeout(settle, ms));
+
+  let busy = false;
+  let ready = false; // pas bijladen als de maand in het midden staat
+  const load = async older => {
+    const edge = older ? agenda.firstElementChild : agenda.lastElementChild;
+    const res = await fetch(`/maanden?${older ? 'voor' : 'na'}=${edge.dataset.month}`);
+    if (res.redirected) return location.reload(); // sessie verlopen
+    if (!res.ok) return;
+    const html = await res.text();
+    const before = document.documentElement.scrollHeight;
+    const y = scrollY;
+    agenda.insertAdjacentHTML(older ? 'afterbegin' : 'beforeend', html);
+    // bij oudere maanden bovenaan de scrollpositie vasthouden
+    if (older) scrollTo(0, y + document.documentElement.scrollHeight - before);
+  };
+  const todayButton = $('#to-today');
+  const check = async () => {
+    const month = document.querySelector('.day.today')?.closest('.month');
+    const box = month?.getBoundingClientRect();
+    todayButton.hidden = !!box && box.bottom > 0 && box.top < innerHeight;
+    if (busy || !ready) return;
+    const older = scrollY < 1500;
+    const newer = document.documentElement.scrollHeight - scrollY - innerHeight < 1500;
+    if (!older && !newer) return;
+    busy = true;
+    try { await load(older); } finally { busy = false; }
+  };
+  addEventListener('scroll', check, { passive: true });
+  todayButton.addEventListener('click', () => {
+    const today = $('.day.today');
+    if (today) today.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else location.href = '/?maand=' + new Date().toISOString().slice(0, 7);
+  });
+  setTimeout(() => { ready = true; check(); }, 1000);
+
+  // terug in de app: huidige maand in het midden, na een uur ook het logscherm
+  let hidden = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hidden = Date.now(); return; }
+    if (!hidden || $('#log')) return;
+    if (Date.now() - hidden > 3600e3) return location.replace('/');
+    const month = $('.day.today')?.closest('.month');
+    if (month) center(month.id); else location.replace('/?maand=' + new Date().toISOString().slice(0, 7));
+  });
+}
+
+const form = $('#log');
+if (form) {
+  const mins = v => v ? +v.slice(0, 2) * 60 + +v.slice(3, 5) : null;
+  const span = (a, b) => {
+    const x = mins(form[a].value), y = mins(form[b].value);
+    return x === null || y === null ? null : (y - x + 1440) % 1440;
+  };
+  const update = () => {
+    let used = 0;
+    form.querySelectorAll('[name^=min_]').forEach(i => used += +i.value || 0);
+    const total = span('start_tijd', 'eind_tijd');
+    $('#training-calc').textContent = total ? `${used}/${total} minuten` : used ? `${used} minuten` : '';
+    $('#training-calc').classList.toggle('error', !!total && used > total);
+    const sleep = span('slaap_van', 'slaap_tot');
+    $('#sleep-calc').textContent = sleep ? `${Math.floor(sleep / 60)} u ${sleep % 60} min slaap` : '';
+  };
+  form.addEventListener('input', update);
+  update();
+
+  // kleur van de regel volgt het gekozen resultaat
+  form.addEventListener('change', e => {
+    if (e.target.name === 'boulder_status') e.target.closest('.boulder').className = 'boulder st-' + e.target.value;
+  });
+  const count = () => {
+    const filled = list => [...list].filter(i => i.value.trim()).length;
+    const boulders = +$('#boulders').dataset.imported
+      + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
+    $('#n-boulders').textContent = boulders || '';
+    $('#n-workouts').textContent = filled(form.querySelectorAll('[name=oefening]')) || '';
+    form.querySelectorAll('output').forEach(out => {
+      const value = form[out.dataset.for].value;
+      out.textContent = value ? value.replace('.', ',') : '';
+    });
+  };
+  form.addEventListener('input', count);
+  form.addEventListener('change', count);
+  count();
+
+  const field = (name, placeholder, label) => {
+    const input = document.createElement('input');
+    input.name = name;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', label);
+    return input;
+  };
+  $('#add').addEventListener('click', () => {
+    const input = field('oefening', 'bijv. max hangs 5x10s', 'Workout');
+    $('#exercises').append(input);
+    input.focus();
+  });
+  $('#add-boulder').addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = 'boulder st-getopt';
+    const status = document.createElement('select');
+    status.name = 'boulder_status';
+    status.setAttribute('aria-label', 'Resultaat');
+    status.append(new Option('Flash', 'flash'), new Option('Gedaan', 'getopt', true, true), new Option('Poging', 'poging'));
+    row.append(field('boulder_graad', 'graad', 'Graad'), field('boulder_naam', 'naam', 'Naam of notitie'), status);
+    $('#boulders').append(row);
+    row.firstChild.focus();
+  });
+
+  // + bij de urenverdeling klapt een groot tekstvak uit
+  form.querySelectorAll('.more-info').forEach(button => button.addEventListener('click', () => {
+    const box = button.nextElementSibling;
+    box.hidden = !box.hidden;
+    button.setAttribute('aria-expanded', String(!box.hidden));
+    if (!box.hidden) box.focus();
+  }));
+
+  // drie bladzijdes, samen een formulier
+  let step = 1;
+  const show = n => {
+    step = n;
+    document.querySelectorAll('[data-page]').forEach(page => { page.hidden = +page.dataset.page !== n; });
+    document.querySelectorAll('[data-step]').forEach(tab => tab.classList.toggle('on', +tab.dataset.step === n));
+    $('#next').hidden = n === 3;
+    $('#finish').hidden = n !== 3;
+    if ($('#del')) $('#del').hidden = n !== 1;
+    $('.sheet').scrollTop = 0;
+  };
+  document.querySelectorAll('[data-step]').forEach(tab => tab.addEventListener('click', () => show(+tab.dataset.step)));
+  $('#next').addEventListener('click', () => show(step + 1));
+  // ongeldig veld op een andere bladzijde: eerst daarheen
+  form.addEventListener('invalid', e => {
+    show(+e.target.closest('[data-page]').dataset.page);
+    for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  }, true);
+  show(1);
+
+  $('#del')?.addEventListener('submit', e => {
+    if (!confirm('Deze training verwijderen?')) e.preventDefault();
+  });
+}
+
+if ($('#coach') && $('#weeks')) {
+  const weeks = $('#weeks'), mode = $('#mode'), question = $('#question'), send = $('#send');
+  const soortBox = $('#soort'), providerSelect = $('#provider');
+  const history_ = [];
+  let soort = 'coach';
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+  const setTab = () => soortBox.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.soort === soort;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+
+  try {
+    weeks.value = localStorage.getItem('kd-weken') || '4';
+    mode.value = localStorage.getItem('kd-stand') || 'snel';
+    soort = localStorage.getItem('kd-soort') || 'coach';
+    const saved = localStorage.getItem('kd-provider');
+    if (saved && [...providerSelect.options].some(o => o.value === saved)) providerSelect.value = saved;
+  } catch {}
+  if (!weeks.value) weeks.value = '4';
+  if (soort !== 'onderzoek') soort = 'coach';
+  setTab();
+
+  const showSoort = () => {
+    document.querySelectorAll('.suggesties').forEach(d => { d.hidden = d.dataset.soort !== soort; });
+    $('#intro').textContent = soort === 'onderzoek'
+      ? 'Vraag over klimonderzoek, training en herstel.'
+      : 'Je coach kijkt mee met je trainingen.';
+    question.placeholder = soort === 'onderzoek' ? 'Stel een onderzoeksvraag' : 'Stel een vraag';
+  };
+  const clearChat = () => {
+    history_.length = 0;
+    document.querySelectorAll('#chat .bubble').forEach(b => b.remove());
+    $('#empty').hidden = false;
+  };
+
+  const bubble = (who, text) => {
+    $('#empty').hidden = true;
+    const p = document.createElement('p');
+    p.className = 'bubble ' + who;
+    p.textContent = text;
+    $('#chat').append(p);
+    p.scrollIntoView({ block: 'nearest' });
+    return p;
+  };
+  const count = async () => {
+    const res = await fetch('/ai/aantal?weken=' + weeks.value);
+    if (res.redirected) return location.reload();
+    const n = (await res.json()).aantal;
+    $('#count').textContent = soort === 'onderzoek'
+      ? `${n} ${n === 1 ? 'training' : 'trainingen'} als context`
+      : `${n} ${n === 1 ? 'training' : 'trainingen'} in deze periode`;
+  };
+  soortBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.soort === soort) return;
+    soort = b.dataset.soort;
+    store('kd-soort', soort);
+    setTab();
+    showSoort();
+    clearChat();
+    count();
+  }));
+  providerSelect.addEventListener('change', () => store('kd-provider', providerSelect.value));
+  weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); });
+  mode.addEventListener('change', () => store('kd-stand', mode.value));
+
+  const ask = async () => {
+    const text = question.value.trim();
+    if (!text) return question.focus();
+    if (send.disabled) return;
+    send.disabled = true;
+    question.value = '';
+    bubble('me', text);
+    const reply = bubble('bot wait', 'Even denken…');
+    const body = new FormData();
+    body.set('csrf', $('#csrf').value);
+    body.set('weken', weeks.value);
+    body.set('stand', mode.value);
+    body.set('provider', providerSelect.value);
+    body.set('soort', soort);
+    body.set('vraag', text);
+    body.set('gesprek', JSON.stringify(history_.slice(-6)));
+    let answer;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 180000);
+    try {
+      const res = await fetch('/ai/vraag', { method: 'POST', body, signal: stop.signal });
+      const raw = await res.text();
+      let data = null;
+      try { data = JSON.parse(raw); } catch {}
+      if (data) {
+        answer = data.antwoord;
+        reply.textContent = answer || data.fout || 'Onbekende fout. Probeer opnieuw.';
+      } else if (res.redirected) {
+        reply.textContent = 'Je sessie is verlopen. Herlaad de pagina.';
+      } else if (res.status === 504 || res.status === 524) {
+        reply.textContent = 'Het AI-model deed er te lang over. Probeer opnieuw of kies "Snel".';
+      } else {
+        reply.textContent = `De server gaf fout ${res.status}. Probeer het opnieuw.`;
+      }
+    } catch {
+      reply.textContent = 'Geen verbinding of het duurde te lang. Probeer opnieuw.';
+    } finally {
+      clearTimeout(timer);
+    }
+    reply.classList.remove('wait');
+    if (answer) history_.push({ role: 'user', content: text }, { role: 'assistant', content: answer });
+    else question.value = text;
+    send.disabled = false;
+    reply.scrollIntoView({ block: 'start' });
+  };
+  send.addEventListener('click', ask);
+  document.querySelectorAll('.suggest').forEach(b =>
+    b.addEventListener('click', () => { question.value = b.textContent; ask(); }));
+
+  showSoort();
+  count();
+}
+
+// profielfoto meteen uploaden na het kiezen
+const photo = $('#photo');
+if (photo) {
+  photo.querySelector('.upload').hidden = true;
+  photo.querySelector('[type=file]').addEventListener('change', () => photo.requestSubmit(photo.querySelector('.upload')));
+}

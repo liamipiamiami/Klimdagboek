@@ -18,7 +18,7 @@
 5. De AI-chat heeft geen ChatGPT-kopieerknop, onderzoekslink of vooraf ingevulde vraagknoppen meer. De admin-updatepagina toont de commit en branch en laat een branch kiezen.
 6. Live workouts op `/workouts` (`workouts.py`, `static/workout.js`): schema's of eigen oefeningen, rust- en tijdtimer. Na elke set gaat de hele workout naar `/workouts/opslaan`, die één training per `live_id` bijwerkt. De logpagina is niet veranderd.
 7. De AI-knop op de agenda is vervangen door een workoutknop; de profielknop opent een menu (Account, Instellingen, AI-coach). `/account` en `/instellingen` zijn aparte pagina's; instellingen hebben tabbladen voor de beheerder.
-8. Workouts-pagina opgeschoond: apart bladerscherm met oefeningen van ymove.app (`ymove.py`, sleutel in `ymove.json`, ingesteld door de admin onder Website). Zonder sleutel valt het terug op de lijst van exercise-api.com. Video-links verlopen na 48 uur en worden niet bewaard. Timer met pauze, skip en piepjes op 3, 2, 1; geen vaste schema's meer.
+8. Workouts-pagina opgeschoond: apart bladerscherm met stretches vooraan, uit free-exercise-db (`bibliotheek.py`, publiek domein, geen sleutel, foto's van GitHub, wekelijks ververst). ymove is weer verwijderd (betaald). Timer met pauze, skip en piepjes op 3, 2, 1; geen vaste schema's.
 
 ## Werkafspraken
 

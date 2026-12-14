@@ -18,6 +18,14 @@
   let state = null;     // lopende workout
   let ticker = 0;
 
+  setInterval(() => root.querySelectorAll('.foto img + img').forEach(img => img.classList.toggle('aan')), 1200);
+  const moving = (box, fotos) => {
+    const key = fotos.join(' ');
+    if (box.dataset.fotos === key) return;
+    box.dataset.fotos = key;
+    box.replaceChildren(...fotos.map(src => make('img', { src, alt: '' })));
+  };
+
   // ---------- samenstellen ----------
   const numberField = (item, key, label, min, max, after) => {
     const input = make('input', { type: 'number', min, max, step: key === 'kg' ? 'any' : 1, value: item[key] ?? '', placeholder: key === 'kg' ? '0' : '' });
@@ -26,15 +34,17 @@
     return make('label', {}, make('small', { textContent: label }), input);
   };
   const summary = i => `${i.sets || 1} × ${i.doel || 0} ${i.modus === 'tijd' ? 'sec' : 'reps'}${i.kg ? ` · ${i.kg} kg` : ''}`;
-  const picture = url => url
-    ? make('img', { className: 'thumb', src: url, alt: '', loading: 'lazy' })
+  const picture = fotos => fotos?.length
+    ? make('img', { className: 'thumb', src: fotos[0], alt: '', loading: 'lazy' })
     : make('span', { className: 'thumb' });
   let openItem = null;  // welke oefening staat uitgeklapt
+  let ownKind = false;
+  el('wo-soort').addEventListener('change', () => { ownKind = true; });
   const drawPlan = () => {
     el('wo-list').replaceChildren(...plan.map(item => {
       const text = make('small', { textContent: summary(item) });
       const head = make('button', { type: 'button', className: 'plan-head' },
-        picture(item.foto), make('span', {}, make('b', { textContent: item.naam }), text));
+        picture(item.fotos), make('span', {}, make('b', { textContent: item.naam }), text));
       head.setAttribute('aria-expanded', String(openItem === item));
       head.addEventListener('click', () => { openItem = openItem === item ? null : item; drawPlan(); });
       const card = make('div', { className: 'plan' }, head);
@@ -56,60 +66,57 @@
     el('wo-empty').hidden = plan.length > 0;
     el('wo-start').hidden = el('wo-soort-row').hidden = !plan.length;
     el('wo-browse-done').textContent = plan.length ? `Klaar (${plan.length})` : 'Klaar';
+    // alleen stretches gekozen: dan is het een mobiliteitssessie (tenzij je zelf een soort koos)
+    if (!ownKind) el('wo-soort').value = plan.length && plan.every(i => i.stretch) ? 'Mobiliteit' : 'Kracht';
   };
   root.querySelectorAll('[data-eerder]').forEach(b => b.addEventListener('click', () => {
     const s = data.eerder[+b.dataset.eerder];
     plan = s.items.map(i => ({ ...i }));
     el('wo-soort').value = s.soort;
+    ownKind = true;
     drawPlan();
   }));
   const planned = naam => plan.findIndex(p => p.naam === naam);
-  const toggle = (naam, foto) => {
-    const at = planned(naam);
+  const toggle = ex => {
+    const at = planned(ex.naam);
     if (at >= 0) plan.splice(at, 1);
-    else plan.push({ naam, foto, modus: 'reps', sets: 3, doel: 8, rust: 90, kg: null });
+    else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null,
+      ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 } : { modus: 'reps', sets: 3, doel: 8, rust: 90 }) });
     drawPlan();
     return at < 0;
   };
 
   // ---------- oefeningen bladeren ----------
-  let muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let muscle = 'stretch', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
   };
-  const showDetail = async (card, ex) => {
+  const showDetail = (card, ex) => {
     const open = card.querySelector('.detail');
     if (open) return open.remove();
     el('wo-results').querySelectorAll('.detail').forEach(d => d.remove());
-    const box = make('div', { className: 'detail' }, make('p', { className: 'muted', textContent: 'Laden…' }));
-    card.append(box);
-    try {
-      const res = await fetch('/workouts/oefening/' + encodeURIComponent(ex.id));
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.fout);
-      const parts = [];
-      if (d.video) {
-        const video = make('video', { src: d.video, controls: true, loop: true, muted: true, autoplay: true, playsInline: true, poster: d.foto || '' });
-        video.setAttribute('playsinline', '');
-        parts.push(video);
-      }
-      if (d.uitleg.length) parts.push(make('ol', {}, ...d.uitleg.map(t => make('li', { textContent: t }))));
-      box.replaceChildren(...(parts.length ? parts : [make('p', { className: 'muted', textContent: 'Geen video of uitleg.' })]));
-    } catch (error) {
-      box.replaceChildren(make('p', { className: 'error', textContent: error.message || 'Laden lukte niet.' }));
+    const box = make('div', { className: 'detail' });
+    if (ex.fotos.length) {
+      const photos = make('div', { className: 'foto' });
+      moving(photos, ex.fotos);
+      box.append(photos);
     }
+    if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
+    box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
+      href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.naam) }));
+    card.append(box);
   };
   const resultCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
-      picture(ex.foto), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
+      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
     const pick = make('button', { type: 'button', className: 'ex-add' });
     pick.setAttribute('aria-label', ex.naam + ' toevoegen');
     mark(pick, planned(ex.naam) >= 0);
-    pick.addEventListener('click', () => mark(pick, toggle(ex.naam, ex.foto)));
+    pick.addEventListener('click', () => mark(pick, toggle(ex)));
     const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, pick));
-    info.addEventListener('click', () => { if (ex.uitleg) showDetail(card, ex); else pick.click(); });
+    info.addEventListener('click', () => showDetail(card, ex));
     return card;
   };
   const fetchPage = async () => {
@@ -123,11 +130,12 @@
       const d = await res.json();
       if (!res.ok) throw new Error(d.fout);
       if (mine !== round) return;
+      if (d.melding) throw new Error(d.melding);
       page++;
       more = d.meer;
       if (!chipsDrawn && d.spieren) {
         chipsDrawn = true;
-        el('wo-muscles').replaceChildren(...[['', 'Alles'], ...d.spieren].map(([id, name]) => {
+        el('wo-muscles').replaceChildren(...d.spieren.map(([id, name]) => {
           const chip = make('button', { type: 'button', textContent: name, className: id === muscle ? 'on' : '' });
           chip.addEventListener('click', () => {
             muscle = id;
@@ -166,7 +174,7 @@
   });
   el('wo-own').addEventListener('click', () => {
     const name = el('wo-search').value.trim().slice(0, 80);
-    if (name && planned(name) < 0) toggle(name);
+    if (name && planned(name) < 0) toggle({ naam: name });
     el('wo-own').textContent = `✓ ${name} toegevoegd`;
   });
   new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
@@ -269,6 +277,8 @@
     el('wo-in-doel').value = it.doel ?? '';
     el('wo-in-kg').value = it.kg ?? '';
     el('wo-ring-box').hidden = !resting && !timed;
+    el('wo-pic').hidden = !it.fotos?.length;
+    moving(el('wo-pic'), it.fotos || []);
     el('wo-steppers').hidden = resting;
     el('wo-done').hidden = resting;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
@@ -353,7 +363,7 @@
   };
 
   el('wo-start').addEventListener('click', () => {
-    const items = plan.map(({ foto, ...i }) => ({
+    const items = plan.map(i => ({
       ...i,
       sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
       doel: Math.max(1, Math.round(i.doel || 1)),

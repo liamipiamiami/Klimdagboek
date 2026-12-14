@@ -127,16 +127,6 @@
   </section>
 
   <section data-pane="website" hidden>
-  <h3 class="label">Oefeningen (ymove)</h3>
-  <form class="group" method="post" action="{{ url_for('save_ymove') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <p>Sleutel <span class="state {{ 'ok' if has_ymove }}">{{ 'Ingesteld' if has_ymove else 'Geen sleutel' }}</span></p>
-    <label>Nieuwe ymove API-sleutel <input type="password" name="key" autocomplete="off"></label>
-    <button class="wide">Opslaan</button>
-    {% if has_ymove %}<button class="link error" name="wissen" value="1">Sleutel wissen</button>{% endif %}
-    <p class="muted">Aanmaken op <a href="https://ymove.app/exercise-api/signup" target="_blank" rel="noopener">ymove.app</a>. 7 dagen gratis, daarna betaald.</p>
-  </form>
-
   <h3 class="label">Website bijwerken</h3>
   <form class="group update" method="post" action="{{ url_for('update_website') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">

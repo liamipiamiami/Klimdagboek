@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, boardsesh, database, oefeningen, onderzoek, workouts, ymove
+import ai, bibliotheek, boardsesh, database, oefeningen, onderzoek, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -100,8 +100,8 @@ def guard():
 def headers(resp):
     policy = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
     if request.endpoint == "workout_page":
-        # foto's en video's van ymove staan op hun eigen servers
-        policy += "; img-src 'self' https:; media-src https:"
+        # de foto's bij de oefeningen staan op GitHub
+        policy += "; img-src 'self' https://raw.githubusercontent.com"
     resp.headers["Content-Security-Policy"] = policy
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
@@ -364,38 +364,16 @@ def workout_page():
                         "AND sets IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 3", (uid(),)).fetchall()
     earlier = [{"datum": f"{d.day} {MAANDEN[d.month - 1]}", "soort": r["type"], "items": workouts.als_schema(r["sets"])}
                for r in rows for d in [date.fromisoformat(r["datum"])]]
-    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier, ymove=bool(ymove.sleutel(DB_PATH)))
+    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier)
 
 
 @app.get("/workouts/oefeningen")
 def workout_exercises():
-    muscle = request.args.get("spier", "")[:40]
+    chosen = request.args.get("spier", "stretch")[:40]
     query = request.args.get("q", "").strip()[:60]
     page = min(500, max(1, request.args.get("pagina", 1, type=int)))
-    if ymove.sleutel(DB_PATH):
-        try:
-            found = ymove.lijst(DB_PATH, muscle, query, page)
-            return {"items": [{**e, "uitleg": True} for e in found["items"]], "meer": found["meer"],
-                    "spieren": ymove.SPIEREN}
-        except RuntimeError as error:
-            return {"fout": str(error)}, 502
-    # zonder ymove-sleutel: de eigen lijst, zonder foto's en video's
-    groups = oefeningen.groepen(DB_PATH)
-    found = [{"id": name, "naam": name, "info": group, "foto": None}
-             for group, names in groups if not muscle or group == muscle
-             for name in names if query.lower() in name.lower()]
-    return {"items": found[(page - 1) * 30:page * 30], "meer": page * 30 < len(found),
-            "spieren": [[group, group] for group, _ in groups]}
-
-
-@app.get("/workouts/oefening/<oefening_id>")
-def workout_exercise(oefening_id):
-    if not ymove.sleutel(DB_PATH) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", oefening_id):
-        abort(404)
-    try:
-        return ymove.detail(DB_PATH, oefening_id)
-    except RuntimeError as error:
-        return {"fout": str(error)}, 502
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page)  # eerst: haalt de lijst zo nodig op
+    return {**found, "spieren": bibliotheek.chips(DB_PATH)}
 
 
 @app.post("/workouts/opslaan")
@@ -764,7 +742,7 @@ def settings_page():
     except OSError:
         update_status = "Nog geen website-update aangevraagd."
     return render_template(
-        "instellingen.html", has_ymove=bool(ymove.sleutel(DB_PATH)), current_version=current_version, current_branch=current_branch, update_status=update_status,
+        "instellingen.html", current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
         research_studies=ai.research_studies(settings),
         selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
@@ -864,21 +842,6 @@ def delete_research_study(study_id):
         settings["research_study_ids"] = [item for item in selected if item != study_id]
     ai.save(DB_PATH, settings)
     session["melding"] = "Onderzoek verwijderd."
-    return redirect(url_for("settings_page"))
-
-
-@app.post("/instellingen/ymove")
-def save_ymove():
-    admin_only()
-    if request.form.get("wissen"):
-        ymove.bewaar_sleutel(DB_PATH, "")
-        session["melding"] = "ymove-sleutel gewist."
-    else:
-        key = request.form.get("key", "").strip()
-        if not (key and key.isascii() and key.isprintable() and len(key) < 300):
-            abort(400, "Die sleutel ziet er niet goed uit.")
-        ymove.bewaar_sleutel(DB_PATH, key)
-        session["melding"] = "ymove-sleutel opgeslagen."
     return redirect(url_for("settings_page"))
 
 

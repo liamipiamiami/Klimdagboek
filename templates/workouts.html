@@ -34,11 +34,7 @@
     <div id="wo-results"></div>
     <p class="muted center" id="wo-status" role="status"></p>
     <div id="wo-more"></div>
-    {% if not ymove %}
-    <p class="bron">Video's en foto's komen er met een ymove-sleutel{% if g.user.beheerder %} (<a href="{{ url_for('settings_page') }}">Instellingen</a>, tab Website){% endif %}. Nu zie je de lijst van <a href="https://exercise-api.com/" target="_blank" rel="noopener">exercise-api.com</a> (CC BY 4.0).</p>
-    {% else %}
-    <p class="bron">Oefeningen en video's: <a href="https://ymove.app/exercise-api" target="_blank" rel="noopener">ymove.app</a></p>
-    {% endif %}
+    <p class="bron">Oefeningen en foto's: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (publiek domein, Engelstalig)</p>
     <div class="dock"><button type="button" class="wide big" id="wo-browse-done">Klaar</button></div>
   </section>
 
@@ -47,6 +43,7 @@
     <div class="stage">
       <h1 id="wo-name"></h1>
       <p class="stage-set" id="wo-set"></p>
+      <div class="foto groot" id="wo-pic" hidden></div>
       <div class="ring" id="wo-ring-box"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="fill" id="wo-ring" cx="60" cy="60" r="54"/></svg>
         <div><b id="wo-time"></b><small id="wo-phase"></small></div></div>
       <div class="steppers" id="wo-steppers">

@@ -12,6 +12,10 @@ python3 accounts.py beheerder GEBRUIKERSNAAM
 
 Gebruik `KD_DB=/pad/naar/klimdagboek.db` als de database niet op de standaardlocatie staat. Voer deze commando's uit met dezelfde account en database-instellingen als de website.
 
+## Eigen AI-onderzoeken
+
+Een admin kan in **Instellingen → Eigen onderzoeken** onderzoeken toevoegen met een titel en `http`- of `https`-link, optioneel aangevuld met een samenvatting voor de AI. Kies bij de AI-instellingen welke toegevoegde onderzoeken de coach mag gebruiken; studies kunnen daar ook worden verwijderd. De AI-provider kan links mogelijk niet zelf openen, dus voeg relevante bevindingen toe als samenvatting.
+
 ## Website bijwerken vanuit Instellingen
 
 De admin-updateknop installeert de nieuwste commit van de GitHub-branch `coach-en-workouts`. Omdat de update ook bestanden onder `/opt` vervangt en de service herstart, vereist dit een aparte, root-beheerde updater; de webapp voert geen vrije shellopdrachten uit.

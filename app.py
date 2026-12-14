@@ -1,5 +1,6 @@
 import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, subprocess, threading, time, calendar
 from datetime import date, datetime, timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, session, url_for
 from PIL import Image, ImageOps
@@ -666,8 +667,8 @@ def settings_page():
     return render_template(
         "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
-        selected_sources=([n for n, _ in ai.selected_sources(settings)]),
-        onderzoek_bronnen=list(enumerate(onderzoek.BRONNEN, 1)),
+        research_studies=ai.research_studies(settings),
+        selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
         ai_prompts={kind: (settings.get("prompts", {}).get(kind, default)
                            if isinstance(settings.get("prompts"), dict) else default)
                     for kind, default in ai.PROMPTS.items()},
@@ -705,15 +706,65 @@ def save_ai_settings():
         if not prompt or len(prompt) > 12000:
             abort(400, "Elke AI-instructie moet 1 tot 12.000 tekens bevatten.")
         prompts[kind] = prompt
-    allowed_sources = {str(n) for n in range(1, len(onderzoek.BRONNEN) + 1)}
-    selected = request.form.getlist("research_source")
-    if any(n not in allowed_sources for n in selected):
-        abort(400, "Een gekozen onderzoeksbron is ongeldig.")
+    allowed_sources = {study["id"] for study in ai.research_studies(settings)}
+    selected = request.form.getlist("research_study")
+    if any(study_id not in allowed_sources for study_id in selected):
+        abort(400, "Een gekozen onderzoek is ongeldig.")
     settings["provider"] = provider
     settings["prompts"] = prompts
-    settings["research_sources"] = sorted({int(n) for n in selected})
+    settings["research_study_ids"] = list(dict.fromkeys(selected))
     ai.save(DB_PATH, settings)
     session["melding"] = "AI-instellingen opgeslagen."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/onderzoek/toevoegen")
+def add_research_study():
+    admin_only()
+    title = request.form.get("titel", "").strip()
+    url = request.form.get("url", "").strip()
+    summary = request.form.get("samenvatting", "").strip()
+    try:
+        parsed = urlsplit(url)
+        hostname = parsed.hostname
+    except ValueError:
+        abort(400, "Vul een geldige http- of https-link naar het onderzoek in.")
+    if not title or len(title) > 200:
+        abort(400, "Vul een titel in van maximaal 200 tekens.")
+    if (len(url) > 2000 or parsed.scheme not in ("http", "https") or not hostname
+            or parsed.username or parsed.password):
+        abort(400, "Vul een geldige http- of https-link naar het onderzoek in.")
+    if len(summary) > 4000:
+        abort(400, "De samenvatting mag maximaal 4.000 tekens bevatten.")
+    settings = ai.load(DB_PATH)
+    studies = ai.research_studies(settings)
+    if len(studies) >= 100:
+        abort(400, "Je kunt maximaal 100 onderzoeken toevoegen.")
+    study = {"id": secrets.token_hex(12), "titel": title, "url": url, "samenvatting": summary}
+    studies.append(study)
+    settings["research_studies"] = studies
+    selected = settings.get("research_study_ids")
+    selected = selected if isinstance(selected, list) else []
+    if request.form.get("gebruiken") == "1":
+        settings["research_study_ids"] = [*selected, study["id"]]
+    ai.save(DB_PATH, settings)
+    session["melding"] = "Onderzoek toegevoegd."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/onderzoek/<study_id>/verwijderen")
+def delete_research_study(study_id):
+    admin_only()
+    settings = ai.load(DB_PATH)
+    studies = ai.research_studies(settings)
+    if not any(study["id"] == study_id for study in studies):
+        abort(404)
+    settings["research_studies"] = [study for study in studies if study["id"] != study_id]
+    selected = settings.get("research_study_ids")
+    if isinstance(selected, list):
+        settings["research_study_ids"] = [item for item in selected if item != study_id]
+    ai.save(DB_PATH, settings)
+    session["melding"] = "Onderzoek verwijderd."
     return redirect(url_for("settings_page"))
 
 

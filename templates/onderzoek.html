@@ -6,14 +6,13 @@
     <h2>Onderzoek</h2>
     <span></span>
   </div>
-  <p class="muted">Dit zijn de onderzoeken die de AI gebruikt. De nummers komen terug in antwoorden. Het zijn samenvattingen; lees de bron voor de details.</p>
+  <p class="muted">Dit zijn de onderzoeken die de AI gebruikt. De nummers komen terug in antwoorden. Open de links voor de volledige studie.</p>
   {% for nummer, b in bronnen %}
   <div class="group studie" id="bron-{{ nummer }}">
-    <p><b>[{{ nummer }}] {{ b.kern }}</b></p>
-    <p class="muted">Beperking: {{ b.beperking }}</p>
-    <p><a href="{{ b.url }}" target="_blank" rel="noopener">{{ b.titel }}</a><br><span class="muted">{{ b.wie }}</span></p>
+    <p><b>[{{ nummer }}] <a href="{{ b.url }}" target="_blank" rel="noopener">{{ b.titel }}</a></b></p>
+    {% if b.samenvatting %}<p>{{ b.samenvatting }}</p>{% endif %}
   </div>
-  {% endfor %}
+  {% else %}<p class="group text">Er zijn nog geen onderzoeken geselecteerd. De beheerder kan links toevoegen in de instellingen.</p>{% endfor %}
   <details class="group fold">
     <summary>Instructie aan de coach</summary>
     <p class="studie prompt">{{ coach_prompt }}</p>

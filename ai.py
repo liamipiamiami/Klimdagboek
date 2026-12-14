@@ -83,13 +83,22 @@ def choose_provider(settings, requested=None):
     return available_providers[0]["id"] if available_providers else "gemini"
 
 
+def research_studies(settings):
+    studies = settings.get("research_studies")
+    if not isinstance(studies, list):
+        return []
+    return [study for study in studies if isinstance(study, dict)
+            and isinstance(study.get("id"), str) and isinstance(study.get("titel"), str)
+            and isinstance(study.get("url"), str)]
+
+
 def selected_sources(settings):
-    chosen = settings.get("research_sources")
-    if not isinstance(chosen, list):
-        chosen = list(range(1, len(onderzoek.BRONNEN) + 1))
-    valid = {n for n in chosen if isinstance(n, int) and not isinstance(n, bool)
-             and 1 <= n <= len(onderzoek.BRONNEN)}
-    return [(n, bron) for n, bron in enumerate(onderzoek.BRONNEN, 1) if n in valid]
+    selected = settings.get("research_study_ids")
+    if not isinstance(selected, list):
+        return []
+    selected = set(item for item in selected if isinstance(item, str))
+    return [(n, study) for n, study in enumerate(research_studies(settings), 1)
+            if study["id"] in selected]
 
 
 def system_prompt(settings, kind):
@@ -99,8 +108,7 @@ def system_prompt(settings, kind):
     prompt = prompts.get(kind) if isinstance(prompts, dict) else None
     if not isinstance(prompt, str) or not prompt.strip():
         prompt = PROMPTS[kind]
-    sources = [n for n, _ in selected_sources(settings)]
-    return prompt.strip() + "\n\n" + onderzoek.richtlijnen(sources)
+    return prompt.strip() + "\n\n" + onderzoek.richtlijnen(selected_sources(settings))
 
 
 def key_for(settings, provider):

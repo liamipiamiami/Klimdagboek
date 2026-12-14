@@ -219,10 +219,10 @@ if ($('#coach') && $('#weeks')) {
   // [2] in een antwoord wordt een link naar die bron
   const fill = (el, text) => {
     el.textContent = '';
-    text.split(/(\[[1-6]\])/).forEach((part, i) => {
+    text.split(/(\[\d+\])/).forEach((part, i) => {
       if (!(i % 2)) return el.append(part);
       const a = document.createElement('a');
-      a.href = '/onderzoek#bron-' + part[1];
+      a.href = '/onderzoek#bron-' + part.slice(1, -1);
       a.textContent = part;
       el.append(a);
     });

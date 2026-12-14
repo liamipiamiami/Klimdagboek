@@ -409,3 +409,7 @@ a.knop{background:var(--accent);color:#fff;border-radius:999px;text-decoration:n
 .sum small{display:block;color:var(--muted)}
 /* bladeren en timer hebben geen bovenbalk, dus ook geen vervaagde strook */
 body:has(#wo-top[hidden])::before{display:none}
+/* met foto erbij een kleinere ring, zodat de knoppen in beeld blijven */
+#wo-live:has(#wo-pic:not([hidden])) .ring{width:min(170px,46vw);margin-bottom:14px}
+#wo-live:has(#wo-pic:not([hidden])) .ring b{font-size:3rem}
+#wo-live:has(#wo-pic:not([hidden])) .stage{padding-top:14px}

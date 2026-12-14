@@ -1,15 +1,23 @@
 {% extends "base.html" %}
+{% from "iconen.html" import icon %}
 {% block attrs %}class="{{ 'open' if show_form }}" data-focus="m{{ focus }}"{% endblock %}
 {% block body %}
-<a class="account glass" href="{{ url_for('settings_page') }}" aria-label="Account en instellingen">
-  {% if avatar_url() %}<img src="{{ avatar_url() }}" alt="">{% else %}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.8 3.8-5.6 7.2-5.6s6.3 1.8 7.2 5.6"/></svg>
-  {% endif %}
-</a>
+<details class="pmenu">
+  <summary class="account glass" aria-label="Menu">
+    {% if avatar_url() %}<img src="{{ avatar_url() }}" alt="">{% else %}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.8 3.8-5.6 7.2-5.6s6.3 1.8 7.2 5.6"/></svg>
+    {% endif %}
+  </summary>
+  <nav class="pmenu-list" aria-label="Menu">
+    <a href="{{ url_for('account_page') }}">{{ icon('user') }}Account</a>
+    <a href="{{ url_for('settings_page') }}">{{ icon('gear') }}Instellingen</a>
+    <a href="{{ url_for('coach') }}">{{ icon('spark') }}AI-coach</a>
+  </nav>
+</details>
 
 <div id="agenda">{% include "maanden.html" %}</div>
 
-<a class="fab fab-ai glass" href="{{ url_for('coach') }}" aria-label="AI-coach">AI</a>
+<a class="fab fab-work glass" href="{{ url_for('workout_page') }}" aria-label="Workouts">{{ icon('dumbbell') }}</a>
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
 <a class="fab" href="{{ url_for('index', dag=today) }}" aria-label="Training loggen">+</a>
 {% endblock %}

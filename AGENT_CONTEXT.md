@@ -16,6 +16,8 @@
 3. AI-bronnen zijn veranderd van een vaste lijst naar eigen studies: admins voegen titel, HTTP(S)-link en optionele AI-samenvatting toe, kiezen welke studies de AI gebruikt en kunnen studies verwijderen.
 4. Het studiebeheer in Instellingen is compacter gemaakt met een inklapbare lijst en een apart inklapbaar toevoegformulier.
 5. De AI-chat heeft geen ChatGPT-kopieerknop, onderzoekslink of vooraf ingevulde vraagknoppen meer. De admin-updatepagina toont de commit en branch en laat een branch kiezen.
+6. Live workouts op `/workouts` (`workouts.py`, `static/workout.js`): schema's of eigen oefeningen, rust- en tijdtimer. Na elke set gaat de hele workout naar `/workouts/opslaan`, die één training per `live_id` bijwerkt. De logpagina is niet veranderd.
+7. De AI-knop op de agenda is vervangen door een workoutknop; de profielknop opent een menu (Account, Instellingen, AI-coach). `/account` en `/instellingen` zijn aparte pagina's; instellingen hebben tabbladen voor de beheerder.
 
 ## Werkafspraken
 

@@ -280,3 +280,107 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .group.studie{padding:4px 14px}
 .prompt{white-space:pre-wrap;font-size:.85rem;color:var(--muted)}
 .group.studie:target{border-color:var(--accent)}
+
+/* ---------- profielmenu en workoutknop ---------- */
+.pmenu>summary{list-style:none;cursor:pointer}
+.pmenu>summary::-webkit-details-marker{display:none}
+.pmenu-list{position:fixed;z-index:4;right:12px;top:calc(env(safe-area-inset-top) + 78px);width:230px;padding:6px;border-radius:22px;background:var(--solid);border:1px solid var(--edge);box-shadow:var(--shadow);animation:pop .14s ease-out;transform-origin:top right}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+.pmenu-list a{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border-radius:16px;color:var(--text);text-decoration:none}
+.pmenu-list a+a{border-top:1px solid var(--line);border-radius:0 0 16px 16px}
+.pmenu-list a:active{background:var(--field)}
+.ico{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fab-work{right:auto;left:18px}
+.fab-work.glass{background:var(--glass);color:var(--text);border:1px solid var(--edge)}
+.fab-work .ico{width:27px;height:27px;stroke-width:2}
+
+/* ---------- account en instellingen ---------- */
+.set{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.melding{margin:4px 0 8px;padding:12px 16px;border-radius:16px;background:var(--glow);border:1px solid var(--accent);font-size:.92rem;overflow-wrap:anywhere}
+.hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0 4px}
+.hero>b{font-size:1.4rem}
+.hero form{display:flex;flex-direction:column;align-items:center;gap:2px}
+.chip{display:inline-block;padding:3px 12px;border-radius:999px;background:var(--glow);border:1px solid var(--edge);color:var(--accent-text);font-size:.78rem;font-weight:600;overflow-wrap:anywhere}
+.list{padding:0 14px}
+.item{display:flex;align-items:center;gap:14px;min-height:58px;color:var(--text);text-decoration:none}
+.item+.item{border-top:1px solid var(--line)}
+.item>span{flex:1}
+.item em{font-style:normal;color:var(--muted);font-size:.88rem}
+.item em::after{content:" \203A";font-size:1.2rem}
+.fold>summary.item{min-height:58px;font-weight:400;justify-content:flex-start}
+.fold>summary.item>span{margin:0;font-size:1rem;color:var(--text)}
+.badge{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--glow);color:var(--accent-text);flex:none}
+.set-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:3px;margin:4px 0 6px;background:var(--field);border-radius:999px}
+.set-tabs button{min-height:36px;padding:4px 2px;background:none;box-shadow:none;color:var(--muted);font-weight:500;font-size:.85rem}
+.set-tabs button.on{background:var(--accent);color:#fff}
+.set .group{padding:6px 16px}
+.set .group form,.set form.group{padding-bottom:8px}
+.set .group label{margin:10px 0}
+.set textarea{line-height:1.4}
+.looks .choice{padding:14px 0}
+.looks .choice>span{color:var(--muted);font-size:.85rem}
+.looks .segment{background:none;padding:0;gap:8px;border-radius:0}
+.looks .segment button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:16px;background:var(--field);border:2px solid transparent;color:var(--text);font-size:.85rem}
+.looks .segment button.on{background:var(--glow);border-color:var(--accent);color:var(--text)}
+.looks .segment i{width:30px;height:30px;border-radius:50%;border:1px solid var(--edge)}
+.opt-mode-donker i{background:#14121a}.opt-mode-licht i{background:#fff}.opt-mode-auto i{background:linear-gradient(90deg,#14121a 50%,#fff 50%)}
+.opt-accent-paars i{background:#8b5cf6}.opt-accent-blauw i{background:#2f7bff}.opt-accent-oranje i{background:#e8743f}
+.opt-agenda-vuur i{background:linear-gradient(135deg,#ffe766,#fb8320,#6e0f16)}.opt-agenda-paars i{background:linear-gradient(135deg,#eadcff,#9150ea,#431680)}
+.state{font-size:.75rem;padding:2px 10px;border-radius:999px;background:var(--field);color:var(--muted)}
+.state.ok{background:rgba(70,200,120,.18);color:#4fc985}
+.version{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.version small{display:block;color:var(--muted)}
+.version b{font-size:1.5rem;font-family:ui-monospace,monospace}
+.status{font-size:.9rem;overflow-wrap:anywhere}
+.update .muted{font-size:.8rem;text-align:center}
+.set input[type=checkbox]{display:inline-block;width:22px;height:22px;min-height:0;margin:0 10px 0 0;vertical-align:middle;accent-color:var(--accent)}
+
+/* ---------- live workouts ---------- */
+.wo section{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.wo input[type=number]{text-align:center}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button.card-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:4px;text-align:left;padding:14px;border-radius:18px;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.card-btn small{color:var(--muted);font-weight:400;font-size:.76rem;line-height:1.35}
+.plan{padding:12px 0;border-top:1px solid var(--line)}
+.plan-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button.x{width:34px;height:34px;min-height:0;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.4rem;flex:none}
+.plan-fields{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:5px}
+.plan-fields label{margin:0;min-width:0;text-align:center}
+.plan-fields small{display:block;font-size:.7rem;color:var(--muted)}
+.plan-fields input,.plan-fields select{padding:4px 2px;min-height:40px;text-align-last:center}
+.voeg{padding:10px 0;border-top:1px solid var(--line)}
+.rij{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
+.rij input{flex:1}
+.wide.big{min-height:58px;font-size:1.1rem}
+button.ghost,.wide.ghost{background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:none}
+a.knop{background:var(--accent);color:#fff;border-radius:999px;text-decoration:none;font-weight:600}
+.resume{padding:14px}.resume p{margin:0;text-align:center}
+.bar{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.9rem}
+.bar span:nth-child(2){text-align:center;font-size:.78rem}
+.bar span:last-child{text-align:right}
+.stage{text-align:center;padding:14px 0 6px}
+.stage h1{font-size:1.7rem;margin:2px 0 14px;overflow-wrap:anywhere}
+.stage-set{margin:0;color:var(--accent-text);font-size:.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.ring{position:relative;width:220px;height:220px;margin:0 auto 14px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8;stroke-linecap:round}
+.ring .track{stroke:var(--field)}
+.ring .fill{stroke:var(--accent);transition:stroke-dashoffset .2s linear}
+.ring>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:3.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.ring small{color:var(--muted)}
+.steppers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.stepper{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px 6px}
+.stepper small{color:var(--muted)}
+.stepper>div{display:flex;align-items:center;gap:2px}
+.stepper button{width:40px;height:44px;padding:0;flex:none;font-size:1.4rem;background:var(--field);color:var(--text);box-shadow:none}
+.stepper input{background:none;font-size:1.8rem;font-weight:700;padding:0;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+.dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 14px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--field)}
+.dots i.on{background:var(--accent)}
+.nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.nav button{padding:8px 4px;font-size:.88rem;font-weight:500}
+.wide.stop{background:none;box-shadow:none;color:var(--err);font-weight:500}
+.sum{padding:10px 0}.sum+.sum{border-top:1px solid var(--line)}
+.sum small{display:block;color:var(--muted)}

@@ -4,7 +4,7 @@ import json, os, sqlite3
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
             ("plezier", "REAL"), ("boulders", "TEXT"), ("gewicht", "REAL"), ("gebruiker", "INTEGER"), ("supplementen", "TEXT"),
-            ("sets", "TEXT"))
+            ("sets", "TEXT"), ("live_id", "TEXT"))
 
 
 def _columns(conn, table):
@@ -26,6 +26,7 @@ def init(db_path):
             if column not in have:
                 conn.execute(f"ALTER TABLE trainingen ADD COLUMN {column} {kind}")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_gebruiker ON trainingen(gebruiker, datum)")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_live ON trainingen(gebruiker, live_id)")
         conn.execute("""CREATE TABLE IF NOT EXISTS gebruikers (
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE,
             wachtwoord TEXT NOT NULL, beheerder INTEGER NOT NULL DEFAULT 0)""")

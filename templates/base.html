@@ -14,6 +14,7 @@
 <title>Klimdagboek</title>
 <link rel="stylesheet" href="{{ asset('style.css') }}">
 <script src="{{ asset('app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
 </head>
 <body {% block attrs %}{% endblock %}><main>{% block body %}{% endblock %}</main>{% block sheet %}{% endblock %}</body>
 </html>

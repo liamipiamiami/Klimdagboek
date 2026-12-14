@@ -204,7 +204,6 @@ if ($('#coach') && $('#weeks')) {
   setTab();
 
   const showSoort = () => {
-    document.querySelectorAll('.suggesties').forEach(d => { d.hidden = d.dataset.soort !== soort; });
     $('#intro').textContent = soort === 'onderzoek'
       ? 'Vraag over klimonderzoek, training en herstel.'
       : 'Je coach kijkt mee met je trainingen.';
@@ -227,33 +226,6 @@ if ($('#coach') && $('#weeks')) {
       el.append(a);
     });
   };
-
-  // voor ChatGPT: vooraf ophalen, want iOS laat kopiëren alleen direct na een tik toe
-  let prompt_ = '';
-  const loadPrompt = async () => {
-    prompt_ = '';
-    const res = await fetch(`/ai/prompt?weken=${weeks.value}&soort=${soort}`);
-    if (res.ok && !res.redirected) prompt_ = (await res.json()).tekst;
-  };
-  const gpt = $('#chatgpt'), note = $('#gpt-note'), manual = $('#gpt-text');
-  gpt.addEventListener('click', e => {
-    note.hidden = false;
-    if (!prompt_) {
-      e.preventDefault();
-      note.textContent = 'Nog even laden, tik zo opnieuw.';
-      return loadPrompt();
-    }
-    const text = `${prompt_}\n\nMijn vraag: ${question.value.trim() || 'Analyseer mijn trainingen en geef advies.'}`;
-    const failed = () => {
-      note.textContent = 'Kopiëren lukte niet. Kopieer de tekst hieronder zelf.';
-      manual.value = text;
-      manual.hidden = false;
-    };
-    manual.hidden = true;
-    note.textContent = 'Gekopieerd. Plak het in ChatGPT en verstuur.';
-    if (!navigator.clipboard) return failed();
-    navigator.clipboard.writeText(text).catch(failed);
-  });
 
   const bubble = (who, text) => {
     $('#empty').hidden = true;
@@ -280,10 +252,9 @@ if ($('#coach') && $('#weeks')) {
     showSoort();
     clearChat();
     count();
-    loadPrompt();
   }));
   providerSelect?.addEventListener('change', () => store('kd-provider', providerSelect.value));
-  weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); loadPrompt(); });
+  weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); });
   mode.addEventListener('change', () => store('kd-stand', mode.value));
 
   const ask = async () => {
@@ -332,12 +303,9 @@ if ($('#coach') && $('#weeks')) {
     reply.scrollIntoView({ block: 'start' });
   };
   send.addEventListener('click', ask);
-  document.querySelectorAll('.suggest').forEach(b =>
-    b.addEventListener('click', () => { question.value = b.textContent; if (send.hidden) question.focus(); else ask(); }));
 
   showSoort();
   count();
-  loadPrompt();
 }
 
 // profielfoto meteen uploaden na het kiezen

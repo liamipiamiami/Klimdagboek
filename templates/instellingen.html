@@ -127,7 +127,15 @@
   <h3 class="label">Website bijwerken</h3>
   <form class="group" method="post" action="{{ url_for('update_website') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <p>Installeer de nieuwste versie van de GitHub-branch coach-en-workouts. Hiervoor moet de server een veilige updater hebben ingesteld.</p>
+    <p>Huidige versie: <code>{{ current_version[:7] if current_version != 'Onbekend' else current_version }}</code> · branch <code>{{ current_branch }}</code></p>
+    <label>Branch om te installeren
+      <input type="text" name="branch" list="update-branches" maxlength="100" value="{{ current_branch }}" required>
+      <datalist id="update-branches">
+        <option value="coach-en-workouts"></option>
+        <option value="main"></option>
+      </datalist>
+    </label>
+    <p class="muted">De app-map moet schrijfbaar zijn en Pterodactyl moet met een Client API-token kunnen herstarten.</p>
     <button class="wide">Website nu bijwerken</button>
   </form>
   {% endif %}

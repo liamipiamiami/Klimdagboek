@@ -99,12 +99,10 @@ input::-webkit-date-and-time-value{text-align:center;margin:0}
 #chat{flex:1}
 #empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:9vh}
 .intro{color:var(--muted);font-size:.95rem;text-align:center;margin:0 24px 4px}
-.suggesties{display:flex;flex-direction:column;align-items:center;gap:8px}
 .setup{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16vh 24px 0;text-align:center}
 .setup p{margin:0}
 .setup a.wide{max-width:260px;margin-top:12px;background:var(--accent);color:#fff;border-radius:999px;text-decoration:none;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px var(--glow)}
 .ai-note{text-align:center;font-size:.8rem;margin:10px 12px}
-button.suggest{background:var(--card);color:var(--text);font-weight:400;border-radius:999px;padding:10px 18px}
 .bubble{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:18px;padding:10px 14px;margin:0 24px 10px 0;background:var(--card);user-select:text;-webkit-user-select:text;scroll-margin:60px 0 80px}
 .bubble.me{background:var(--accent);color:#fff;margin:0 0 10px auto;width:fit-content;max-width:85%}
 .bubble.wait{color:var(--muted)}
@@ -271,16 +269,13 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 
 /* workouts, ChatGPT en onderzoek */
 .workout{padding:10px 0;border-bottom:1px solid var(--line)}
-.workout [hidden],.gpt [hidden]{display:none}
+.workout [hidden]{display:none}
 .workout>input{margin-top:6px}
 .maten{display:flex;gap:6px;margin-top:6px}
 .maten input,.maten select{flex:1;min-width:0;padding:6px;text-align:center;text-align-last:center}
 .maten .weg{flex:none;width:36px;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.4rem}
 .bron{margin:0 0 10px;font-size:.75rem;color:var(--muted)}
-.bron a,.studie a,.gpt a,.bubble a{color:var(--accent-text)}
-.gpt{text-align:center;margin:14px 0}
-.gpt a.wide{display:block;padding:12px;border-radius:999px;background:var(--card);border:1px solid var(--edge);color:var(--text);text-decoration:none}
-.gpt p{font-size:.85rem;margin:8px 0}
+.bron a,.studie a,.bubble a{color:var(--accent-text)}
 .studie{scroll-margin-top:70px}
 .group.studie{padding:4px 14px}
 .prompt{white-space:pre-wrap;font-size:.85rem;color:var(--muted)}

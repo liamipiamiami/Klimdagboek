@@ -14,6 +14,7 @@
 1. AI-sleutels kunnen wissen zonder per ongeluk een bestaande sleutel leeg te overschrijven; admins kunnen AI-prompts, standaardprovider en bronnen beheren.
 2. De accountterminal ondersteunt `lijst` en `beheerder NAAM`. De admin kan de website bijwerken met een vaste, beperkte updater.
 3. AI-bronnen zijn veranderd van een vaste lijst naar eigen studies: admins voegen titel, HTTP(S)-link en optionele AI-samenvatting toe, kiezen welke studies de AI gebruikt en kunnen studies verwijderen.
+4. Het studiebeheer in Instellingen is compacter gemaakt met een inklapbare lijst en een apart inklapbaar toevoegformulier.
 
 ## Werkafspraken
 

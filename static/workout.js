@@ -19,81 +19,189 @@
   let ticker = 0;
 
   // ---------- samenstellen ----------
-  const numberField = (item, key, label, min, max) => {
+  const numberField = (item, key, label, min, max, after) => {
     const input = make('input', { type: 'number', min, max, step: key === 'kg' ? 'any' : 1, value: item[key] ?? '', placeholder: key === 'kg' ? '0' : '' });
     input.inputMode = key === 'kg' ? 'decimal' : 'numeric';
-    input.addEventListener('input', () => { item[key] = input.value === '' ? null : +input.value; });
+    input.addEventListener('input', () => { item[key] = input.value === '' ? null : +input.value; after(); });
     return make('label', {}, make('small', { textContent: label }), input);
   };
+  const summary = i => `${i.sets || 1} × ${i.doel || 0} ${i.modus === 'tijd' ? 'sec' : 'reps'}${i.kg ? ` · ${i.kg} kg` : ''}`;
+  const picture = url => url
+    ? make('img', { className: 'thumb', src: url, alt: '', loading: 'lazy' })
+    : make('span', { className: 'thumb' });
+  let openItem = null;  // welke oefening staat uitgeklapt
   const drawPlan = () => {
-    el('wo-list').replaceChildren(...plan.map((item, i) => {
-      const remove = make('button', { type: 'button', className: 'x', textContent: '×' });
-      remove.setAttribute('aria-label', 'Verwijder ' + item.naam);
-      remove.addEventListener('click', () => { plan.splice(i, 1); drawPlan(); });
+    el('wo-list').replaceChildren(...plan.map(item => {
+      const text = make('small', { textContent: summary(item) });
+      const head = make('button', { type: 'button', className: 'plan-head' },
+        picture(item.foto), make('span', {}, make('b', { textContent: item.naam }), text));
+      head.setAttribute('aria-expanded', String(openItem === item));
+      head.addEventListener('click', () => { openItem = openItem === item ? null : item; drawPlan(); });
+      const card = make('div', { className: 'plan' }, head);
+      if (openItem !== item) return card;
+      const update = () => { text.textContent = summary(item); };
       const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
       mode.value = item.modus;
       mode.addEventListener('change', () => { item.modus = mode.value; item.doel = mode.value === 'tijd' ? 10 : 8; drawPlan(); });
-      return make('div', { className: 'plan' },
-        make('div', { className: 'plan-top' }, make('b', { textContent: item.naam }), remove),
-        make('div', { className: 'plan-fields' },
-          make('label', {}, make('small', { textContent: 'soort' }), mode),
-          numberField(item, 'sets', 'sets', 1, 20),
-          numberField(item, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000),
-          numberField(item, 'kg', 'kg', -200, 500),
-          numberField(item, 'rust', 'rust s', 0, 900)));
+      const remove = make('button', { type: 'button', className: 'link error', textContent: 'Verwijderen' });
+      remove.addEventListener('click', () => { plan.splice(plan.indexOf(item), 1); drawPlan(); });
+      card.append(make('div', { className: 'plan-fields' },
+        make('label', {}, make('small', { textContent: 'soort' }), mode),
+        numberField(item, 'sets', 'sets', 1, 20, update),
+        numberField(item, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000, update),
+        numberField(item, 'kg', 'kg', -200, 500, update),
+        numberField(item, 'rust', 'rust s', 0, 900, update)), remove);
+      return card;
     }));
-    el('wo-start').disabled = !plan.length;
+    el('wo-empty').hidden = plan.length > 0;
+    el('wo-start').hidden = el('wo-soort-row').hidden = !plan.length;
+    el('wo-browse-done').textContent = plan.length ? `Klaar (${plan.length})` : 'Klaar';
   };
-  const load = (items, soort) => {
-    plan = items.map(i => ({ ...i }));
-    if (soort) el('wo-soort').value = soort;
-    drawPlan();
-    el('wo-start').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  };
-  root.querySelectorAll('[data-schema]').forEach(b => b.addEventListener('click', () => {
-    const s = data.schemas[+b.dataset.schema];
-    load(s.items, s.soort);
-  }));
   root.querySelectorAll('[data-eerder]').forEach(b => b.addEventListener('click', () => {
     const s = data.eerder[+b.dataset.eerder];
-    load(s.items, s.soort);
-  }));
-  const add = naam => {
-    plan.push({ naam, modus: 'reps', sets: 3, doel: 8, rust: 90, kg: null });
+    plan = s.items.map(i => ({ ...i }));
+    el('wo-soort').value = s.soort;
     drawPlan();
+  }));
+  const planned = naam => plan.findIndex(p => p.naam === naam);
+  const toggle = (naam, foto) => {
+    const at = planned(naam);
+    if (at >= 0) plan.splice(at, 1);
+    else plan.push({ naam, foto, modus: 'reps', sets: 3, doel: 8, rust: 90, kg: null });
+    drawPlan();
+    return at < 0;
   };
-  el('wo-add').addEventListener('change', e => {
-    const value = e.target.value;
-    el('wo-own').hidden = value !== '__eigen';
-    if (value === '__eigen') el('wo-own-name').focus();
-    else if (value) { add(value); e.target.value = ''; }
+
+  // ---------- oefeningen bladeren ----------
+  let muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  const mark = (button, on) => {
+    button.textContent = on ? '✓' : '+';
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
+  const showDetail = async (card, ex) => {
+    const open = card.querySelector('.detail');
+    if (open) return open.remove();
+    el('wo-results').querySelectorAll('.detail').forEach(d => d.remove());
+    const box = make('div', { className: 'detail' }, make('p', { className: 'muted', textContent: 'Laden…' }));
+    card.append(box);
+    try {
+      const res = await fetch('/workouts/oefening/' + encodeURIComponent(ex.id));
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.fout);
+      const parts = [];
+      if (d.video) {
+        const video = make('video', { src: d.video, controls: true, loop: true, muted: true, autoplay: true, playsInline: true, poster: d.foto || '' });
+        video.setAttribute('playsinline', '');
+        parts.push(video);
+      }
+      if (d.uitleg.length) parts.push(make('ol', {}, ...d.uitleg.map(t => make('li', { textContent: t }))));
+      box.replaceChildren(...(parts.length ? parts : [make('p', { className: 'muted', textContent: 'Geen video of uitleg.' })]));
+    } catch (error) {
+      box.replaceChildren(make('p', { className: 'error', textContent: error.message || 'Laden lukte niet.' }));
+    }
+  };
+  const resultCard = ex => {
+    const info = make('button', { type: 'button', className: 'ex-info' },
+      picture(ex.foto), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
+    const pick = make('button', { type: 'button', className: 'ex-add' });
+    pick.setAttribute('aria-label', ex.naam + ' toevoegen');
+    mark(pick, planned(ex.naam) >= 0);
+    pick.addEventListener('click', () => mark(pick, toggle(ex.naam, ex.foto)));
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, pick));
+    info.addEventListener('click', () => { if (ex.uitleg) showDetail(card, ex); else pick.click(); });
+    return card;
+  };
+  const fetchPage = async () => {
+    if (loading || !more || el('wo-browse').hidden) return;
+    loading = true;
+    const mine = round;
+    el('wo-status').textContent = 'Laden…';
+    try {
+      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, pagina: page + 1 }));
+      if (res.redirected) return location.reload();
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.fout);
+      if (mine !== round) return;
+      page++;
+      more = d.meer;
+      if (!chipsDrawn && d.spieren) {
+        chipsDrawn = true;
+        el('wo-muscles').replaceChildren(...[['', 'Alles'], ...d.spieren].map(([id, name]) => {
+          const chip = make('button', { type: 'button', textContent: name, className: id === muscle ? 'on' : '' });
+          chip.addEventListener('click', () => {
+            muscle = id;
+            el('wo-muscles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
+            restart();
+          });
+          return chip;
+        }));
+      }
+      el('wo-results').append(...d.items.map(resultCard));
+      el('wo-status').textContent = el('wo-results').childElementCount ? '' : 'Niets gevonden.';
+    } catch (error) {
+      if (mine !== round) return;
+      more = false;
+      el('wo-status').textContent = error.message || 'Laden lukte niet.';
+    } finally {
+      loading = false;
+      if (mine !== round) fetchPage();
+      else if (more && el('wo-more').getBoundingClientRect().top < innerHeight + 200) setTimeout(fetchPage, 0);
+    }
+  };
+  const restart = () => {
+    round++;
+    page = 0;
+    more = true;
+    el('wo-results').replaceChildren();
+    fetchPage();
+  };
+  let typing = 0;
+  el('wo-search').addEventListener('input', e => {
+    clearTimeout(typing);
+    const value = e.target.value.trim();
+    el('wo-own').hidden = !value;
+    el('wo-own').textContent = `+ Eigen oefening “${value}”`;
+    typing = setTimeout(() => { query = value; restart(); }, 350);
   });
-  el('wo-own-add').addEventListener('click', () => {
-    const name = el('wo-own-name').value.trim();
-    if (!name) return el('wo-own-name').focus();
-    add(name);
-    el('wo-own-name').value = '';
-    el('wo-own').hidden = true;
-    el('wo-add').value = '';
+  el('wo-own').addEventListener('click', () => {
+    const name = el('wo-search').value.trim().slice(0, 80);
+    if (name && planned(name) < 0) toggle(name);
+    el('wo-own').textContent = `✓ ${name} toegevoegd`;
   });
+  new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
+  el('wo-browse-open').addEventListener('click', () => {
+    view('browse');
+    if (page) el('wo-results').querySelectorAll('.ex').forEach(card =>
+      mark(card.querySelector('.ex-add'), planned(card.querySelector('b').textContent) >= 0));
+    else fetchPage();
+  });
+  el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); });
 
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
   const unlockAudio = () => {
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
   };
-  const beep = (times = 1) => {
-    navigator.vibrate?.(200);
+  const tone = (freq, length) => {
+    navigator.vibrate?.(length * 1000);
     if (!audio) return;
-    for (let i = 0; i < times; i++) {
-      const osc = audio.createOscillator(), gain = audio.createGain();
-      osc.frequency.value = 880;
-      gain.gain.value = 0.25;
-      osc.connect(gain).connect(audio.destination);
-      osc.start(audio.currentTime + i * 0.25);
-      osc.stop(audio.currentTime + i * 0.25 + 0.15);
-    }
+    audio.resume?.();
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = freq;
+    gain.gain.value = 0.3;
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + length);
   };
+  // een tik op 3, 2 en 1 seconde, en een hogere lange toon op nul
+  let ticked = 0;
+  const countBeep = left => {
+    const second = Math.ceil(left);
+    if (second >= 1 && second <= 3 && second !== ticked) tone(700, 0.15);
+    ticked = second;
+  };
+  const goBeep = () => { ticked = 0; tone(1100, 0.6); };
   const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && state && !el('wo-live').hidden) awake(); });
 
@@ -133,31 +241,42 @@
 
   // ---------- live ----------
   const view = name => {
-    ['pick', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
+    ['pick', 'browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
+    el('wo-top').hidden = name === 'live' || name === 'browse';
     scrollTo(0, 0);
   };
   const item = () => state.items[state.pos];
   const doneFor = i => state.done.filter(d => d.i === i).length;
-  const ring = (circle, part) => {
-    circle.setAttribute('stroke-dasharray', RING);
-    circle.setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, Math.min(1, part))));
+  const ring = part => {
+    el('wo-ring').setAttribute('stroke-dasharray', RING);
+    el('wo-ring').setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, Math.min(1, part))));
   };
+  // volgende oefening na de huidige die nog niet vol is
+  const nextOpen = () => {
+    for (let step = 1; step <= state.items.length; step++) {
+      const i = (state.pos + step) % state.items.length;
+      if (doneFor(i) < state.items[i].sets) return i;
+    }
+    return -1;
+  };
+  const time = () => state.paused || now();
   const draw = () => {
-    const it = item(), n = doneFor(state.pos), time = it.modus === 'tijd';
+    const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
     el('wo-name').textContent = it.naam;
     el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
     el('wo-step').textContent = `${state.pos + 1}/${state.items.length}`;
-    el('wo-doel-label').textContent = time ? 'seconden' : 'reps';
+    el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = it.doel ?? '';
     el('wo-in-kg').value = it.kg ?? '';
-    el('wo-timer').hidden = !time;
-    el('wo-rest').hidden = !state.rest;
-    el('wo-work').hidden = !!state.rest;
+    el('wo-ring-box').hidden = !resting && !timed;
+    el('wo-steppers').hidden = resting;
+    el('wo-done').hidden = resting;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
       make('i', { className: i < n ? 'on' : '' })));
-    el('wo-prev').disabled = state.pos === 0;
-    el('wo-next').disabled = state.pos === state.items.length - 1;
     el('wo-undo').disabled = !state.done.length;
+    el('wo-pause').textContent = state.paused ? 'Verder' : 'Pauze';
+    el('wo-pause').setAttribute('aria-pressed', String(!!state.paused));
+    el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
   const finishSet = value => {
@@ -165,13 +284,11 @@
     state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg: it.kg });
     state.last = now();
     state.timer = null;
-    // volgende oefening zoeken als deze vol is
-    let next = state.pos;
     if (doneFor(state.pos) >= it.sets) {
-      next = state.items.findIndex((other, i) => doneFor(i) < other.sets);
+      const next = nextOpen();
+      if (next === -1) { keep(); return end(); }
+      state.pos = next;
     }
-    if (next === -1) { keep(); return end(); }
-    state.pos = next;
     state.rest = it.rust > 0 ? { until: now() + it.rust * 1000, total: it.rust } : null;
     keep();
     draw();
@@ -179,53 +296,64 @@
   };
   const tick = () => {
     if (!state || el('wo-live').hidden) return;
-    el('wo-clock').textContent = clock((now() - state.start) / 1000);
+    el('wo-clock').textContent = clock(Math.max(0, time() - state.start - (state.pausedFor || 0)) / 1000);
     if (state.rest) {
-      const left = (state.rest.until - now()) / 1000;
+      const left = (state.rest.until - time()) / 1000;
       if (left <= 0) {
         state.rest = null;
         keep();
-        beep(2);
+        goBeep();
         return draw();
       }
-      el('wo-rest-time').textContent = clock(Math.ceil(left));
-      ring(el('wo-rest-ring'), left / state.rest.total);
-      return;
+      countBeep(left);
+      el('wo-time').textContent = clock(Math.ceil(left));
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'rust';
+      return ring(left / state.rest.total);
     }
-    const it = item();
+    const it = item(), t = state.timer;
+    el('wo-done').disabled = !!state.paused;
     if (it.modus !== 'tijd') { el('wo-done').textContent = 'Set klaar'; return; }
-    const t = state.timer;
     if (!t) {
       el('wo-time').textContent = it.doel || 0;
-      el('wo-phase').textContent = 'seconden';
-      el('wo-done').textContent = 'Start timer';
-      return ring(el('wo-ring'), 1);
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'seconden';
+      el('wo-done').textContent = 'Start';
+      return ring(1);
     }
-    const ready = (t.go - now()) / 1000;
+    const ready = (t.go - time()) / 1000;
     if (ready > 0) {
+      countBeep(ready);
       el('wo-time').textContent = Math.ceil(ready);
-      el('wo-phase').textContent = 'klaar maken';
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'klaar maken';
       el('wo-done').textContent = 'Annuleer';
-      return ring(el('wo-ring'), 1);
+      return ring(1);
     }
-    if (!t.started) { t.started = true; beep(1); }
+    if (!t.started) { t.started = true; goBeep(); }
     const left = t.doel + ready;
-    if (left <= 0) { beep(3); return finishSet(t.doel); }
+    if (left <= 0) { goBeep(); return finishSet(t.doel); }
+    countBeep(left);
     el('wo-time').textContent = Math.ceil(left);
-    el('wo-phase').textContent = 'vasthouden';
+    el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'vasthouden';
     el('wo-done').textContent = 'Stop';
-    ring(el('wo-ring'), left / t.doel);
+    ring(left / t.doel);
   };
   const run = () => {
     view('live');
     awake();
     clearInterval(ticker);
-    ticker = setInterval(tick, 200);
+    ticker = setInterval(tick, 100);
     draw();
+  };
+  const resume = () => {
+    if (!state.paused) return;
+    const gap = now() - state.paused;
+    state.pausedFor = (state.pausedFor || 0) + gap;
+    if (state.rest) state.rest.until += gap;
+    if (state.timer) state.timer.go += gap;
+    state.paused = 0;
   };
 
   el('wo-start').addEventListener('click', () => {
-    const items = plan.map(i => ({
+    const items = plan.map(({ foto, ...i }) => ({
       ...i,
       sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
       doel: Math.max(1, Math.round(i.doel || 1)),
@@ -273,24 +401,31 @@
     setValue(key, e.target.value === '' ? null : +e.target.value);
     draw();
   }));
-  el('wo-rest-more').addEventListener('click', () => {
-    state.rest.until += 15000;
-    state.rest.total += 15;
-    keep();
-    tick();
-  });
-  el('wo-rest-skip').addEventListener('click', () => { state.rest = null; keep(); draw(); });
-  const move = by => {
-    state.pos = Math.min(state.items.length - 1, Math.max(0, state.pos + by));
-    state.rest = state.timer = null;
+  el('wo-pause').addEventListener('click', () => {
+    unlockAudio();
+    if (state.paused) resume(); else state.paused = now();
     keep();
     draw();
-  };
-  el('wo-prev').addEventListener('click', () => move(-1));
-  el('wo-next').addEventListener('click', () => move(1));
+  });
+  // tijdens rust: rust overslaan; anders door naar de volgende oefening
+  el('wo-skip').addEventListener('click', () => {
+    resume();
+    ticked = 0;
+    if (state.rest) state.rest = null;
+    else {
+      const next = nextOpen();
+      state.timer = null;
+      if (next === -1 || next === state.pos) {
+        if (confirm('Dit was de laatste oefening. Workout afronden?')) return end();
+      } else state.pos = next;
+    }
+    keep();
+    draw();
+  });
   el('wo-undo').addEventListener('click', () => {
     const last = state.done.pop();
     if (!last) return;
+    resume();
     state.pos = last.i;
     state.rest = state.timer = null;
     keep();

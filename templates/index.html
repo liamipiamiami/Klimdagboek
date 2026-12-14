@@ -9,7 +9,7 @@
 
 <div id="agenda">{% include "maanden.html" %}</div>
 
-{% if heeft_ai %}<a class="fab fab-ai glass" href="{{ url_for('coach') }}" aria-label="AI-coach">AI</a>{% endif %}
+<a class="fab fab-ai glass" href="{{ url_for('coach') }}" aria-label="AI-coach">AI</a>
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
 <a class="fab" href="{{ url_for('index', dag=today) }}" aria-label="Training loggen">+</a>
 {% endblock %}
@@ -21,6 +21,34 @@
 {% set blocks = edit.blokken|blokken if edit else {} %}
 {% set own = edit.boulders|lijst if edit else [] %}
 {% set lines = edit.oefeningen.split('\n') if edit and edit.oefeningen else [] %}
+{% set sets = edit.sets|lijst if edit else [] %}
+{% macro workout(s) %}
+{% set ns = namespace(known=false) %}
+{% for groep, namen in oefengroepen %}{% if s.naam in namen %}{% set ns.known = true %}{% endif %}{% endfor %}
+{% set eigen = s.naam and not ns.known %}
+<div class="workout">
+  <select name="set_oefening" aria-label="Oefening">
+    <option value="">Kies een oefening</option>
+    <option value="__eigen" {% if eigen %}selected{% endif %}>Eigen oefening…</option>
+    {% set done = namespace(yes=false) %}
+    {% for groep, namen in oefengroepen %}
+    <optgroup label="{{ groep }}">{% for n in namen %}<option {% if n == s.naam and not done.yes %}selected{% set done.yes = true %}{% endif %}>{{ n }}</option>{% endfor %}</optgroup>
+    {% endfor %}
+  </select>
+  <input name="set_eigen" value="{{ s.naam if eigen else '' }}" placeholder="Naam van de oefening" maxlength="80" aria-label="Naam van de oefening" {% if not eigen %}hidden{% endif %}>
+  <div class="maten">
+    <select name="set_modus" aria-label="Reps of tijd">
+      <option value="reps">Reps</option>
+      <option value="tijd" {% if s.sec %}selected{% endif %}>Tijd</option>
+    </select>
+    <input name="set_sets" type="number" inputmode="numeric" min="1" max="100" value="{{ s.sets or '' }}" placeholder="sets" aria-label="Sets">
+    <input name="set_reps" type="number" inputmode="numeric" min="1" max="1000" value="{{ s.reps or '' }}" placeholder="reps" aria-label="Herhalingen" {% if s.sec %}hidden{% endif %}>
+    <input name="set_sec" type="number" inputmode="numeric" min="1" max="7200" value="{{ s.sec or '' }}" placeholder="sec" aria-label="Seconden" {% if not s.sec %}hidden{% endif %}>
+    <input name="set_kg" type="number" inputmode="decimal" min="-200" max="500" step="any" value="{{ '%g' % s.kg if s.kg is number else '' }}" placeholder="kg" aria-label="Gewicht in kg">
+    <button type="button" class="weg" aria-label="Oefening verwijderen">×</button>
+  </div>
+</div>
+{% endmacro %}
 {% macro starrow(name, label) %}
 <div class="rating">
   <div class="line">{{ label }} <output data-for="{{ name }}"></output></div>
@@ -100,8 +128,11 @@
         <summary>Workouts <span id="n-workouts"></span></summary>
         <div id="exercises">
           {% for line in lines %}<input name="oefening" value="{{ line }}" aria-label="Workout">{% endfor %}
+          {% for s in sets %}{{ workout(s) }}{% endfor %}
         </div>
+        <template id="workout-leeg">{{ workout({}) }}</template>
         <button type="button" id="add" class="add"><i class="dot"></i> Workout toevoegen</button>
+        <p class="bron">Oefeningen: <a href="https://exercise-api.com/" target="_blank" rel="noopener">exercise-api.com</a> (CC BY 4.0)</p>
       </details>
 
       <details class="group fold">

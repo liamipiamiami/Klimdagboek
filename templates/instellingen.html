@@ -51,14 +51,94 @@
       <form method="post" action="{{ url_for('coach_key') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="provider" value="{{ p.id }}">
-        <label>Sleutel <input type="password" name="key" autocomplete="off" required></label>
+        <label>Nieuwe sleutel <input type="password" name="key" autocomplete="off" placeholder="Leeg laten behoudt de huidige sleutel"></label>
         <label>Model <input type="text" name="model" value="{{ p.model }}" autocomplete="off"></label>
         <button class="wide">Opslaan</button>
+        {% if p.has_key %}<button class="link error" name="wissen" value="1">Sleutel wissen</button>{% endif %}
       </form>
     </details>
     {% endfor %}
   </div>
   <p class="muted ai-note">Alleen AI's met een ingestelde sleutel verschijnen op de coachpagina.</p>
+
+  <h3 class="label">Eigen onderzoeken</h3>
+  <details class="group fold study-manager" {% if not research_studies %}open{% endif %}>
+    <summary>Beheer onderzoeken <span>{{ research_studies|length }}</span></summary>
+    {% if research_studies %}
+    <div class="study-list">
+      {% for study in research_studies %}
+      <div class="study-row">
+        <div class="study-info">
+          <b>{{ study.titel }}</b>
+          <a class="study-open" href="{{ study.url }}" target="_blank" rel="noopener">Open studie &rsaquo;</a>
+          {% if study.samenvatting %}<p class="muted">{{ study.samenvatting }}</p>{% endif %}
+        </div>
+        <form method="post" action="{{ url_for('delete_research_study', study_id=study.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="study-delete" aria-label="Verwijder {{ study.titel }}">Verwijderen</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted study-empty">Nog geen studies toegevoegd.</p>{% endif %}
+    <details class="study-add" {% if not research_studies %}open{% endif %}>
+      <summary>Onderzoek toevoegen</summary>
+      <p class="muted">Voeg de titel en link toe. Een korte samenvatting helpt de AI de studie te gebruiken.</p>
+      <form method="post" action="{{ url_for('add_research_study') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Titel <input type="text" name="titel" maxlength="200" required></label>
+      <label>Link <input type="url" name="url" maxlength="2000" placeholder="https://..." required></label>
+      <label>Samenvatting <span class="muted">(optioneel, max. 4.000 tekens)</span>
+        <textarea name="samenvatting" rows="3" maxlength="4000"></textarea>
+      </label>
+      <label class="choice"><input type="checkbox" name="gebruiken" value="1" checked> Meteen gebruiken door de AI</label>
+      <button class="wide">Studie opslaan</button>
+    </form>
+    </details>
+  </details>
+
+  <h3 class="label">AI-keuzes en instructies</h3>
+  <form class="group" method="post" action="{{ url_for('save_ai_settings') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Standaard-AI
+      <select name="provider">
+        <option value="">Automatisch kiezen</option>
+        {% for p in available_providers %}<option value="{{ p.id }}" {% if default_provider == p.id %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Coachinstructie
+      <textarea name="prompt_coach" rows="8" maxlength="12000" required>{{ ai_prompts.coach }}</textarea>
+    </label>
+    <label>Onderzoeksinstructie
+      <textarea name="prompt_onderzoek" rows="8" maxlength="12000" required>{{ ai_prompts.onderzoek }}</textarea>
+    </label>
+    <details class="study-selection">
+      <summary>Onderzoeken voor de AI <span>{{ selected_study_ids|length }} geselecteerd</span></summary>
+      {% for study in research_studies %}
+      <label class="choice">
+        <input type="checkbox" name="research_study" value="{{ study.id }}" {% if study.id in selected_study_ids %}checked{% endif %}>
+        {{ study.titel }}
+      </label>
+      {% else %}<p class="muted">Voeg hierboven eerst je eigen onderzoeken toe.</p>{% endfor %}
+    </details>
+    <button class="wide">AI-instellingen opslaan</button>
+  </form>
+
+  <h3 class="label">Website bijwerken</h3>
+  <form class="group" method="post" action="{{ url_for('update_website') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p>Huidige versie: <code>{{ current_version[:7] if current_version != 'Onbekend' else current_version }}</code> · branch <code>{{ current_branch }}</code></p>
+    <label>Branch om te installeren
+      <input type="text" name="branch" list="update-branches" maxlength="100" value="{{ current_branch }}" required>
+      <datalist id="update-branches">
+        <option value="coach-en-workouts"></option>
+        <option value="main"></option>
+      </datalist>
+    </label>
+    <p class="muted">{{ update_status }}</p>
+    <p class="muted">De updater start via systemd en maakt eerst een codebackup.</p>
+    <button class="wide">Website nu bijwerken</button>
+  </form>
   {% endif %}
 
   <h3 class="label">Gegevens</h3>

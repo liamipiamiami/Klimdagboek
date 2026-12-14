@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai">
+  <div class="top">
+    <a href="{{ url_for('coach') }}">&lsaquo; AI</a>
+    <h2>Onderzoek</h2>
+    <span></span>
+  </div>
+  <p class="muted">Dit zijn de onderzoeken die de AI gebruikt. De nummers komen terug in antwoorden. Open de links voor de volledige studie.</p>
+  {% for nummer, b in bronnen %}
+  <div class="group studie" id="bron-{{ nummer }}">
+    <p><b>[{{ nummer }}] <a href="{{ b.url }}" target="_blank" rel="noopener">{{ b.titel }}</a></b></p>
+    {% if b.samenvatting %}<p>{{ b.samenvatting }}</p>{% endif %}
+  </div>
+  {% else %}<p class="group text">Er zijn nog geen onderzoeken geselecteerd. De beheerder kan links toevoegen in de instellingen.</p>{% endfor %}
+  <details class="group fold">
+    <summary>Instructie aan de coach</summary>
+    <p class="studie prompt">{{ coach_prompt }}</p>
+  </details>
+</div>
+{% endblock %}

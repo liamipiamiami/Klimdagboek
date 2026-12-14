@@ -1,11 +1,12 @@
 import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, threading, time, calendar
 from datetime import date, datetime, timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, session, url_for
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, boardsesh, database
+import ai, boardsesh, database, oefeningen, onderzoek
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -17,7 +18,7 @@ DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "
 FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
           "gevoel", "slaap_uren", "pijn", "notities",
           "start_tijd", "eind_tijd", "slaap_van", "slaap_tot", "blokken",
-          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen"]
+          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets"]
 BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
            ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
 
@@ -230,6 +231,30 @@ def boulder_list():
     return json.dumps(items[:200]) if items else None
 
 
+def workout_list():
+    """De gekozen oefeningen: reps of tijd, met gewicht."""
+    def num(text, low, high, kind=int):
+        try:
+            value = kind(text.strip().replace(",", "."))
+        except ValueError:
+            return None
+        return value if low <= value <= high else None
+
+    names = ("set_oefening", "set_eigen", "set_modus", "set_sets", "set_reps", "set_sec", "set_kg")
+    out = []
+    for name, own, mode, sets, reps, sec, kg in list(zip(*(request.form.getlist(n) for n in names)))[:60]:
+        name = (own if name == "__eigen" else name).strip()[:80]
+        if not name:
+            continue
+        item = {"naam": name, "sets": num(sets, 1, 100), "kg": num(kg, -200, 500, float)}
+        if mode == "tijd":
+            item["sec"] = num(sec, 1, 7200)
+        else:
+            item["reps"] = num(reps, 1, 1000)
+        out.append(item)
+    return json.dumps(out) if out else None
+
+
 def form_values(old=None):
     d = parse_date(request.form.get("datum"))
     kind = request.form.get("type")
@@ -261,7 +286,7 @@ def form_values(old=None):
             stars("gevoel"), sleep, text("pijn"), text("notities"),
             start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,
             text("cafeine"), text("eten_voor"), text("eten_na"), stars("plezier"), boulder_list(),
-            number("gewicht", 20, 250, float), text("supplementen")]
+            number("gewicht", 20, 250, float), text("supplementen"), workout_list()]
 
 
 def month_data(year, month, per_day):
@@ -325,7 +350,8 @@ def index():
     return render_template(
         "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
-        show_form=show_form, climbs=climbs, heeft_ai=bool(ai.available(ai.load(DB_PATH))))
+        show_form=show_form, climbs=climbs,
+        oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
 
 
 @app.get("/maanden")
@@ -425,7 +451,16 @@ def diary_text(weeks):
 
 @app.get("/ai")
 def coach():
-    return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)))
+    return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)),
+                           can_choose_provider=bool(g.user["beheerder"]))
+
+
+@app.get("/onderzoek")
+def research():
+    settings = ai.load(DB_PATH)
+    sources = ai.selected_sources(settings)
+    return render_template("onderzoek.html", bronnen=sources,
+                           coach_prompt=ai.system_prompt(settings, "coach"))
 
 
 @app.get("/ai/aantal")
@@ -439,7 +474,8 @@ def coach_ask():
     if not question:
         return {"fout": "Typ eerst een vraag."}, 400
     settings = ai.load(DB_PATH)
-    provider = ai.choose_provider(settings, request.form.get("provider"))
+    requested_provider = request.form.get("provider") if g.user["beheerder"] else None
+    provider = ai.choose_provider(settings, requested_provider)
     if not ai.key_for(settings, provider):
         return {"fout": f"Er is nog geen {ai.PROVIDERS[provider]['label']}-sleutel ingesteld."}, 400
     try:
@@ -451,7 +487,8 @@ def coach_ask():
     while history and history[0]["role"] != "user":
         history.pop(0)
     text, _ = diary_text(weeks_value(request.form.get("weken")))
-    system = ai.RESEARCH if request.form.get("soort") == "onderzoek" else ai.COACH
+    kind = "onderzoek" if request.form.get("soort") == "onderzoek" else "coach"
+    system = ai.system_prompt(settings, kind)
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
     result = queue.Queue()
@@ -494,14 +531,19 @@ def coach_key():
     if provider not in ai.PROVIDERS:
         abort(400, "Kies eerst een AI-provider.")
     key = request.form.get("key", "").strip()
-    if not (key and key.isascii() and key.isprintable() and len(key) < 300):
+    if key and not (key.isascii() and key.isprintable() and len(key) < 300):
         abort(400, "Die sleutel ziet er niet goed uit.")
+    clear_key = request.form.get("wissen") == "1"
     model = request.form.get("model", "").strip()
     if model and not (model.isascii() and model.isprintable() and len(model) < 100):
         abort(400, "Die modelnaam ziet er niet goed uit.")
     settings = ai.load(DB_PATH)
     keys = settings.get("keys") if isinstance(settings.get("keys"), dict) else {}
-    keys[provider] = key
+    if clear_key:
+        keys.pop(provider, None)
+        settings.pop(f"{provider}_key", None)
+    elif key:
+        keys[provider] = key
     settings["keys"] = keys
     models = settings.get("models") if isinstance(settings.get("models"), dict) else {}
     if model:
@@ -511,13 +553,20 @@ def coach_key():
     settings["models"] = models
     # oude sleutel- en modelvelden van bestaande installaties gelijk houden
     if provider == "gemini":
-        settings["gemini_key"] = settings["key"] = key
+        if clear_key:
+            settings.pop("gemini_key", None)
+            settings.pop("key", None)
+        elif key:
+            settings["gemini_key"] = settings["key"] = key
         if model:
             settings["model"] = model
         else:
             settings.pop("model", None)
     elif provider == "groq":
-        settings["groq_key"] = key
+        if clear_key:
+            settings.pop("groq_key", None)
+        elif key:
+            settings["groq_key"] = key
         if model:
             settings["groq_model"] = model
         else:
@@ -607,9 +656,36 @@ def boardsesh_stop():
 @app.get("/instellingen")
 def settings_page():
     settings = ai.load(DB_PATH)
+    data_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    try:
+        with open(os.path.join(data_dir, "versie")) as version_file:
+            version = version_file.read().strip()
+            current_version = version[:40] if re.fullmatch(r"[0-9a-f]{40}", version) else "Onbekend"
+    except OSError:
+        current_version = "Onbekend"
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "versie-branch")) as branch_file:
+            current_branch = branch_file.read().strip()
+            if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", current_branch):
+                current_branch = "coach-en-workouts"
+    except OSError:
+        current_branch = "coach-en-workouts"
+    try:
+        with open(os.path.join(data_dir, "update-status")) as status_file:
+            update_status = status_file.read().strip()[:500]
+    except OSError:
+        update_status = "Nog geen website-update aangevraagd."
     return render_template(
         "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
-        ai_providers=ai.status(settings), melding=session.pop("melding", None))
+        current_version=current_version, current_branch=current_branch, update_status=update_status,
+        ai_providers=ai.status(settings), available_providers=ai.available(settings),
+        research_studies=ai.research_studies(settings),
+        selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
+        ai_prompts={kind: (settings.get("prompts", {}).get(kind, default)
+                           if isinstance(settings.get("prompts"), dict) else default)
+                    for kind, default in ai.PROMPTS.items()},
+        default_provider=ai.choose_provider(settings),
+        melding=session.pop("melding", None))
 
 
 @app.post("/instellingen/thema")
@@ -627,6 +703,102 @@ def set_theme():
 def admin_only():
     if not g.user["beheerder"]:
         abort(403, "Alleen de beheerder kan dit aanpassen.")
+
+
+@app.post("/instellingen/ai")
+def save_ai_settings():
+    admin_only()
+    settings = ai.load(DB_PATH)
+    provider = request.form.get("provider", "")
+    if provider and (provider not in ai.PROVIDERS or not ai.key_for(settings, provider)):
+        abort(400, "Kies een AI-provider met een ingestelde sleutel.")
+    prompts = {}
+    for kind in ai.PROMPTS:
+        prompt = request.form.get(f"prompt_{kind}", "").strip()
+        if not prompt or len(prompt) > 12000:
+            abort(400, "Elke AI-instructie moet 1 tot 12.000 tekens bevatten.")
+        prompts[kind] = prompt
+    allowed_sources = {study["id"] for study in ai.research_studies(settings)}
+    selected = request.form.getlist("research_study")
+    if any(study_id not in allowed_sources for study_id in selected):
+        abort(400, "Een gekozen onderzoek is ongeldig.")
+    settings["provider"] = provider
+    settings["prompts"] = prompts
+    settings["research_study_ids"] = list(dict.fromkeys(selected))
+    ai.save(DB_PATH, settings)
+    session["melding"] = "AI-instellingen opgeslagen."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/onderzoek/toevoegen")
+def add_research_study():
+    admin_only()
+    title = request.form.get("titel", "").strip()
+    url = request.form.get("url", "").strip()
+    summary = request.form.get("samenvatting", "").strip()
+    try:
+        parsed = urlsplit(url)
+        hostname = parsed.hostname
+    except ValueError:
+        abort(400, "Vul een geldige http- of https-link naar het onderzoek in.")
+    if not title or len(title) > 200:
+        abort(400, "Vul een titel in van maximaal 200 tekens.")
+    if (len(url) > 2000 or parsed.scheme not in ("http", "https") or not hostname
+            or parsed.username or parsed.password):
+        abort(400, "Vul een geldige http- of https-link naar het onderzoek in.")
+    if len(summary) > 4000:
+        abort(400, "De samenvatting mag maximaal 4.000 tekens bevatten.")
+    settings = ai.load(DB_PATH)
+    studies = ai.research_studies(settings)
+    if len(studies) >= 100:
+        abort(400, "Je kunt maximaal 100 onderzoeken toevoegen.")
+    study = {"id": secrets.token_hex(12), "titel": title, "url": url, "samenvatting": summary}
+    studies.append(study)
+    settings["research_studies"] = studies
+    selected = settings.get("research_study_ids")
+    selected = selected if isinstance(selected, list) else []
+    if request.form.get("gebruiken") == "1":
+        settings["research_study_ids"] = [*selected, study["id"]]
+    ai.save(DB_PATH, settings)
+    session["melding"] = "Onderzoek toegevoegd."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/onderzoek/<study_id>/verwijderen")
+def delete_research_study(study_id):
+    admin_only()
+    settings = ai.load(DB_PATH)
+    studies = ai.research_studies(settings)
+    if not any(study["id"] == study_id for study in studies):
+        abort(404)
+    settings["research_studies"] = [study for study in studies if study["id"] != study_id]
+    selected = settings.get("research_study_ids")
+    if isinstance(selected, list):
+        settings["research_study_ids"] = [item for item in selected if item != study_id]
+    ai.save(DB_PATH, settings)
+    session["melding"] = "Onderzoek verwijderd."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/update")
+def update_website():
+    admin_only()
+    branch = request.form.get("branch", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", branch):
+        abort(400, "Vul een geldige GitHub-branchnaam in.")
+    request_path = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "update-request")
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(request_path, flags, 0o600)
+        with os.fdopen(fd, "w") as request_file:
+            request_file.write(branch + "\n")
+            request_file.flush()
+            os.fsync(request_file.fileno())
+        session["melding"] = f"Update van branch {branch} aangevraagd. De status verschijnt hieronder."
+    except OSError as error:
+        app.logger.exception("Website-update aanvragen mislukt")
+        session["melding"] = f"Update aanvragen is mislukt: {error.strerror or 'controleer de rechten op de datamap.'}"
+    return redirect(url_for("settings_page"))
 
 
 def avatar_path():

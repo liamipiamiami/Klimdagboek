@@ -94,7 +94,8 @@ if (form) {
     const boulders = +$('#boulders').dataset.imported
       + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
     $('#n-boulders').textContent = boulders || '';
-    $('#n-workouts').textContent = filled(form.querySelectorAll('[name=oefening]')) || '';
+    $('#n-workouts').textContent = (filled(form.querySelectorAll('[name=oefening]'))
+      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length) || '';
     form.querySelectorAll('output').forEach(out => {
       const value = form[out.dataset.for].value;
       out.textContent = value ? value.replace('.', ',') : '';
@@ -112,9 +113,27 @@ if (form) {
     return input;
   };
   $('#add').addEventListener('click', () => {
-    const input = field('oefening', 'bijv. max hangs 5x10s', 'Workout');
-    $('#exercises').append(input);
-    input.focus();
+    $('#exercises').append($('#workout-leeg').content.cloneNode(true));
+  });
+  $('#exercises').addEventListener('change', e => {
+    const row = e.target.closest('.workout');
+    if (!row) return;
+    const part = name => row.querySelector(`[name=set_${name}]`);
+    if (e.target.name === 'set_oefening') {
+      const own = e.target.value === '__eigen';
+      part('eigen').hidden = !own;
+      if (own) part('eigen').focus();
+    }
+    if (e.target.name === 'set_modus') {
+      const time = e.target.value === 'tijd';
+      part('reps').hidden = time;
+      part('sec').hidden = !time;
+    }
+  });
+  $('#exercises').addEventListener('click', e => {
+    if (!e.target.classList.contains('weg')) return;
+    e.target.closest('.workout').remove();
+    count();
   });
   $('#add-boulder').addEventListener('click', () => {
     const row = document.createElement('div');
@@ -178,14 +197,13 @@ if ($('#coach') && $('#weeks')) {
     mode.value = localStorage.getItem('kd-stand') || 'snel';
     soort = localStorage.getItem('kd-soort') || 'coach';
     const saved = localStorage.getItem('kd-provider');
-    if (saved && [...providerSelect.options].some(o => o.value === saved)) providerSelect.value = saved;
+    if (providerSelect && saved && [...providerSelect.options].some(o => o.value === saved)) providerSelect.value = saved;
   } catch {}
   if (!weeks.value) weeks.value = '4';
   if (soort !== 'onderzoek') soort = 'coach';
   setTab();
 
   const showSoort = () => {
-    document.querySelectorAll('.suggesties').forEach(d => { d.hidden = d.dataset.soort !== soort; });
     $('#intro').textContent = soort === 'onderzoek'
       ? 'Vraag over klimonderzoek, training en herstel.'
       : 'Je coach kijkt mee met je trainingen.';
@@ -195,6 +213,18 @@ if ($('#coach') && $('#weeks')) {
     history_.length = 0;
     document.querySelectorAll('#chat .bubble').forEach(b => b.remove());
     $('#empty').hidden = false;
+  };
+
+  // [2] in een antwoord wordt een link naar die bron
+  const fill = (el, text) => {
+    el.textContent = '';
+    text.split(/(\[\d+\])/).forEach((part, i) => {
+      if (!(i % 2)) return el.append(part);
+      const a = document.createElement('a');
+      a.href = '/onderzoek#bron-' + part.slice(1, -1);
+      a.textContent = part;
+      el.append(a);
+    });
   };
 
   const bubble = (who, text) => {
@@ -223,14 +253,14 @@ if ($('#coach') && $('#weeks')) {
     clearChat();
     count();
   }));
-  providerSelect.addEventListener('change', () => store('kd-provider', providerSelect.value));
+  providerSelect?.addEventListener('change', () => store('kd-provider', providerSelect.value));
   weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); });
   mode.addEventListener('change', () => store('kd-stand', mode.value));
 
   const ask = async () => {
     const text = question.value.trim();
     if (!text) return question.focus();
-    if (send.disabled) return;
+    if (send.disabled || send.hidden) return;
     send.disabled = true;
     question.value = '';
     bubble('me', text);
@@ -239,7 +269,7 @@ if ($('#coach') && $('#weeks')) {
     body.set('csrf', $('#csrf').value);
     body.set('weken', weeks.value);
     body.set('stand', mode.value);
-    body.set('provider', providerSelect.value);
+    if (providerSelect) body.set('provider', providerSelect.value);
     body.set('soort', soort);
     body.set('vraag', text);
     body.set('gesprek', JSON.stringify(history_.slice(-6)));
@@ -253,7 +283,7 @@ if ($('#coach') && $('#weeks')) {
       try { data = JSON.parse(raw); } catch {}
       if (data) {
         answer = data.antwoord;
-        reply.textContent = answer || data.fout || 'Onbekende fout. Probeer opnieuw.';
+        fill(reply, answer || data.fout || 'Onbekende fout. Probeer opnieuw.');
       } else if (res.redirected) {
         reply.textContent = 'Je sessie is verlopen. Herlaad de pagina.';
       } else if (res.status === 504 || res.status === 524) {
@@ -273,8 +303,6 @@ if ($('#coach') && $('#weeks')) {
     reply.scrollIntoView({ block: 'start' });
   };
   send.addEventListener('click', ask);
-  document.querySelectorAll('.suggest').forEach(b =>
-    b.addEventListener('click', () => { question.value = b.textContent; ask(); }));
 
   showSoort();
   count();

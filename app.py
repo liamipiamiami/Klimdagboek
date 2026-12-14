@@ -1,4 +1,4 @@
-import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, threading, time, calendar
+import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, subprocess, threading, time, calendar
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from flask import Flask, Response, abort, g, redirect, render_template, request, send_file, session, url_for
@@ -450,19 +450,24 @@ def diary_text(weeks):
 
 @app.get("/ai")
 def coach():
-    return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)))
+    return render_template("ai.html", providers=ai.available(ai.load(DB_PATH)),
+                           can_choose_provider=bool(g.user["beheerder"]))
 
 
 @app.get("/onderzoek")
 def research():
-    return render_template("onderzoek.html", bronnen=onderzoek.BRONNEN, coach_prompt=ai.COACH)
+    settings = ai.load(DB_PATH)
+    sources = ai.selected_sources(settings)
+    return render_template("onderzoek.html", bronnen=sources,
+                           coach_prompt=ai.system_prompt(settings, "coach"))
 
 
 @app.get("/ai/prompt")
 def coach_prompt():
     """Alles wat de coach meekrijgt, om zelf in ChatGPT te plakken."""
-    system = ai.RESEARCH if request.args.get("soort") == "onderzoek" else ai.COACH
-    return {"tekst": system + "\n\n" + diary_text(weeks_value(request.args.get("weken")))[0]}
+    settings = ai.load(DB_PATH)
+    kind = "onderzoek" if request.args.get("soort") == "onderzoek" else "coach"
+    return {"tekst": ai.system_prompt(settings, kind) + "\n\n" + diary_text(weeks_value(request.args.get("weken")))[0]}
 
 
 @app.get("/ai/aantal")
@@ -476,7 +481,8 @@ def coach_ask():
     if not question:
         return {"fout": "Typ eerst een vraag."}, 400
     settings = ai.load(DB_PATH)
-    provider = ai.choose_provider(settings, request.form.get("provider"))
+    requested_provider = request.form.get("provider") if g.user["beheerder"] else None
+    provider = ai.choose_provider(settings, requested_provider)
     if not ai.key_for(settings, provider):
         return {"fout": f"Er is nog geen {ai.PROVIDERS[provider]['label']}-sleutel ingesteld."}, 400
     try:
@@ -488,7 +494,8 @@ def coach_ask():
     while history and history[0]["role"] != "user":
         history.pop(0)
     text, _ = diary_text(weeks_value(request.form.get("weken")))
-    system = ai.RESEARCH if request.form.get("soort") == "onderzoek" else ai.COACH
+    kind = "onderzoek" if request.form.get("soort") == "onderzoek" else "coach"
+    system = ai.system_prompt(settings, kind)
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
     result = queue.Queue()
@@ -531,14 +538,19 @@ def coach_key():
     if provider not in ai.PROVIDERS:
         abort(400, "Kies eerst een AI-provider.")
     key = request.form.get("key", "").strip()
-    if not (key and key.isascii() and key.isprintable() and len(key) < 300):
+    if key and not (key.isascii() and key.isprintable() and len(key) < 300):
         abort(400, "Die sleutel ziet er niet goed uit.")
+    clear_key = request.form.get("wissen") == "1"
     model = request.form.get("model", "").strip()
     if model and not (model.isascii() and model.isprintable() and len(model) < 100):
         abort(400, "Die modelnaam ziet er niet goed uit.")
     settings = ai.load(DB_PATH)
     keys = settings.get("keys") if isinstance(settings.get("keys"), dict) else {}
-    keys[provider] = key
+    if clear_key:
+        keys.pop(provider, None)
+        settings.pop(f"{provider}_key", None)
+    elif key:
+        keys[provider] = key
     settings["keys"] = keys
     models = settings.get("models") if isinstance(settings.get("models"), dict) else {}
     if model:
@@ -548,13 +560,20 @@ def coach_key():
     settings["models"] = models
     # oude sleutel- en modelvelden van bestaande installaties gelijk houden
     if provider == "gemini":
-        settings["gemini_key"] = settings["key"] = key
+        if clear_key:
+            settings.pop("gemini_key", None)
+            settings.pop("key", None)
+        elif key:
+            settings["gemini_key"] = settings["key"] = key
         if model:
             settings["model"] = model
         else:
             settings.pop("model", None)
     elif provider == "groq":
-        settings["groq_key"] = key
+        if clear_key:
+            settings.pop("groq_key", None)
+        elif key:
+            settings["groq_key"] = key
         if model:
             settings["groq_model"] = model
         else:
@@ -646,7 +665,14 @@ def settings_page():
     settings = ai.load(DB_PATH)
     return render_template(
         "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
-        ai_providers=ai.status(settings), melding=session.pop("melding", None))
+        ai_providers=ai.status(settings), available_providers=ai.available(settings),
+        selected_sources=([n for n, _ in ai.selected_sources(settings)]),
+        onderzoek_bronnen=list(enumerate(onderzoek.BRONNEN, 1)),
+        ai_prompts={kind: (settings.get("prompts", {}).get(kind, default)
+                           if isinstance(settings.get("prompts"), dict) else default)
+                    for kind, default in ai.PROMPTS.items()},
+        default_provider=ai.choose_provider(settings),
+        melding=session.pop("melding", None))
 
 
 @app.post("/instellingen/thema")
@@ -664,6 +690,57 @@ def set_theme():
 def admin_only():
     if not g.user["beheerder"]:
         abort(403, "Alleen de beheerder kan dit aanpassen.")
+
+
+@app.post("/instellingen/ai")
+def save_ai_settings():
+    admin_only()
+    settings = ai.load(DB_PATH)
+    provider = request.form.get("provider", "")
+    if provider and (provider not in ai.PROVIDERS or not ai.key_for(settings, provider)):
+        abort(400, "Kies een AI-provider met een ingestelde sleutel.")
+    prompts = {}
+    for kind in ai.PROMPTS:
+        prompt = request.form.get(f"prompt_{kind}", "").strip()
+        if not prompt or len(prompt) > 12000:
+            abort(400, "Elke AI-instructie moet 1 tot 12.000 tekens bevatten.")
+        prompts[kind] = prompt
+    allowed_sources = {str(n) for n in range(1, len(onderzoek.BRONNEN) + 1)}
+    selected = request.form.getlist("research_source")
+    if any(n not in allowed_sources for n in selected):
+        abort(400, "Een gekozen onderzoeksbron is ongeldig.")
+    settings["provider"] = provider
+    settings["prompts"] = prompts
+    settings["research_sources"] = sorted({int(n) for n in selected})
+    ai.save(DB_PATH, settings)
+    session["melding"] = "AI-instellingen opgeslagen."
+    return redirect(url_for("settings_page"))
+
+
+@app.post("/instellingen/update")
+def update_website():
+    admin_only()
+    helper = os.environ.get("KD_UPDATE_HELPER", "/usr/local/sbin/klimdagboek-update")
+    if not os.path.isabs(helper):
+        abort(500, "De updater moet met een absoluut pad zijn ingesteld.")
+    log_path = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "update.log")
+    try:
+        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "ab") as log:
+            process = subprocess.Popen(["/usr/bin/sudo", "-n", helper], stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            time.sleep(0.1)
+            status = process.poll()
+        if status is not None:
+            with open(log_path, "rb") as log:
+                details = log.read()[-1200:].decode("utf-8", "replace").strip()
+            session["melding"] = f"Update starten is mislukt: {details or 'controleer de updaterconfiguratie.'}"
+        else:
+            session["melding"] = "De website-update is gestart. De app kan tijdens het bijwerken even niet beschikbaar zijn."
+    except OSError as error:
+        app.logger.exception("Website-update starten mislukt")
+        session["melding"] = f"Update starten is mislukt: {error.strerror or 'controleer de updaterconfiguratie.'}"
+    return redirect(url_for("settings_page"))
 
 
 def avatar_path():

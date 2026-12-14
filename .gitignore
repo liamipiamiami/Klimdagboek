@@ -6,3 +6,4 @@ venv/
 *.zip
 *.sh
 !update.sh
+!update-latest.sh

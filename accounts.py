@@ -6,7 +6,8 @@ from werkzeug.security import generate_password_hash
 import database
 
 DB = os.environ.get("KD_DB", "/var/lib/klimdagboek/klimdagboek.db")
-USAGE = "Gebruik: klimdagboek-account  nieuw NAAM | wachtwoord NAAM | lijst | verwijder NAAM"
+USAGE = ("Gebruik: klimdagboek-account  nieuw NAAM | wachtwoord NAAM | lijst | "
+         "beheerder NAAM | verwijder NAAM")
 
 
 def ask_password():
@@ -27,9 +28,16 @@ def main(args):
         for row in conn.execute("SELECT naam, beheerder FROM gebruikers ORDER BY id"):
             print(row[0], "(beheerder)" if row[1] else "")
         return
-    if command not in ("nieuw", "wachtwoord", "verwijder", "zorg") or not re.fullmatch(r"[A-Za-z0-9_.-]{2,30}", name):
+    if command not in ("nieuw", "wachtwoord", "verwijder", "zorg", "beheerder") or not re.fullmatch(r"[A-Za-z0-9_.-]{2,30}", name):
         sys.exit(USAGE)
     found = conn.execute("SELECT id FROM gebruikers WHERE naam=?", (name,)).fetchone()
+
+    if command == "beheerder":
+        if not found:
+            sys.exit("Dat account bestaat niet.")
+        with conn:
+            conn.execute("UPDATE gebruikers SET beheerder=1 WHERE id=?", (found[0],))
+        return print(f"Account {name} is nu beheerder.")
 
     if command in ("nieuw", "zorg"):
         if found:

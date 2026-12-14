@@ -51,14 +51,47 @@
       <form method="post" action="{{ url_for('coach_key') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="provider" value="{{ p.id }}">
-        <label>Sleutel <input type="password" name="key" autocomplete="off" required></label>
+        <label>Nieuwe sleutel <input type="password" name="key" autocomplete="off" placeholder="Leeg laten behoudt de huidige sleutel"></label>
         <label>Model <input type="text" name="model" value="{{ p.model }}" autocomplete="off"></label>
         <button class="wide">Opslaan</button>
+        {% if p.has_key %}<button class="link error" name="wissen" value="1">Sleutel wissen</button>{% endif %}
       </form>
     </details>
     {% endfor %}
   </div>
   <p class="muted ai-note">Alleen AI's met een ingestelde sleutel verschijnen op de coachpagina.</p>
+
+  <h3 class="label">AI-keuzes en instructies</h3>
+  <form class="group" method="post" action="{{ url_for('save_ai_settings') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Standaard-AI
+      <select name="provider">
+        <option value="">Automatisch kiezen</option>
+        {% for p in available_providers %}<option value="{{ p.id }}" {% if default_provider == p.id %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Coachinstructie
+      <textarea name="prompt_coach" rows="8" maxlength="12000" required>{{ ai_prompts.coach }}</textarea>
+    </label>
+    <label>Onderzoeksinstructie
+      <textarea name="prompt_onderzoek" rows="8" maxlength="12000" required>{{ ai_prompts.onderzoek }}</textarea>
+    </label>
+    <p>Onderzoeken die de AI mag gebruiken</p>
+    {% for nummer, bron in onderzoek_bronnen %}
+    <label class="choice">
+      <input type="checkbox" name="research_source" value="{{ nummer }}" {% if nummer in selected_sources %}checked{% endif %}>
+      [{{ nummer }}] {{ bron.titel }}
+    </label>
+    {% endfor %}
+    <button class="wide">AI-instellingen opslaan</button>
+  </form>
+
+  <h3 class="label">Website bijwerken</h3>
+  <form class="group" method="post" action="{{ url_for('update_website') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p>Installeer de nieuwste versie van de GitHub-hoofdbranch (main). Hiervoor moet de server een veilige updater hebben ingesteld.</p>
+    <button class="wide">Website nu bijwerken</button>
+  </form>
   {% endif %}
 
   <h3 class="label">Gegevens</h3>

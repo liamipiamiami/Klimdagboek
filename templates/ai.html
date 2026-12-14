@@ -20,9 +20,11 @@
       <option value="snel">Snel</option>
       <option value="grondig">Grondig</option>
     </select>
+    {% if can_choose_provider %}
     <select id="provider" aria-label="AI" {% if providers|length < 2 %}hidden{% endif %}>
       {% for p in providers %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
     </select>
+    {% endif %}
   </div>
   <p class="muted" id="count"></p>
 

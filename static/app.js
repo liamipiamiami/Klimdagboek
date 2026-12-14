@@ -197,7 +197,7 @@ if ($('#coach') && $('#weeks')) {
     mode.value = localStorage.getItem('kd-stand') || 'snel';
     soort = localStorage.getItem('kd-soort') || 'coach';
     const saved = localStorage.getItem('kd-provider');
-    if (saved && [...providerSelect.options].some(o => o.value === saved)) providerSelect.value = saved;
+    if (providerSelect && saved && [...providerSelect.options].some(o => o.value === saved)) providerSelect.value = saved;
   } catch {}
   if (!weeks.value) weeks.value = '4';
   if (soort !== 'onderzoek') soort = 'coach';
@@ -282,7 +282,7 @@ if ($('#coach') && $('#weeks')) {
     count();
     loadPrompt();
   }));
-  providerSelect.addEventListener('change', () => store('kd-provider', providerSelect.value));
+  providerSelect?.addEventListener('change', () => store('kd-provider', providerSelect.value));
   weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); loadPrompt(); });
   mode.addEventListener('change', () => store('kd-stand', mode.value));
 
@@ -298,7 +298,7 @@ if ($('#coach') && $('#weeks')) {
     body.set('csrf', $('#csrf').value);
     body.set('weken', weeks.value);
     body.set('stand', mode.value);
-    body.set('provider', providerSelect.value);
+    if (providerSelect) body.set('provider', providerSelect.value);
     body.set('soort', soort);
     body.set('vraag', text);
     body.set('gesprek', JSON.stringify(history_.slice(-6)));

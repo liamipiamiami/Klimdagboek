@@ -33,9 +33,18 @@ BRONNEN = [
      "beperking": "Niet specifiek klimmen; de reactie verschilt per persoon."},
 ]
 
-RICHTLIJNEN = (
-    "Baseer je adviezen op onderstaand onderzoek en zet het nummer erachter, zoals [2], alleen als je er echt op steunt. "
-    "Verzin geen andere bronnen of cijfers en zeg het als iets praktijkervaring is in plaats van onderzoek.\n"
-    + "\n".join(f'[{n}] {b["wie"]}: {b["kern"]} Beperking: {b["beperking"]}' for n, b in enumerate(BRONNEN, 1))
-    + "\nAdviseer nooit afvallen, vasten of calorielimieten om beter te klimmen; bij tekenen van te weinig eten verwijs je "
-      "naar een arts of sportdiëtist. Wees bij jongeren in de groei extra voorzichtig met zware vingerbelasting.")
+def richtlijnen(geselecteerd=None):
+    """Maak de AI-richtlijnen met stabiele bronnummering."""
+    geselecteerd = set(range(1, len(BRONNEN) + 1) if geselecteerd is None else geselecteerd)
+    bronnen = [f'[{n}] {b["wie"]}: {b["kern"]} Beperking: {b["beperking"]}'
+               for n, b in enumerate(BRONNEN, 1) if n in geselecteerd]
+    return (
+        "Baseer je adviezen op onderstaand onderzoek en zet het nummer erachter, zoals [2], alleen als je er echt op steunt. "
+        "Verzin geen andere bronnen of cijfers en zeg het als iets praktijkervaring is in plaats van onderzoek.\n"
+        + ("\n".join(bronnen) if bronnen else "Er zijn geen onderzoeksbronnen geselecteerd.")
+        + "\nAdviseer nooit afvallen, vasten of calorielimieten om beter te klimmen; bij tekenen van te weinig eten verwijs je "
+          "naar een arts of sportdiëtist. Wees bij jongeren in de groei extra voorzichtig met zware vingerbelasting."
+    )
+
+
+RICHTLIJNEN = richtlijnen()

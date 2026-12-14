@@ -18,14 +18,24 @@ Een admin kan in **Instellingen → Eigen onderzoeken** onderzoeken toevoegen me
 
 ## Website bijwerken vanuit Instellingen
 
-In Pterodactyl kan `sudo` vanuit de app-container geblokkeerd zijn. De updateknop werkt daarom zonder `sudo`: de app haalt bestanden van de gekozen GitHub-branch op, maakt een codebackup en vraagt het Pterodactyl-panel om de server te herstarten.
+De admin-updateknop schrijft een branchverzoek in de datamap. Een root-beheerde systemd path-service ziet het verzoek, valideert de branch, maakt een code- en databasebackup en herstart `klimdagboek`. Zo hoeft de webapp geen `sudo` uit te voeren en kan `NoNewPrivileges` aan blijven staan.
 
-Stel deze omgevingsvariabelen in bij de serverconfiguratie in Pterodactyl:
+1. Plaats een root-beheerde Git-checkout op `/opt/klimdagboek-source`: `sudo git clone -b coach-en-workouts --single-branch https://github.com/liamipiamiami/Klimdagboek.git /opt/klimdagboek-source`.
+2. Installeer de root-updaters:
 
-- `KD_PANEL_URL`: HTTPS-adres van het panel, bijvoorbeeld `https://panel.example.com`.
-- `KD_PANEL_SERVER_ID`: server identifier zoals die in het panel staat.
-- `KD_PANEL_API_TOKEN`: Client API-token met toestemming om deze server te herstarten. Bewaar dit alleen als servervariabele; commit of deel het token niet.
+   ```sh
+   sudo install -o root -g root -m 755 /opt/klimdagboek-source/update-latest.sh /usr/local/sbin/klimdagboek-update
+   sudo install -o root -g root -m 755 /opt/klimdagboek-source/update-request.py /usr/local/sbin/klimdagboek-update-request
+   ```
 
-De app moet als eigen procesgebruiker de geïnstalleerde app-map en map met de database kunnen schrijven. In Instellingen toont de app de huidige commitversie en branch. Vul bijwerken een bestaande GitHub-branch in; `main` en `coach-en-workouts` staan als suggesties klaar. Bijwerken bewaart een codebackup in `backups/` naast de database. Als het panel de herstart niet accepteert, blijft de nieuwe code staan en moet de server handmatig vanuit Pterodactyl worden herstart.
+3. Installeer en activeer de systemd path-service:
 
-Voor handmatig bijwerken via een terminal kun je `git pull --ff-only origin coach-en-workouts` uitvoeren en daarna `sudo bash update.sh`.
+   ```sh
+   sudo install -o root -g root -m 644 /opt/klimdagboek-source/systemd/klimdagboek-update.path /etc/systemd/system/
+   sudo install -o root -g root -m 644 /opt/klimdagboek-source/systemd/klimdagboek-update.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now klimdagboek-update.path
+   sudo systemctl restart klimdagboek
+   ```
+
+De app toont de laatst geïnstalleerde commit en branch. De branchkeuze is vrij invulbaar; `main` en `coach-en-workouts` staan als suggesties klaar. Bij een fout bekijk je `sudo journalctl -u klimdagboek-update.service -n 50 --no-pager`. De voorbeeldunits gebruiken `/var/lib/klimdagboek` en `/opt/klimdagboek-source`; pas die paden aan als jouw installatie andere paden gebruikt. Handmatig bijwerken kan met `cd /opt/klimdagboek-source && sudo git fetch origin && sudo bash update.sh`.

@@ -135,7 +135,8 @@
         <option value="main"></option>
       </datalist>
     </label>
-    <p class="muted">De app-map moet schrijfbaar zijn en Pterodactyl moet met een Client API-token kunnen herstarten.</p>
+    <p class="muted">{{ update_status }}</p>
+    <p class="muted">De updater start via systemd en maakt eerst een codebackup.</p>
     <button class="wide">Website nu bijwerken</button>
   </form>
   {% endif %}

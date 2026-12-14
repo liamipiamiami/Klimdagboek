@@ -267,7 +267,7 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .account:active{transform:none;opacity:.8}
 .account{top:calc(env(safe-area-inset-top) + 20px)}
 
-/* workouts, ChatGPT en onderzoek */
+/* workouts en onderzoek */
 .workout{padding:10px 0;border-bottom:1px solid var(--line)}
 .workout [hidden]{display:none}
 .workout>input{margin-top:6px}

@@ -1,0 +1,9 @@
+[Unit]
+Description=Update Klimdagboek from the requested GitHub branch
+
+[Service]
+Type=oneshot
+NoNewPrivileges=true
+Environment=DATA=/var/lib/klimdagboek
+WorkingDirectory=/opt/klimdagboek-source
+ExecStart=/usr/local/sbin/klimdagboek-update-request

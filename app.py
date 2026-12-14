@@ -1,4 +1,4 @@
-import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, subprocess, sys, threading, time, calendar
+import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, threading, time, calendar
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -463,14 +463,6 @@ def research():
                            coach_prompt=ai.system_prompt(settings, "coach"))
 
 
-@app.get("/ai/prompt")
-def coach_prompt():
-    """Alles wat de coach meekrijgt, om zelf in ChatGPT te plakken."""
-    settings = ai.load(DB_PATH)
-    kind = "onderzoek" if request.args.get("soort") == "onderzoek" else "coach"
-    return {"tekst": ai.system_prompt(settings, kind) + "\n\n" + diary_text(weeks_value(request.args.get("weken")))[0]}
-
-
 @app.get("/ai/aantal")
 def coach_count():
     return {"aantal": diary_text(weeks_value(request.args.get("weken")))[1]}
@@ -664,8 +656,9 @@ def boardsesh_stop():
 @app.get("/instellingen")
 def settings_page():
     settings = ai.load(DB_PATH)
+    data_dir = os.path.dirname(os.path.abspath(DB_PATH))
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "versie")) as version_file:
+        with open(os.path.join(data_dir, "versie")) as version_file:
             version = version_file.read().strip()
             current_version = version[:40] if re.fullmatch(r"[0-9a-f]{40}", version) else "Onbekend"
     except OSError:
@@ -677,9 +670,14 @@ def settings_page():
                 current_branch = "coach-en-workouts"
     except OSError:
         current_branch = "coach-en-workouts"
+    try:
+        with open(os.path.join(data_dir, "update-status")) as status_file:
+            update_status = status_file.read().strip()[:500]
+    except OSError:
+        update_status = "Nog geen website-update aangevraagd."
     return render_template(
         "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
-        current_version=current_version, current_branch=current_branch,
+        current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
         research_studies=ai.research_studies(settings),
         selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
@@ -788,32 +786,18 @@ def update_website():
     branch = request.form.get("branch", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", branch):
         abort(400, "Vul een geldige GitHub-branchnaam in.")
-    missing = [key for key in ("KD_PANEL_URL", "KD_PANEL_SERVER_ID", "KD_PANEL_API_TOKEN")
-               if not os.environ.get(key)]
-    if missing:
-        session["melding"] = "Website-update niet ingesteld. Configureer in Pterodactyl: " + ", ".join(missing)
-        return redirect(url_for("settings_page"))
-    runner = os.path.join(os.path.dirname(os.path.abspath(__file__)), "update_runner.py")
-    if not os.path.isfile(runner):
-        abort(500, "De updater ontbreekt; werk eerst handmatig bij naar de nieuwste code.")
-    log_path = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "update.log")
+    request_path = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "update-request")
     try:
-        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        with os.fdopen(fd, "ab") as log:
-            process = subprocess.Popen([sys.executable, runner, branch], cwd=os.path.dirname(runner),
-                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                       start_new_session=True)
-            time.sleep(0.1)
-            status = process.poll()
-        if status is not None:
-            with open(log_path, "rb") as log:
-                details = log.read()[-1200:].decode("utf-8", "replace").strip()
-            session["melding"] = f"Update starten is mislukt: {details or 'controleer de updaterconfiguratie.'}"
-        else:
-            session["melding"] = f"Update van branch {branch} gestart. De app herstart zodra de code is bijgewerkt."
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(request_path, flags, 0o600)
+        with os.fdopen(fd, "w") as request_file:
+            request_file.write(branch + "\n")
+            request_file.flush()
+            os.fsync(request_file.fileno())
+        session["melding"] = f"Update van branch {branch} aangevraagd. De status verschijnt hieronder."
     except OSError as error:
-        app.logger.exception("Website-update starten mislukt")
-        session["melding"] = f"Update starten is mislukt: {error.strerror or 'controleer de updaterconfiguratie.'}"
+        app.logger.exception("Website-update aanvragen mislukt")
+        session["melding"] = f"Update aanvragen is mislukt: {error.strerror or 'controleer de rechten op de datamap.'}"
     return redirect(url_for("settings_page"))
 
 

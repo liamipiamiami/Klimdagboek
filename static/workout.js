@@ -467,7 +467,6 @@
     // bij een timer (tijd of rust) alleen de timer met terug, pauze/start en vooruit
     const clockView = resting || timed;
     el('wo-timer').hidden = !clockView;
-    el('wo-stop').hidden = clockView && !state.paused;  // afronden kan in pauze
     el('wo-back').disabled = !state.done.length;
     el('wo-pic').hidden = !it.fotos?.length;
     moving(el('wo-pic'), it.fotos || []);
@@ -649,9 +648,10 @@
   };
   el('wo-back').addEventListener('click', back);
   el('wo-stop').addEventListener('click', () => {
-    const open = state.items.some((it, i) => doneFor(i) < it.sets);
-    if (open && !confirm('Workout nu afronden?')) return;
-    end();
+    forget();
+    clearInterval(ticker);
+    lock?.release?.();
+    reset();
   });
 
   // ---------- einde ----------

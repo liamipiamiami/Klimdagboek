@@ -418,7 +418,6 @@ a.knop{background:var(--accent);color:#fff;border-radius:999px;text-decoration:n
 .dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 14px}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--field)}
 .dots i.on{background:var(--accent)}
-.wide.stop{background:none;box-shadow:none;color:var(--err);font-weight:500}
 .sum{padding:10px 0}.sum+.sum{border-top:1px solid var(--line)}
 .sum small{display:block;color:var(--muted)}
 /* bladeren en timer hebben geen bovenbalk, dus ook geen vervaagde strook */

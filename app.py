@@ -214,7 +214,7 @@ def boulder_rows(imported, own):
 app.jinja_env.globals["boulder_rows"] = boulder_rows
 
 # thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
-THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje"), "agenda": ("vuur", "paars")}
+THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje", "grijs"), "agenda": ("vuur", "paars")}
 
 
 def theme():
@@ -381,7 +381,7 @@ def workout_customize():
     name = request.form.get("naam", "").strip()[:80]
     try:
         values = workouts.lees_instellingen(request.form)
-    except ValueError:
+    except (ValueError, TypeError, KeyError, AttributeError):
         return {"fout": "Controleer de ingevulde waarden."}, 400
     row = db().execute("SELECT basis FROM bewaard WHERE gebruiker=? AND naam=?", (uid(), old)).fetchone()
     if not name or not row:

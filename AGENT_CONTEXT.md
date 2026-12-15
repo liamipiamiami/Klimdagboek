@@ -23,6 +23,7 @@
 10. Klimlijst opnieuw begonnen: pull-up, one arm pull-up en alle genummerde grepen van de Beastmaker 1000/2000 (2 en 1 arm) met een foto per greep (`static/klim-bm*.jpg`); ook de keuzelijst in het logformulier gebruikt deze lijst. Bewaard is geen filter meer in het toevoegscherm, maar staat direct op `/workouts`.
 11. Bewaarde oefeningen zijn aanpasbaar (naam, soort, sets, reps/sec, kg, rust) via `/workouts/aanpassen`; `bewaard` heeft kolommen `basis` en `instellingen`. Na de rust start een getimede set vanzelf.
 12. Timerscherm (tijd of rust): alleen de ring met daaronder terug, pauze/start en vooruit (bij reps alleen Set klaar en Workout afronden); "Workout afronden" verschijnt in pauze. 5 s voorbereiden alleen bij de eerste set van de workout.
+13. Elke set kan eigen reps/tijd, kg en rust krijgen (`perSet` in plan en bewaard); bewaarde kaarten tonen alleen je eigen waarden. Thema-kleur "Donkergrijs" (`data-accent=grijs`, ook neutrale grijze vlakken). Urenverdeling gebruikt sliders (0 = niet ingevuld). Glasstijl onderaan style.css.
 
 ## Werkafspraken
 

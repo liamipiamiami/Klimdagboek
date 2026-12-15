@@ -103,11 +103,21 @@ if (form) {
     const total = span('start_tijd', 'eind_tijd');
     $('#training-calc').textContent = total ? `${used}/${total} minuten` : used ? `${used} minuten` : '';
     $('#training-calc').classList.toggle('error', !!total && used > total);
+    form.querySelectorAll('.slider').forEach(s => {
+      s.style.setProperty('--fill', (100 * s.value / s.max) + '%');
+      s.parentElement.querySelector('.min-out').textContent = +s.value ? `${s.value} min` : '–';
+    });
     const sleep = span('slaap_van', 'slaap_tot');
     $('#sleep-calc').textContent = sleep ? `${Math.floor(sleep / 60)} u ${sleep % 60} min slaap` : '';
   };
   form.addEventListener('input', update);
   update();
+  // een slider op 0 telt als niet ingevuld
+  form.addEventListener('submit', () => {
+    const zero = [...form.querySelectorAll('.slider')].filter(s => s.value === '0');
+    zero.forEach(s => { s.disabled = true; });
+    setTimeout(() => zero.forEach(s => { s.disabled = false; }));
+  });
 
   // kleur van de regel volgt het gekozen resultaat
   form.addEventListener('change', e => {

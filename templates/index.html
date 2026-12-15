@@ -149,9 +149,10 @@
         {% set block = blocks.get(key, {}) %}
         <div class="block">
           <span>{{ naam }}</span>
-          <input type="number" inputmode="numeric" min="0" max="1440" name="min_{{ key }}" placeholder="min"
-                 value="{{ block.min if block.min is defined and block.min is not none }}" aria-label="Minuten {{ naam }}">
+          <span class="min-out"></span>
           <button type="button" class="more-info" aria-label="Extra info {{ naam }}" aria-expanded="{{ 'true' if block.info else 'false' }}">+</button>
+          <input type="range" class="slider" id="min_{{ key }}" name="min_{{ key }}" min="0" step="5"
+                 max="{{ [180, (((block.min or 0) / 15)|round(0, 'ceil')|int) * 15]|max }}" value="{{ block.min or 0 }}" aria-label="Minuten {{ naam }}">
           <textarea name="info_{{ key }}" rows="4" placeholder="Extra info over {{ naam|lower }}" aria-label="Extra info {{ naam }}" {% if not block.info %}hidden{% endif %}>{{ block.info or '' }}</textarea>
         </div>
         {% endfor %}

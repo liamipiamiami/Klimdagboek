@@ -63,12 +63,13 @@
     out.classList.toggle('error', used > total);
   };
   form.addEventListener('input', e => {
-    if (e.target.classList.contains('slider') && e.target.dataset.last !== e.target.value) {
-      active = e.target;
-      e.target.dataset.last = e.target.value;
-      if (+e.target.value % 5 === 0) try { navigator.vibrate?.(6); } catch {}
+    const slider = e.target.classList.contains('slider') ? e.target : null;
+    if (slider) {
+      active = slider;
+      if (slider.dataset.last !== slider.value && +slider.value % 5 === 0) try { navigator.vibrate?.(6); } catch {}
     }
     paint();
+    if (slider) slider.dataset.last = slider.value;  // na het begrenzen, anders omzeilt dezelfde waarde de grens
     active = null;
   });
   paint();

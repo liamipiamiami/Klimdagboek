@@ -120,7 +120,20 @@ if (form) {
     const sleep = span('slaap_van', 'slaap_tot');
     $('#sleep-calc').textContent = sleep ? `${Math.floor(sleep / 60)} u ${sleep % 60} min slaap` : '';
   };
-  form.addEventListener('input', update);
+  // een slider stopt als de minuten van de sessie (begin- tot eindtijd) op zijn
+  const stop = s => {
+    const total = span('start_tijd', 'eind_tijd');
+    if (!total || !s.classList || !s.classList.contains('slider')) return;
+    let others = 0;
+    form.querySelectorAll('.slider').forEach(o => { if (o !== s) others += +o.value || 0; });
+    const room = Math.floor(Math.max(0, total - others) / (+s.step || 1)) * (+s.step || 1);
+    if (+s.value > room) {
+      s.value = room;
+      if (s.dataset.vol !== '1') try { navigator.vibrate?.(12); } catch {}
+      s.dataset.vol = '1';
+    } else delete s.dataset.vol;
+  };
+  form.addEventListener('input', e => { stop(e.target); update(); });
   update();
   // een slider op 0 telt als niet ingevuld
   form.addEventListener('submit', () => {

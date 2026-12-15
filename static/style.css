@@ -76,7 +76,8 @@ button.group.remove{width:100%;background:var(--card);color:var(--err);font-weig
 .login{margin-top:15vh}.login h1{margin-bottom:14px}
 
 /* vaste strook bovenaan, zodat de menuknop niets bedekt */
-body::before{content:"";position:fixed;z-index:2;left:0;right:0;top:0;height:calc(56px + env(safe-area-inset-top));background:var(--bg)}
+body::before{content:"";position:fixed;z-index:2;left:0;right:0;top:0;height:calc(80px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 25%,transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
 .fab{width:52px;height:52px;opacity:.95}
 input[type=time]::-webkit-calendar-picker-indicator{display:none}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none}

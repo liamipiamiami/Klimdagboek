@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, bibliotheek, boardsesh, database, oefeningen, onderzoek, workouts
+import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -225,6 +225,7 @@ def theme():
 
 
 app.jinja_env.globals["theme"] = theme
+app.jinja_env.globals["fasen"] = fases.FASEN
 
 
 def boulder_list():
@@ -293,14 +294,16 @@ def form_values(old=None):
             number("gewicht", 20, 250, float), text("supplementen"), workout_list()]
 
 
-def month_data(year, month, per_day):
+def month_data(year, month, per_day, fasen=None):
+    fasen = fasen or {}
     days = []
     for n in range(1, calendar.monthrange(year, month)[1] + 1):
         d = date(year, month, n)
         rows = per_day.get(d.isoformat(), [])
         minutes = sum(r["duur_min"] or 0 for r in rows if r["type"] != "Rust")
         level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 0
-        days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes})
+        days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes,
+                     "fase": fasen.get(fases.maandag(d).isoformat())})
     return [days[i:i + 7] for i in range(0, len(days), 7)]
 
 
@@ -319,8 +322,9 @@ def months_between(first, count):
                           (uid(), "%d-%02d-01" % wanted[0], "%d-%02d-31" % wanted[-1])).fetchall()
     for r in ticked:
         per_day.setdefault(r["datum"], [])
+    fasen = fases.laden(db(), uid(), date(*wanted[0], 1), date(*wanted[-1], calendar.monthrange(*wanted[-1])[1]))
     return [{"id": "%d-%02d" % (y, m), "naam": MAANDEN[m - 1], "jaar": y,
-             "weeks": month_data(y, m, per_day)} for y, m in wanted]
+             "weeks": month_data(y, m, per_day, fasen)} for y, m in wanted]
 
 
 def parse_month(text):
@@ -496,6 +500,31 @@ def workout_save():
     return {"id": entry, "datum": day}
 
 
+FASEN_WEKEN = 40  # weken die de fasepagina toont, vanaf twee weken terug
+
+
+@app.route("/fases", methods=["GET", "POST"])
+def fases_page():
+    today = datetime.now(TZ).date()
+    weeks = [fases.maandag(today) + timedelta(weeks=i - 2) for i in range(FASEN_WEKEN)]
+    if request.method == "POST":
+        if request.form.get("wis") == "1":
+            db().execute("DELETE FROM weekfases WHERE gebruiker=?", (uid(),))
+        else:
+            fases.zetten(db(), uid(), {w.isoformat(): request.form.get("w_" + w.isoformat())
+                                       for w in weeks if "w_" + w.isoformat() in request.form})
+        db().commit()
+        return redirect(url_for("fases_page", ok=1))
+    known = fases.laden(db(), uid(), weeks[0], weeks[-1])
+    rows = []
+    for w in weeks:
+        end = w + timedelta(days=6)
+        rows.append({"iso": w.isoformat(), "nr": w.isocalendar()[1], "fase": known.get(w.isoformat(), ""),
+                     "nu": w == fases.maandag(today),
+                     "label": f"{w.day} {MAANDEN[w.month - 1][:3]} – {end.day} {MAANDEN[end.month - 1][:3]}"})
+    return render_template("fases.html", weken=rows, ok=request.args.get("ok"))
+
+
 @app.get("/maanden")
 def more_months():
     """Extra maanden voor het eindeloos scrollen."""
@@ -621,6 +650,53 @@ def coach_count():
     return {"aantal": diary_text(weeks_value(request.args.get("weken")))[1]}
 
 
+def apply_ai_actions(user, today, schema, plan):
+    """Schema (weekfases) en workouts die de AI-coach op verzoek van de klimmer voorstelt, na controle opslaan."""
+    done = []
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    try:
+        with conn:
+            if schema:
+                try:
+                    weeks = fases.schema_weken(schema, today)
+                    fases.zetten(conn, user, weeks)
+                    n = len(weeks)
+                    done.append({"tekst": f"{n} {'week' if n == 1 else 'weken'} in je agenda gekleurd", "href": "/fases"})
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    app.logger.info("AI-schema genegeerd: ongeldig")
+            items = plan.get("oefeningen") if isinstance(plan, dict) else None
+            if isinstance(items, list):
+                saved = conn.execute("SELECT COUNT(*) FROM bewaard WHERE gebruiker=?", (user,)).fetchone()[0]
+                n = 0
+                for item in items[:8]:
+                    if not isinstance(item, dict) or saved + n >= 500:
+                        continue
+                    name = bibliotheek.vind(DB_PATH, item.get("naam", ""))
+                    if not name:
+                        continue
+                    form = {}
+                    for key in ("modus", "sets", "doel", "rust", "kg"):
+                        value = item.get(key)
+                        if isinstance(value, float) and value.is_integer() and key != "kg":
+                            value = int(value)
+                        form[key] = "" if value is None else str(value)
+                    try:
+                        values = json.dumps(workouts.lees_instellingen(form))
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        values = None
+                    added = conn.execute("INSERT OR IGNORE INTO bewaard (gebruiker, naam, basis, instellingen) "
+                                         "VALUES (?,?,?,?)", (user, name, name, values)).rowcount
+                    if not added and values:  # al bewaard zonder eigen waarden: die van de coach erbij
+                        added = conn.execute("UPDATE bewaard SET instellingen=? WHERE gebruiker=? AND naam=? "
+                                             "AND instellingen IS NULL", (values, user, name)).rowcount
+                    n += added
+                if n:
+                    done.append({"tekst": f"{n} {'workout' if n == 1 else 'workouts'} bewaard", "href": "/workouts"})
+    finally:
+        conn.close()
+    return done
+
+
 @app.post("/ai/vraag")
 def coach_ask():
     question = request.form.get("vraag", "").strip()[:4000]
@@ -642,13 +718,25 @@ def coach_ask():
     text, _ = diary_text(weeks_value(request.form.get("weken")))
     kind = "onderzoek" if request.form.get("soort") == "onderzoek" else "coach"
     system = ai.system_prompt(settings, kind)
+    user, today = uid(), datetime.now(TZ).date()
+    if kind == "coach":
+        system += "\n\n" + fases.prompt(db(), user, today, DAGEN, [e["naam"] for e in klimmen.OEFENINGEN],
+                                       list(saved_rows()))
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
     result = queue.Queue()
 
     def work():
         try:
-            result.put(("antwoord", ai.ask(settings, system + "\n\n" + text, messages, stand, provider)))
+            answer = ai.ask(settings, system + "\n\n" + text, messages, stand, provider)
+            clean, schema, plan = fases.uit_antwoord(answer)  # de blokken zijn nooit voor de klimmer bedoeld
+            done = []
+            if kind == "coach" and (schema or plan):
+                try:
+                    done = apply_ai_actions(user, today, schema, plan)
+                except Exception:
+                    app.logger.exception("AI-acties opslaan mislukte")
+            result.put(("antwoord", clean or ("Klaar, zie hieronder wat ik heb ingesteld." if done else answer), done))
         except RuntimeError as e:
             result.put(("fout", str(e)))
         except Exception:
@@ -662,7 +750,7 @@ def coach_ask():
         started = time.monotonic()
         while True:
             try:
-                kind, value = result.get(timeout=5)
+                kind, value, *extra = result.get(timeout=5)
             except queue.Empty:
                 yield " " * 512
                 continue
@@ -671,7 +759,7 @@ def coach_ask():
                 app.logger.info("AI %s antwoordde in %.1fs", provider, took)
             else:
                 app.logger.warning("AI %s faalde na %.1fs: %s", provider, took, value)
-            yield json.dumps({kind: value})
+            yield json.dumps({kind: value, **({"acties": extra[0]} if extra and extra[0] else {})})
             return
 
     return Response(stream(), mimetype="application/json")

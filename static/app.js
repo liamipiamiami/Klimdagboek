@@ -9,6 +9,16 @@ if (menu) {
   addEventListener('pageshow', () => { menu.open = false; });
 }
 
+// bevestigen voor formulieren met data-confirm (inline scripts mogen niet door de CSP)
+document.querySelectorAll('form[data-confirm]').forEach(f =>
+  f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+
+// fasepagina: de kleurstip volgt de keuze
+document.querySelectorAll('.fase-rij select').forEach(sel => sel.addEventListener('change', () => {
+  const row = sel.closest('.fase-rij');
+  if (sel.value) row.dataset.fase = sel.value; else delete row.dataset.fase;
+}));
+
 // instellingen in tabbladen
 const panes = document.querySelectorAll('[data-pane]');
 if ($('#set-tabs')) {
@@ -356,6 +366,19 @@ if ($('#coach') && $('#weeks')) {
       if (data) {
         answer = data.antwoord;
         fill(reply, answer || data.fout || 'Onbekende fout. Probeer opnieuw.');
+        // wat de coach in je agenda of bij Bewaard heeft gezet
+        if (answer && Array.isArray(data.acties) && data.acties.length) {
+          const box = document.createElement('div');
+          box.className = 'acties';
+          data.acties.forEach(a => {
+            if (typeof a.href !== 'string' || !a.href.startsWith('/') || a.href.startsWith('//')) return;
+            const link = document.createElement('a');
+            link.href = a.href;
+            link.textContent = '✓ ' + a.tekst;
+            box.append(link);
+          });
+          reply.after(box);
+        }
       } else if (res.redirected) {
         reply.textContent = 'Je sessie is verlopen. Herlaad de pagina.';
       } else if (res.status === 504 || res.status === 524) {

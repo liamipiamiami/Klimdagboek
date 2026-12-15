@@ -198,8 +198,10 @@
     const res = await fetch('/workouts/bewaar', { method: 'POST', body });
     if (!res.ok || res.redirected) throw new Error('Bewaren lukte niet.');
   };
+  // bewaar-icoon: pijl in een bakje
+  const SAVE_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0L7.5 10M12 14.5l4.5-4.5M4 15v1.5A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5V15"/></svg>';
   const star = (button, on) => {
-    button.textContent = on ? '★' : '☆';
+    button.innerHTML = SAVE_ICON;
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
   };
@@ -245,7 +247,7 @@
       }
       if (mine !== savedRound) return;
       el('wo-saved-list').replaceChildren(...items.map(x => resultCard(x, true)));
-      el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op ☆.';
+      el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op het bewaar-icoon.';
     } catch {
       if (mine === savedRound) el('wo-saved-status').textContent = 'Bewaarde oefeningen laden lukte niet.';
     }

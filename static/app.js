@@ -304,14 +304,11 @@ if ($('#sessie')) {
     button.setAttribute('aria-label', run ? 'Sessie openen' : open ? 'Vragenlijst invullen' : 'Start sessie');
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
-      const hm = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-      $('#paneel-tijden').textContent = `${hm(run.start)} – ${hm(Date.now())}`;
       const done = totals(run);
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);
         row.disabled = !!m;
-        row.querySelector('small').textContent = m ? `${Math.max(1, Math.round(m))} min` : '';
       });
     }
   };

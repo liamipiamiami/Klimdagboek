@@ -76,8 +76,7 @@ button.group.remove{width:100%;background:var(--card);color:var(--err);font-weig
 .login{margin-top:15vh}.login h1{margin-bottom:14px}
 
 /* vaste strook bovenaan, zodat de menuknop niets bedekt */
-body::before{content:"";position:fixed;z-index:2;left:0;right:0;top:0;height:calc(80px + env(safe-area-inset-top));background:linear-gradient(var(--bg) 25%,transparent);
-  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+body::before{content:"";position:fixed;z-index:2;left:0;right:0;top:0;height:calc(56px + env(safe-area-inset-top));background:var(--bg)}
 .fab{width:52px;height:52px;opacity:.95}
 input[type=time]::-webkit-calendar-picker-indicator{display:none}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none}
@@ -579,15 +578,9 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .paneel{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .paneel[hidden]{display:none}
 .paneel .kaart{width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;background:var(--bg);border:1px solid var(--edge);border-radius:26px 26px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
-.paneel .kop{display:flex;align-items:center;justify-content:space-between}
-.paneel .kop b{font-size:1.7rem;font-variant-numeric:tabular-nums}
-.paneel .greep{display:block;width:40px;height:5px;border-radius:99px;background:var(--line);margin:-6px auto 12px}
 .paneel .kaart{transition:transform .2s}
-.paneel .kop{margin-bottom:12px}
-.paneel .kop span{color:var(--muted);font-variant-numeric:tabular-nums}
 .onderdeel{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:50px;margin-bottom:6px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:1rem;text-align:left;box-shadow:none}
-.onderdeel small{color:var(--accent-text);font-weight:600}
-.onderdeel.klaar{border-color:var(--accent);opacity:.8}
+.onderdeel.klaar{opacity:.8}
 .onderdeel.klaar span::before{content:"\2713\00a0";color:var(--accent-text)}
 .paneel .acties{display:flex;justify-content:flex-start;margin:8px 0 12px}
 .paneel .link{background:none;box-shadow:none;color:var(--accent-text);text-decoration:none;min-height:40px;display:inline-flex;align-items:center;padding:0 6px}
@@ -607,19 +600,15 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .fab:not(.fab-work)::after{transform:translate(-50%,-50%) rotate(90deg)}
 .more-info{background:var(--glass);color:var(--accent-text);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--edge)}
 .paneel{z-index:1;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 14px calc(100px + env(safe-area-inset-bottom))}
-.paneel .kaart{max-width:340px;max-height:60dvh;padding:14px 12px 12px;border-radius:26px;
-  background:color-mix(in srgb,var(--glass) 70%,transparent);border:1px solid var(--edge);
-  -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
-.paneel .kop b{font-size:1.35rem}
-.paneel .onderdeel{min-height:42px;margin-bottom:5px;font-size:.95rem;background:color-mix(in srgb,var(--text) 6%,transparent)}
-.paneel #paneel-stop{min-height:44px;font-size:.95rem;margin-top:4px}
+.paneel .kaart{display:flex;flex-direction:column;width:100%;max-width:340px;height:min(60dvh,520px);max-height:60dvh;overflow:hidden;padding:14px 12px calc(12px + env(safe-area-inset-bottom));border:0;border-radius:26px;background:transparent;box-shadow:none}
+.paneel #paneel-lijst{flex:1;overflow-y:auto}
+.paneel .onderdeel{min-height:42px;margin-bottom:5px;font-size:.95rem;background:color-mix(in srgb,var(--text) 6%,transparent);border:0}
+.paneel #paneel-annuleer{flex:none;margin:12px auto 0}
 
 .paneel{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-.paneel .kop{justify-content:center;margin-bottom:10px}
-.paneel .kop span{color:var(--text);font-size:1.15rem;font-weight:600}
 
-.paneel .onderdeel.klaar{background:rgba(52,199,89,.28);border-color:#34c759;opacity:1}
-.paneel .onderdeel.klaar small,.paneel .onderdeel.klaar span::before{color:#7df29a}
+.paneel .onderdeel.klaar{background:rgba(52,199,89,.28);opacity:1}
+.paneel .onderdeel.klaar span::before{color:#7df29a}
 a.wide.ghost{text-decoration:none;border-radius:999px}
 
 /* vandaag: duidelijke rode omlijning buiten de faseranding, zodat je beide ziet */

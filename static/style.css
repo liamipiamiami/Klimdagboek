@@ -598,9 +598,10 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .slider::-moz-range-thumb{width:30px;height:30px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
 .slider:active~*,.block .min-out{transition:color .15s}
 .block .min-out{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent-text)}
-/* witte plusknop met een symmetrisch gecentreerd kruis */
-.fab:not(.fab-work){background:#fff;color:var(--accent);border:1px solid rgba(0,0,0,.08);font-size:0;
-  box-shadow:var(--shadow)}
+/* glazen plusknop met een symmetrisch gecentreerd wit kruis */
+.fab:not(.fab-work){background:var(--glass);color:#fff;border:1px solid var(--edge);font-size:0;
+  -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
 .fab:not(.fab-work)::before,.fab:not(.fab-work)::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:3px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%)}
 .fab:not(.fab-work)::after{transform:translate(-50%,-50%) rotate(90deg)}
 .more-info{background:var(--glass);color:var(--accent-text);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--edge)}

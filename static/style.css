@@ -624,3 +624,7 @@ a.wide.ghost{text-decoration:none;border-radius:999px}
 
 /* vandaag: duidelijke rode omlijning buiten de faseranding, zodat je beide ziet */
 #agenda .day.today,.day.today{outline:3px solid #ff3b30;outline-offset:3px;font-weight:700;box-shadow:inset 0 0 0 1.5px var(--fc,transparent),0 0 12px color-mix(in srgb,#ff3b30 45%,transparent)}
+
+/* subtielere omlijningen */
+#agenda .day[data-fase]{border-color:color-mix(in srgb,var(--fc) 55%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fc) 45%,transparent)}
+#agenda .day.today,.day.today{outline:2px solid color-mix(in srgb,#ff3b30 85%,transparent);outline-offset:2px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fc,transparent) 45%,transparent)}

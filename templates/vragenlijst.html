@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ asset('vragen.js') }}" defer></script>{% endblock %}
+{% macro stars(name) %}
+<div class="stars">
+  {% for i in range(10, 0, -1) %}
+  <input type="radio" name="{{ name }}" id="{{ name }}{{ i }}" value="{{ '%g' % (i / 2) }}">
+  <label for="{{ name }}{{ i }}" class="{{ 'l' if i % 2 else 'r' }}" title="{{ '%g' % (i / 2) }} sterren"></label>
+  {% endfor %}
+</div>
+<p class="center muted vl-waarde" data-for="{{ name }}">Nog niet gekozen</p>
+{% endmacro %}
+{% block body %}
+<div class="ai vragen" id="vragen" data-user="{{ g.user.id }}" data-minuten="{{ minuten }}">
+  <div class="top">
+    <a href="{{ url_for('index', dicht=1) }}" id="vl-stop">Stop</a>
+    <h2 id="vl-teller"></h2>
+    <span></span>
+  </div>
+  <div class="voortgang" aria-hidden="true"><i id="vl-balk"></i></div>
+
+  <form id="vl" method="post" action="{{ url_for('save') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="datum" value="{{ day.isoformat() }}">
+    <input type="hidden" name="start_tijd" value="{{ van }}">
+    <input type="hidden" name="eind_tijd" value="{{ tot }}">
+    {% if samenvoegen %}<input type="hidden" name="samenvoegen" value="{{ samenvoegen|join(',') }}">{% endif %}
+
+    <section data-q hidden>
+      <h1 class="vraag">Wat voor sessie was het?</h1>
+      <p class="sub">{{ van }} – {{ tot }} · {{ minuten }} minuten</p>
+      <div class="keuzes">
+        {% for t in types %}<label class="keuze"><input type="radio" name="type" value="{{ t }}" {% if loop.first %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+      </div>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Hoe heb je je tijd verdeeld?</h1>
+      <p class="sub" id="vl-verdeeld"></p>
+      <div class="group fold-lijst">
+        {% for key, naam in blokken %}
+        <div class="block">
+          <span>{{ naam }}</span>
+          <span class="min-out"></span>
+          <button type="button" class="more-info" aria-label="Extra info {{ naam }}" aria-expanded="false">+</button>
+          <input type="range" class="slider" name="min_{{ key }}" min="0" step="5"
+                 max="{{ [180, ((minuten / 15)|round(0, 'ceil')|int) * 15]|max }}" value="0" aria-label="Minuten {{ naam }}">
+          <textarea name="info_{{ key }}" rows="3" placeholder="Extra info over {{ naam|lower }}" aria-label="Extra info {{ naam }}" hidden></textarea>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Klopt deze lijst met boulders?</h1>
+      <p class="sub">Wat we voor deze dag gevonden hebben. Mis je er een, voeg hem toe.</p>
+      <div class="climbs">
+        {% for b in climbs %}
+        <div class="climb st-{{ b.status }}">
+          <b>{{ b.graad }}</b>
+          <span>{{ b.naam }}<small>Boardsesh · {{ 'gedaan' if b.status == 'getopt' else b.status }} · {{ b.pogingen }}x{% if b.hoek is not none %} · {{ b.hoek }}°{% endif %}{% if b.opmerking %} · {{ b.opmerking }}{% endif %}</small></span>
+        </div>
+        {% else %}
+        <p class="leeg-regel" id="vl-geen-boulders">Geen boulders gevonden voor deze dag.</p>
+        {% endfor %}
+        <div id="vl-boulders"></div>
+      </div>
+      <button type="button" id="vl-boulder-add" class="toevoegen"><i class="dot"></i> Boulder toevoegen</button>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Klopt deze lijst met workouts?</h1>
+      <p class="sub">Je workouts uit deze sessie staan er al in. Haal weg wat niet klopt.</p>
+      <ul class="werk" id="vl-werk"></ul>
+      <p class="leeg-regel" id="vl-geen-werk" hidden>Nog geen workouts.</p>
+      <button type="button" id="vl-werk-open" class="toevoegen"><i class="dot"></i> Workout toevoegen</button>
+      <div class="werk-nieuw" id="vl-werk-form" hidden>
+        <input id="vl-w-naam" maxlength="80" placeholder="Naam van de oefening" aria-label="Naam van de oefening">
+        <div class="rij">
+          <label><small>soort</small><select id="vl-w-modus"><option value="reps">Reps</option><option value="tijd">Tijd</option></select></label>
+          <label><small>sets</small><input id="vl-w-sets" type="number" inputmode="numeric" min="1" max="100" value="3"></label>
+          <label><small id="vl-w-eenheid">reps</small><input id="vl-w-doel" type="number" inputmode="numeric" min="1" max="7200" value="8"></label>
+          <label><small>kg</small><input id="vl-w-kg" type="number" inputmode="decimal" step="any" min="-200" max="500" placeholder="kg"></label>
+        </div>
+        <button type="button" id="vl-w-add" class="wide">Toevoegen</button>
+      </div>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Hoe heb je afgelopen nacht geslapen?</h1>
+      <p class="sub">Sla dit over als je het niet weet.</p>
+      <div class="twee">
+        <label><small>Gaan slapen</small><input type="time" name="slaap_van" aria-label="Gaan slapen"></label>
+        <label><small>Wakker</small><input type="time" name="slaap_tot" aria-label="Wakker"></label>
+      </div>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Wat at en dronk je rond de sessie?</h1>
+      <div class="velden">
+        <label><small>Cafeïne</small><textarea name="cafeine" rows="2" placeholder="bijv. 2 koffie, of 200 mg pre-workout"></textarea></label>
+        <label><small>Gegeten ervoor</small><textarea name="eten_voor" rows="2" placeholder="bijv. havermout met banaan"></textarea></label>
+        <label><small>Gegeten erna</small><textarea name="eten_na" rows="2" placeholder="bijv. rijst met kip"></textarea></label>
+        <label><small>Andere supplementen</small><textarea name="supplementen" rows="2" placeholder="bijv. creatine 5 g, eiwitshake"></textarea></label>
+      </div>
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Heb je ergens pijn?</h1>
+      <input class="groot" name="pijn" placeholder="geen" aria-label="Pijn" maxlength="200">
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Hoeveel weeg je vandaag?</h1>
+      <input class="groot" type="number" inputmode="decimal" name="gewicht" min="20" max="250" step="0.1" placeholder="kg" aria-label="Gewicht in kg">
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Hoe sterk voelde je je?</h1>
+      {{ stars('gevoel') }}
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Hoe leuk was de sessie?</h1>
+      {{ stars('plezier') }}
+    </section>
+
+    <section data-q hidden>
+      <h1 class="vraag">Wil je nog iets noteren?</h1>
+      <textarea class="groot" name="notities" rows="7" placeholder="Hoe ging het, wat viel op?" aria-label="Notities"></textarea>
+    </section>
+
+    <div class="vl-nav">
+      <button type="button" class="ghost" id="vl-terug">Terug</button>
+      <button type="button" class="wide" id="vl-volgende">Volgende</button>
+    </div>
+  </form>
+  <script type="application/json" id="vl-data">{{ {"sets": sets}|tojson }}</script>
+</div>
+{% endblock %}

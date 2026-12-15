@@ -195,8 +195,8 @@ if (form) {
     step = n;
     document.querySelectorAll('[data-page]').forEach(page => { page.hidden = +page.dataset.page !== n; });
     document.querySelectorAll('[data-step]').forEach(tab => tab.classList.toggle('on', +tab.dataset.step === n));
-    $('#next').hidden = n === 5;
-    $('#finish').hidden = n !== 5;
+    $('#next').hidden = n === 3;
+    $('#finish').hidden = n !== 3;
     if ($('#del')) $('#del').hidden = n !== 1;
     $('.sheet').scrollTop = 0;
   };
@@ -214,35 +214,38 @@ if (form) {
   });
 }
 
-// sessietimer: start, tik nog eens om te stoppen; dan opent de vragenlijst
+// sessietimer: start, tik nog eens om te stoppen; dan opent de vragenlijst (een aparte pagina)
 if ($('#sessie')) {
   const button = $('#sessie'), label = button.querySelector('span');
-  const KEY = 'kd-sessie-' + button.dataset.user;
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const KEY = 'kd-sessie-' + button.dataset.user, OPEN = 'kd-sessie-open-' + button.dataset.user;
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const clock = ms => {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
+  const questions = o => `/vragenlijst?sessie=${Math.floor(o.start / 1000)}-${Math.floor(o.end / 1000)}`;
   const draw = () => {
-    const run = read();
+    const run = read(KEY), open = read(OPEN);
     button.classList.toggle('aan', !!run);
-    label.textContent = run ? clock(Date.now() - run.start) : 'Start sessie';
-    button.setAttribute('aria-label', run ? 'Stop sessie' : 'Start sessie');
+    button.classList.toggle('klaar', !run && !!open);
+    label.textContent = run ? clock(Date.now() - run.start) : open ? 'Vragenlijst' : 'Start sessie';
+    button.setAttribute('aria-label', run ? 'Stop sessie' : open ? 'Vragenlijst invullen' : 'Start sessie');
   };
   button.addEventListener('click', () => {
-    const run = read();
+    const run = read(KEY), open = read(OPEN);
+    if (!run && open) return (location.href = questions(open));
     if (!run) {
       try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now() })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
       return draw();
     }
     const end = Date.now();
-    if (end - run.start < 60000 && !confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) return;
-    try { localStorage.removeItem(KEY); } catch {}
-    draw();
-    if (end - run.start < 60000) return;
-    const d = new Date(run.start), pad = n => String(n).padStart(2, '0');
-    const dag = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    location.href = `/?dag=${dag}&nieuw=1&sessie=${Math.floor(run.start / 1000)}-${Math.floor(end / 1000)}`;
+    if (end - run.start < 60000) {
+      if (confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) { try { localStorage.removeItem(KEY); } catch {} draw(); }
+      return;
+    }
+    // bewaar de sessie tot de vragenlijst klaar is, zodat een gesloten pagina niets kwijtraakt
+    try { localStorage.setItem(OPEN, JSON.stringify({ start: run.start, end })); localStorage.removeItem(KEY); } catch {}
+    location.href = questions({ start: run.start, end });
   });
   setInterval(draw, 1000);
   addEventListener('pageshow', draw);

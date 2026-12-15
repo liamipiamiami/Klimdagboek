@@ -30,7 +30,7 @@
 {% set blocks = edit.blokken|blokken if edit else {} %}
 {% set own = edit.boulders|lijst if edit else [] %}
 {% set lines = edit.oefeningen.split('\n') if edit and edit.oefeningen else [] %}
-{% set sets = edit.sets|lijst if edit else (sessie_sets or []) %}
+{% set sets = edit.sets|lijst if edit else [] %}
 {% macro workout(s) %}
 {% set ns = namespace(known=false) %}
 {% for groep, namen in oefengroepen %}{% if s.naam in namen %}{% set ns.known = true %}{% endif %}{% endfor %}
@@ -89,51 +89,27 @@
 
   <nav class="steps" aria-label="Onderdelen">
     <button type="button" data-step="1" class="on">Sessie</button>
-    <button type="button" data-step="2">Uren</button>
-    <button type="button" data-step="3">Check</button>
-    <button type="button" data-step="4">Conditie</button>
-    <button type="button" data-step="5">Gevoel</button>
+    <button type="button" data-step="2">Conditie</button>
+    <button type="button" data-step="3">Gevoel</button>
   </nav>
 
   <form id="log" method="post" action="{{ url_for('save', entry_id=edit.id) if edit else url_for('save') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    {% if not edit and samenvoegen %}<input type="hidden" name="samenvoegen" value="{{ samenvoegen|join(',') }}">{% endif %}
 
     <section data-page="1">
       <div class="group">
-        <label class="line">Type <select name="type">{% for t in types %}<option {% if edit and edit.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
         <label class="line">Datum <input type="date" name="datum" value="{{ edit.datum if edit else day }}" required></label>
+        <label class="line">Type <select name="type">{% for t in types %}<option {% if edit and edit.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
         <div class="line">Sessie
           <span class="times">
-            <input type="time" name="start_tijd" value="{{ val('start_tijd') or van }}" aria-label="Start training">
+            <input type="time" name="start_tijd" value="{{ val('start_tijd') }}" aria-label="Start training">
             <span>–</span>
-            <input type="time" name="eind_tijd" value="{{ val('eind_tijd') or tot }}" aria-label="Einde training">
+            <input type="time" name="eind_tijd" value="{{ val('eind_tijd') }}" aria-label="Einde training">
           </span>
         </div>
       </div>
 
-    </section>
-
-    <section data-page="2">
-      <details class="group fold" open>
-        <summary>Urenverdeling <span id="training-calc"></span></summary>
-        {% for key, naam in blokken %}
-        {% set block = blocks.get(key, {}) %}
-        <div class="block">
-          <span>{{ naam }}</span>
-          <span class="min-out"></span>
-          <button type="button" class="more-info" aria-label="Extra info {{ naam }}" aria-expanded="{{ 'true' if block.info else 'false' }}">+</button>
-          <input type="range" class="slider" id="min_{{ key }}" name="min_{{ key }}" min="0" step="5"
-                 max="{{ [180, (((sessie_min or 0) / 15)|round(0, 'ceil')|int) * 15, (((block.min or 0) / 15)|round(0, 'ceil')|int) * 15]|max }}" value="{{ block.min or 0 }}" aria-label="Minuten {{ naam }}">
-          <textarea name="info_{{ key }}" rows="4" placeholder="Extra info over {{ naam|lower }}" aria-label="Extra info {{ naam }}" {% if not block.info %}hidden{% endif %}>{{ block.info or '' }}</textarea>
-        </div>
-        {% endfor %}
-      </details>
-    </section>
-
-    <section data-page="3">
-      <p class="hint">Klopt dit? Haal weg wat je niet gedaan hebt en vul aan wat ontbreekt.</p>
-      <details class="group fold" open>
+      <details class="group fold">
         <summary>Boulders <span id="n-boulders"></span></summary>
         <div id="boulders" data-imported="{{ climbs|length }}">
           {% for b in boulder_rows(climbs, own) %}
@@ -157,7 +133,7 @@
         <button type="button" id="add-boulder" class="add"><i class="dot"></i> Boulder toevoegen</button>
       </details>
 
-      <details class="group fold" open>
+      <details class="group fold">
         <summary>Workouts <span id="n-workouts"></span></summary>
         <div id="exercises">
           {% for line in lines %}<input name="oefening" value="{{ line }}" aria-label="Workout">{% endfor %}
@@ -165,12 +141,25 @@
         </div>
         <template id="workout-leeg">{{ workout({}) }}</template>
         <button type="button" id="add" class="add"><i class="dot"></i> Workout toevoegen</button>
-        <p class="bron">Oefeningen: <a href="https://exercise-api.com/" target="_blank" rel="noopener">exercise-api.com</a> (CC BY 4.0)</p>
       </details>
 
+      <details class="group fold">
+        <summary>Urenverdeling <span id="training-calc"></span></summary>
+        {% for key, naam in blokken %}
+        {% set block = blocks.get(key, {}) %}
+        <div class="block">
+          <span>{{ naam }}</span>
+          <span class="min-out"></span>
+          <button type="button" class="more-info" aria-label="Extra info {{ naam }}" aria-expanded="{{ 'true' if block.info else 'false' }}">+</button>
+          <input type="range" class="slider" id="min_{{ key }}" name="min_{{ key }}" min="0" step="5"
+                 max="{{ [180, (((block.min or 0) / 15)|round(0, 'ceil')|int) * 15]|max }}" value="{{ block.min or 0 }}" aria-label="Minuten {{ naam }}">
+          <textarea name="info_{{ key }}" rows="4" placeholder="Extra info over {{ naam|lower }}" aria-label="Extra info {{ naam }}" {% if not block.info %}hidden{% endif %}>{{ block.info or '' }}</textarea>
+        </div>
+        {% endfor %}
+      </details>
     </section>
 
-    <section data-page="4">
+    <section data-page="2">
       <h3>Slaap</h3>
       <div class="group">
         <div class="line">Geslapen
@@ -196,7 +185,7 @@
       </div>
     </section>
 
-    <section data-page="5">
+    <section data-page="3">
       <div class="group">
         {{ starrow('gevoel', 'Hoe sterk voelde je je?') }}
         {{ starrow('plezier', 'Hoe leuk was de sessie?') }}

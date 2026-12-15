@@ -372,16 +372,29 @@ def index():
         edit_id = request.args.get("bewerk", type=int)
         edit = next((r for r in entries if r["id"] == edit_id), entries[-1])
 
-    session_start, session_end, merge = parse_session(request.args.get("sessie"), day, entries) if not edit else (None, None, [])
-    van = datetime.fromtimestamp(session_start, TZ).strftime("%H:%M") if session_start else ""
-    tot = datetime.fromtimestamp(session_end, TZ).strftime("%H:%M") if session_end else ""
     return render_template(
-        "index.html", van=van, tot=tot, sessie_min=round((session_end - session_start) / 60) if session_start else 0,
-        samenvoegen=[r["id"] for r in merge], sessie_sets=[s for r in merge for s in json.loads(r["sets"])],
-        day=day, today=today, months=months_between(shift(focus, -12), 25),
+        "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
         show_form=show_form, climbs=climbs,
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
+
+
+@app.get("/vragenlijst")
+def questionnaire():
+    """Na het stoppen van de sessietimer: één grote vraag per scherm; het antwoord gaat naar /opslaan."""
+    m = re.fullmatch(r"(\d{9,11})-(\d{9,11})", request.args.get("sessie", ""))
+    day = datetime.fromtimestamp(int(m[1]), TZ).date() if m else None
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
+                           (uid(), day.isoformat())).fetchall() if day else []
+    start, end, merge = parse_session(request.args.get("sessie"), day, entries)
+    if not start:
+        return redirect(url_for("index", dicht=1))
+    boardsesh.sync_in_background(DB_PATH, uid())
+    return render_template(
+        "vragenlijst.html", day=day, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
+        van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
+        minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
+        sets=[s for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
 
 
 @app.get("/workouts")

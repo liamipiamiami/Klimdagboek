@@ -35,6 +35,7 @@
 20. Gekozen onderdeel in het sessiepaneel wordt groen; het paneel blijft open.
 21. Eindscherm van een workout: knoppen Nieuwe workout en Terug naar agenda (`/?maand=...`).
 22. Fases in de agenda: weer een ring per dag (`data-fase`); vandaag: lichtblauw gloeiend getal en een gloeiende ring in de faseKleur. De AI-coach kan ook stretches en trainingen bewaren (prompt met stretchnamen uit de bibliotheek, hooguit 12 oefeningen).
+23. Fasenpagina: een nieuwe fase maken met begin- en einddatum (alle weken in die periode, opgeslagen per maandag in `weekfases`), lijst van perioden met Verwijder. Getal van vandaag gloeit in de gewone tekstkleur.
 
 ## Werkafspraken
 

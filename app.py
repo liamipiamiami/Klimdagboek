@@ -510,23 +510,39 @@ FASEN_WEKEN = 40  # weken die de fasepagina toont, vanaf twee weken terug
 @app.route("/fases", methods=["GET", "POST"])
 def fases_page():
     today = datetime.now(TZ).date()
-    weeks = [fases.maandag(today) + timedelta(weeks=i - 2) for i in range(FASEN_WEKEN)]
     if request.method == "POST":
+        action = request.form.get("actie", "")
         if request.form.get("wis") == "1":
             db().execute("DELETE FROM weekfases WHERE gebruiker=?", (uid(),))
-        else:
-            fases.zetten(db(), uid(), {w.isoformat(): request.form.get("w_" + w.isoformat())
-                                       for w in weeks if "w_" + w.isoformat() in request.form})
+        elif action in ("nieuw", "weg"):
+            first, last = parse_date(request.form.get("van")), parse_date(request.form.get("tot"))
+            phase = request.form.get("fase") if action == "nieuw" else None
+            if not first or not last or last < first or (last - first).days > 7 * fases.MAX_WEKEN \
+                    or (action == "nieuw" and phase not in fases.FASEN):
+                return redirect(url_for("fases_page", fout=1))
+            weeks, w = {}, fases.maandag(first)
+            while w <= last:
+                weeks[w.isoformat()] = phase
+                w += timedelta(weeks=1)
+            fases.zetten(db(), uid(), weeks)
         db().commit()
         return redirect(url_for("fases_page", ok=1))
-    known = fases.laden(db(), uid(), weeks[0], weeks[-1])
-    rows = []
-    for w in weeks:
-        end = w + timedelta(days=6)
-        rows.append({"iso": w.isoformat(), "nr": w.isocalendar()[1], "fase": known.get(w.isoformat(), ""),
-                     "nu": w == fases.maandag(today),
-                     "label": f"{w.day} {MAANDEN[w.month - 1][:3]} – {end.day} {MAANDEN[end.month - 1][:3]}"})
-    return render_template("fases.html", weken=rows, ok=request.args.get("ok"))
+    # opeenvolgende weken met dezelfde fase tonen als één periode
+    known = db().execute("SELECT week, fase FROM weekfases WHERE gebruiker=? ORDER BY week", (uid(),)).fetchall()
+    periods = []
+    for r in known:
+        if r["fase"] not in fases.FASEN:
+            continue
+        start = date.fromisoformat(r["week"])
+        if periods and periods[-1]["fase"] == r["fase"] and periods[-1]["eind"] + timedelta(days=1) == start:
+            periods[-1]["eind"] = start + timedelta(days=6)
+        else:
+            periods.append({"fase": r["fase"], "start": start, "eind": start + timedelta(days=6)})
+    for p in periods:
+        p["label"] = f"{p['start'].day} {MAANDEN[p['start'].month - 1][:3]} – {p['eind'].day} {MAANDEN[p['eind'].month - 1][:3]} {p['eind'].year}"
+        p["nu"] = p["start"] <= today <= p["eind"]
+    return render_template("fases.html", periodes=periods, vandaag=today, einde=today + timedelta(days=27), ok=request.args.get("ok"),
+                           fout=request.args.get("fout"))
 
 
 @app.get("/maanden")

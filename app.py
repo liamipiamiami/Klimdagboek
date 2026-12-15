@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, boardsesh, database, oefeningen, onderzoek
+import ai, bibliotheek, boardsesh, database, oefeningen, onderzoek, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -98,7 +98,11 @@ def guard():
 
 @app.after_request
 def headers(resp):
-    resp.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+    policy = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+    if request.endpoint == "workout_page":
+        # de foto's bij de oefeningen staan op GitHub
+        policy += "; img-src 'self' https://raw.githubusercontent.com"
+    resp.headers["Content-Security-Policy"] = policy
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
     if request.endpoint != "static":
@@ -352,6 +356,83 @@ def index():
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
         show_form=show_form, climbs=climbs,
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
+
+
+@app.get("/workouts")
+def workout_page():
+    rows = db().execute("SELECT datum, type, sets FROM trainingen WHERE gebruiker=? AND live_id IS NOT NULL "
+                        "AND sets IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 3", (uid(),)).fetchall()
+    earlier = [{"datum": f"{d.day} {MAANDEN[d.month - 1]}", "soort": r["type"], "items": workouts.als_schema(r["sets"])}
+               for r in rows for d in [date.fromisoformat(r["datum"])]]
+    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier, heeft_bewaard=bool(saved_names()))
+
+
+def saved_names():
+    return [r["naam"] for r in db().execute(
+        "SELECT naam FROM bewaard WHERE gebruiker=? ORDER BY tijd DESC, rowid DESC", (uid(),))]
+
+
+@app.post("/workouts/bewaar")
+def workout_bookmark():
+    name = request.form.get("naam", "").strip()[:80]
+    if not name:
+        abort(400, "Geen oefening.")
+    if request.form.get("aan") == "1":
+        if len(saved_names()) >= 500:
+            abort(400, "Je hebt al 500 oefeningen bewaard.")
+        db().execute("INSERT OR IGNORE INTO bewaard (gebruiker, naam) VALUES (?,?)", (uid(), name))
+    else:
+        db().execute("DELETE FROM bewaard WHERE gebruiker=? AND naam=?", (uid(), name))
+    db().commit()
+    return {"ok": True}
+
+
+@app.get("/workouts/oefeningen")
+def workout_exercises():
+    chosen = request.args.get("spier", "stretch")[:40]
+    query = request.args.get("q", "").strip()[:60]
+    page = min(500, max(1, request.args.get("pagina", 1, type=int)))
+    arm = "1" if request.args.get("arm") == "1" else "2"
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_names(), arm)  # eerst: haalt de lijst zo nodig op
+    return {**found, "spieren": bibliotheek.chips(DB_PATH)}
+
+
+@app.post("/workouts/opslaan")
+def workout_save():
+    """Na elke set: de hele workout tot nu toe bij de dag bijwerken."""
+    live_id = request.form.get("live_id", "")
+    kind = request.form.get("soort")
+    try:
+        start, end = int(request.form["start"]), int(request.form["eind"])
+        done = workouts.lees_sets(request.form["sets"])
+    except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        abort(400, "Ongeldige workout.")
+    now = time.time()
+    if (not re.fullmatch(r"[0-9a-f]{32}", live_id) or kind not in workouts.SOORTEN
+            or not now - 2 * 86400 <= start <= now + 300 or not start <= end <= min(start + 12 * 3600, now + 300)):
+        abort(400, "Ongeldige workout.")
+    old = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND live_id=?", (uid(), live_id)).fetchone()
+    if not done:
+        if old:
+            if any(old[f] for f in ("notities", "gevoel", "plezier", "pijn", "boulders", "oefeningen", "blokken")):
+                db().execute("UPDATE trainingen SET sets=NULL WHERE id=?", (old["id"],))
+            else:
+                db().execute("DELETE FROM trainingen WHERE id=?", (old["id"],))
+            db().commit()
+        return {"id": None}
+    began = datetime.fromtimestamp(start, TZ)
+    minutes = max(1, round((end - start) / 60))
+    values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(done))
+    if old:
+        db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, gewijzigd=CURRENT_TIMESTAMP "
+                     "WHERE id=?", values + (old["id"],))
+        entry, day = old["id"], old["datum"]
+    else:
+        day = began.date().isoformat()
+        entry = db().execute("INSERT INTO trainingen (duur_min, start_tijd, eind_tijd, sets, datum, type, gebruiker, live_id) "
+                             "VALUES (?,?,?,?,?,?,?,?)", values + (day, kind, uid(), live_id)).lastrowid
+    db().commit()
+    return {"id": entry, "datum": day}
 
 
 @app.get("/maanden")
@@ -653,6 +734,12 @@ def boardsesh_stop():
     return redirect(url_for("links"))
 
 
+@app.get("/account")
+def account_page():
+    return render_template("account.html", melding=session.pop("melding", None),
+                           boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")))
+
+
 @app.get("/instellingen")
 def settings_page():
     settings = ai.load(DB_PATH)
@@ -667,17 +754,16 @@ def settings_page():
         with open(os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "versie-branch")) as branch_file:
             current_branch = branch_file.read().strip()
             if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", current_branch):
-                current_branch = "coach-en-workouts"
+                current_branch = "main"
     except OSError:
-        current_branch = "coach-en-workouts"
+        current_branch = "main"
     try:
         with open(os.path.join(data_dir, "update-status")) as status_file:
             update_status = status_file.read().strip()[:500]
     except OSError:
         update_status = "Nog geen website-update aangevraagd."
     return render_template(
-        "instellingen.html", boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
-        current_version=current_version, current_branch=current_branch, update_status=update_status,
+        "instellingen.html", current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
         research_studies=ai.research_studies(settings),
         selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
@@ -827,7 +913,7 @@ def set_avatar():
     if request.form.get("wissen"):
         if os.path.exists(avatar_path()):
             os.remove(avatar_path())
-        return redirect(url_for("settings_page"))
+        return redirect(url_for("account_page"))
     upload = request.files.get("foto")
     try:
         image = Image.open(upload.stream, formats=["JPEG", "PNG", "WEBP", "MPO"])
@@ -835,10 +921,10 @@ def set_avatar():
         image = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (512, 512), Image.LANCZOS)
     except Exception:
         session["melding"] = "Die foto kon ik niet lezen. Kies een JPG of PNG."
-        return redirect(url_for("settings_page"))
+        return redirect(url_for("account_page"))
     os.makedirs(os.path.dirname(avatar_path()), mode=0o700, exist_ok=True)
     image.save(avatar_path(), "JPEG", quality=92)
-    return redirect(url_for("settings_page"))
+    return redirect(url_for("account_page"))
 
 
 @app.post("/instellingen/wachtwoord")
@@ -854,4 +940,4 @@ def set_password():
         db().commit()
         session["v"] = fingerprint(hashed)
         session["melding"] = "Wachtwoord aangepast."
-    return redirect(url_for("settings_page"))
+    return redirect(url_for("account_page"))

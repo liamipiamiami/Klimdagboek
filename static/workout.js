@@ -1,0 +1,547 @@
+(() => {
+  const el = id => document.getElementById(id);
+  const root = el('wo');
+  if (!root) return;
+  const data = JSON.parse(el('wo-data').textContent);
+  const KEY = 'kd-live-' + root.dataset.user;
+  const RING = 2 * Math.PI * 54;
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+  const forget = () => { try { localStorage.removeItem(KEY); } catch {} };
+  const now = () => Date.now();
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const make = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  let plan = [];        // gekozen oefeningen voor de start
+  let state = null;     // lopende workout
+  let ticker = 0;
+
+  setInterval(() => root.querySelectorAll('.foto img + img').forEach(img => img.classList.toggle('aan')), 1200);
+  const moving = (box, fotos) => {
+    const key = fotos.join(' ');
+    if (box.dataset.fotos === key) return;
+    box.dataset.fotos = key;
+    box.replaceChildren(...fotos.map(src => make('img', { src, alt: '' })));
+  };
+
+  // ---------- samenstellen ----------
+  const numberField = (item, key, label, min, max, after) => {
+    const input = make('input', { type: 'number', min, max, step: key === 'kg' ? 'any' : 1, value: item[key] ?? '', placeholder: key === 'kg' ? '0' : '' });
+    input.inputMode = key === 'kg' ? 'decimal' : 'numeric';
+    input.addEventListener('input', () => { item[key] = input.value === '' ? null : +input.value; after(); });
+    return make('label', {}, make('small', { textContent: label }), input);
+  };
+  const summary = i => `${i.sets || 1} × ${i.doel || 0} ${i.modus === 'tijd' ? 'sec' : 'reps'}${i.kg ? ` · ${i.kg} kg` : ''}`;
+  const picture = fotos => fotos?.length
+    ? make('img', { className: 'thumb', src: fotos[0], alt: '', loading: 'lazy' })
+    : make('span', { className: 'thumb' });
+  let openItem = null;  // welke oefening staat uitgeklapt
+  let ownKind = false;
+  el('wo-soort').addEventListener('change', () => { ownKind = true; });
+  const drawPlan = () => {
+    el('wo-list').replaceChildren(...plan.map(item => {
+      const text = make('small', { textContent: summary(item) });
+      const head = make('button', { type: 'button', className: 'plan-head' },
+        picture(item.fotos), make('span', {}, make('b', { textContent: item.naam }), text));
+      head.setAttribute('aria-expanded', String(openItem === item));
+      head.addEventListener('click', () => { openItem = openItem === item ? null : item; drawPlan(); });
+      const card = make('div', { className: 'plan' }, head);
+      if (openItem !== item) return card;
+      const update = () => { text.textContent = summary(item); };
+      const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
+      mode.value = item.modus;
+      mode.addEventListener('change', () => { item.modus = mode.value; item.doel = mode.value === 'tijd' ? 10 : 8; drawPlan(); });
+      const remove = make('button', { type: 'button', className: 'link error', textContent: 'Verwijderen' });
+      remove.addEventListener('click', () => { plan.splice(plan.indexOf(item), 1); drawPlan(); });
+      card.append(make('div', { className: 'plan-fields' },
+        make('label', {}, make('small', { textContent: 'soort' }), mode),
+        numberField(item, 'sets', 'sets', 1, 20, update),
+        numberField(item, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000, update),
+        numberField(item, 'kg', 'kg', -200, 500, update),
+        numberField(item, 'rust', 'rust s', 0, 900, update)), remove);
+      return card;
+    }));
+    el('wo-empty').hidden = plan.length > 0;
+    el('wo-start').hidden = el('wo-soort-row').hidden = !plan.length;
+    el('wo-browse-done').textContent = plan.length ? `Klaar (${plan.length})` : 'Klaar';
+    // alleen stretches gekozen: dan is het een mobiliteitssessie (tenzij je zelf een soort koos)
+    if (!ownKind) el('wo-soort').value = plan.length && plan.every(i => i.stretch) ? 'Mobiliteit' : 'Kracht';
+  };
+  root.querySelectorAll('[data-eerder]').forEach(b => b.addEventListener('click', () => {
+    const s = data.eerder[+b.dataset.eerder];
+    plan = s.items.map(i => ({ ...i }));
+    el('wo-soort').value = s.soort;
+    ownKind = true;
+    drawPlan();
+  }));
+  const planned = naam => plan.findIndex(p => p.naam === naam);
+  const toggle = ex => {
+    const at = planned(ex.naam);
+    if (at >= 0) plan.splice(at, 1);
+    else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null,
+      ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 }
+        : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust || 90 }) });
+    drawPlan();
+    return at < 0;
+  };
+
+  // ---------- oefeningen bladeren ----------
+  let arm = '2', muscle = root.dataset.start, query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  const mark = (button, on) => {
+    button.textContent = on ? '✓' : '+';
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
+  const showDetail = (card, ex) => {
+    const open = card.querySelector('.detail');
+    if (open) return open.remove();
+    el('wo-results').querySelectorAll('.detail').forEach(d => d.remove());
+    const box = make('div', { className: 'detail' });
+    if (ex.fotos.length) {
+      const photos = make('div', { className: 'foto' });
+      moving(photos, ex.fotos);
+      box.append(photos);
+    }
+    if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
+    box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
+      href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.naam) }));
+    card.append(box);
+  };
+  const bookmark = async (naam, on) => {
+    const body = new FormData();
+    body.set('csrf', el('csrf').value);
+    body.set('naam', naam);
+    body.set('aan', on ? '1' : '0');
+    const res = await fetch('/workouts/bewaar', { method: 'POST', body });
+    if (!res.ok || res.redirected) throw new Error('Bewaren lukte niet.');
+  };
+  const star = (button, on) => {
+    button.textContent = on ? '★' : '☆';
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
+  const resultCard = ex => {
+    const info = make('button', { type: 'button', className: 'ex-info' },
+      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
+    const pick = make('button', { type: 'button', className: 'ex-add' });
+    pick.setAttribute('aria-label', ex.naam + ' toevoegen');
+    mark(pick, planned(ex.naam) >= 0);
+    pick.addEventListener('click', () => mark(pick, toggle(ex)));
+    const keepIt = make('button', { type: 'button', className: 'ex-star' });
+    keepIt.setAttribute('aria-label', ex.naam + ' bewaren');
+    star(keepIt, ex.bewaard);
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt, pick));
+    keepIt.addEventListener('click', async () => {
+      try {
+        await bookmark(ex.naam, !ex.bewaard);
+        ex.bewaard = !ex.bewaard;
+        star(keepIt, ex.bewaard);
+        if (!ex.bewaard && muscle === 'bewaard') restart();
+      } catch (error) {
+        el('wo-status').textContent = error.message;
+      }
+    });
+    info.addEventListener('click', () => showDetail(card, ex));
+    return card;
+  };
+  const fetchPage = async () => {
+    if (loading || !more || el('wo-browse').hidden) return;
+    loading = true;
+    const mine = round;
+    el('wo-status').textContent = 'Laden…';
+    try {
+      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, arm, pagina: page + 1 }));
+      if (res.redirected) return location.reload();
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.fout);
+      if (mine !== round) return;
+      if (d.melding) throw new Error(d.melding);
+      page++;
+      more = d.meer;
+      if (!chipsDrawn && d.spieren) {
+        chipsDrawn = true;
+        el('wo-muscles').replaceChildren(...d.spieren.map(([id, name]) => {
+          const chip = make('button', { type: 'button', textContent: name, className: id === muscle ? 'on' : '' });
+          chip.addEventListener('click', () => {
+            muscle = id;
+            el('wo-muscles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
+            el('wo-arms').hidden = muscle !== 'klimmen';
+            restart();
+          });
+          return chip;
+        }));
+      }
+      el('wo-results').append(...d.items.map(resultCard));
+      el('wo-arms').hidden = muscle !== 'klimmen';
+      el('wo-status').textContent = el('wo-results').childElementCount ? ''
+        : muscle === 'bewaard' && !query ? 'Nog niets bewaard. Tik op ☆ bij een oefening.' : 'Niets gevonden.';
+    } catch (error) {
+      if (mine !== round) return;
+      more = false;
+      el('wo-status').textContent = error.message || 'Laden lukte niet.';
+    } finally {
+      loading = false;
+      if (mine !== round) fetchPage();
+      else if (more && el('wo-more').getBoundingClientRect().top < innerHeight + 200) setTimeout(fetchPage, 0);
+    }
+  };
+  const restart = () => {
+    round++;
+    page = 0;
+    more = true;
+    el('wo-results').replaceChildren();
+    fetchPage();
+  };
+  let typing = 0;
+  el('wo-search').addEventListener('input', e => {
+    clearTimeout(typing);
+    const value = e.target.value.trim();
+    el('wo-own').hidden = !value;
+    el('wo-own').textContent = `+ Eigen oefening “${value}”`;
+    typing = setTimeout(() => { query = value; restart(); }, 350);
+  });
+  el('wo-own').addEventListener('click', () => {
+    const name = el('wo-search').value.trim().slice(0, 80);
+    if (!name) return;
+    if (planned(name) < 0) toggle({ naam: name });
+    bookmark(name, true).catch(() => {});  // eigen oefeningen komen ook bij Bewaard
+    el('wo-own').textContent = `✓ ${name} toegevoegd en bewaard`;
+  });
+  new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
+  el('wo-browse-open').addEventListener('click', () => {
+    view('browse');
+    restart();
+  });
+  el('wo-arms').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    arm = b.dataset.arm;
+    el('wo-arms').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+    restart();
+  }));
+  el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); });
+
+  // ---------- geluid en scherm aan ----------
+  let audio = null, lock = null;
+  const unlockAudio = () => {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+  };
+  const tone = (freq, length) => {
+    navigator.vibrate?.(length * 1000);
+    if (!audio) return;
+    audio.resume?.();
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.frequency.value = freq;
+    gain.gain.value = 0.3;
+    osc.connect(gain).connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime + length);
+  };
+  // een tik op 3, 2 en 1 seconde, en een hogere lange toon op nul
+  let ticked = 0;
+  const countBeep = left => {
+    const second = Math.ceil(left);
+    if (second >= 1 && second <= 3 && second !== ticked) tone(700, 0.15);
+    ticked = second;
+  };
+  const goBeep = () => { ticked = 0; tone(1100, 0.6); };
+  const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state && !el('wo-live').hidden) awake(); });
+
+  // ---------- opslaan bij de dag ----------
+  let saving = false, again = false, result = null, failed = '';
+  const payload = () => JSON.stringify(state.done.map(d => ({ naam: d.naam, reps: d.reps ?? null, sec: d.sec ?? null, kg: d.kg })));
+  const status = text => { el('wo-saved').textContent = text; };
+  const save = async () => {
+    if (saving) { again = true; return; }
+    saving = true;
+    do {
+      again = false;
+      failed = '';
+      const body = new FormData();
+      body.set('csrf', el('csrf').value);
+      body.set('live_id', state.id);
+      body.set('soort', state.soort);
+      body.set('start', Math.floor(state.start / 1000));
+      body.set('eind', Math.floor((state.last || state.start) / 1000));
+      body.set('sets', payload());
+      status('Opslaan…');
+      try {
+        const res = await fetch('/workouts/opslaan', { method: 'POST', body });
+        if (res.redirected) throw new Error('Je sessie is verlopen. Log opnieuw in.');
+        if (!res.ok) throw new Error('Opslaan lukte niet (fout ' + res.status + ').');
+        result = await res.json();
+        status(state.done.length ? 'Opgeslagen ✓' : '');
+      } catch (error) {
+        failed = error instanceof TypeError ? 'Geen verbinding.' : error.message;
+        status('Niet opgeslagen');
+      }
+    } while (again);
+    saving = false;
+    if (!el('wo-end').hidden) drawEnd();
+  };
+  addEventListener('online', () => { if (state && failed) save(); });
+
+  // ---------- live ----------
+  const view = name => {
+    ['pick', 'browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
+    el('wo-top').hidden = name === 'live' || name === 'browse';
+    scrollTo(0, 0);
+  };
+  const item = () => state.items[state.pos];
+  const doneFor = i => state.done.filter(d => d.i === i).length;
+  const ring = part => {
+    el('wo-ring').setAttribute('stroke-dasharray', RING);
+    el('wo-ring').setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, Math.min(1, part))));
+  };
+  // volgende oefening na de huidige die nog niet vol is
+  const nextOpen = () => {
+    for (let step = 1; step <= state.items.length; step++) {
+      const i = (state.pos + step) % state.items.length;
+      if (doneFor(i) < state.items[i].sets) return i;
+    }
+    return -1;
+  };
+  const time = () => state.paused || now();
+  const draw = () => {
+    const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
+    el('wo-name').textContent = it.naam;
+    el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
+    el('wo-step').textContent = `${state.pos + 1}/${state.items.length}`;
+    el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
+    el('wo-in-doel').value = it.doel ?? '';
+    el('wo-in-kg').value = it.kg ?? '';
+    el('wo-ring-box').hidden = !resting && !timed;
+    el('wo-pic').hidden = !it.fotos?.length;
+    moving(el('wo-pic'), it.fotos || []);
+    el('wo-steppers').hidden = resting;
+    el('wo-done').hidden = resting;
+    el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
+      make('i', { className: i < n ? 'on' : '' })));
+    el('wo-undo').disabled = !state.done.length;
+    el('wo-pause').textContent = state.paused ? 'Verder' : 'Pauze';
+    el('wo-pause').setAttribute('aria-pressed', String(!!state.paused));
+    el('wo-live').classList.toggle('paused', !!state.paused);
+    tick();
+  };
+  const finishSet = value => {
+    const it = item();
+    state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg: it.kg });
+    state.last = now();
+    state.timer = null;
+    if (doneFor(state.pos) >= it.sets) {
+      const next = nextOpen();
+      if (next === -1) { keep(); return end(); }
+      state.pos = next;
+    }
+    state.rest = it.rust > 0 ? { until: now() + it.rust * 1000, total: it.rust } : null;
+    keep();
+    draw();
+    save();
+  };
+  const tick = () => {
+    if (!state || el('wo-live').hidden) return;
+    el('wo-clock').textContent = clock(Math.max(0, time() - state.start - (state.pausedFor || 0)) / 1000);
+    if (state.rest) {
+      const left = (state.rest.until - time()) / 1000;
+      if (left <= 0) {
+        state.rest = null;
+        keep();
+        goBeep();
+        return draw();
+      }
+      countBeep(left);
+      el('wo-time').textContent = clock(Math.ceil(left));
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'rust';
+      return ring(left / state.rest.total);
+    }
+    const it = item(), t = state.timer;
+    el('wo-done').disabled = !!state.paused;
+    if (it.modus !== 'tijd') { el('wo-done').textContent = 'Set klaar'; return; }
+    if (!t) {
+      el('wo-time').textContent = it.doel || 0;
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'seconden';
+      el('wo-done').textContent = 'Start';
+      return ring(1);
+    }
+    const ready = (t.go - time()) / 1000;
+    if (ready > 0) {
+      countBeep(ready);
+      el('wo-time').textContent = Math.ceil(ready);
+      el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'klaar maken';
+      el('wo-done').textContent = 'Annuleer';
+      return ring(1);
+    }
+    if (!t.started) { t.started = true; goBeep(); }
+    const left = t.doel + ready;
+    if (left <= 0) { goBeep(); return finishSet(t.doel); }
+    countBeep(left);
+    el('wo-time').textContent = Math.ceil(left);
+    el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'vasthouden';
+    el('wo-done').textContent = 'Stop';
+    ring(left / t.doel);
+  };
+  const run = () => {
+    view('live');
+    awake();
+    clearInterval(ticker);
+    ticker = setInterval(tick, 100);
+    draw();
+  };
+  const resume = () => {
+    if (!state.paused) return;
+    const gap = now() - state.paused;
+    state.pausedFor = (state.pausedFor || 0) + gap;
+    if (state.rest) state.rest.until += gap;
+    if (state.timer) state.timer.go += gap;
+    state.paused = 0;
+  };
+
+  el('wo-start').addEventListener('click', () => {
+    const items = plan.map(i => ({
+      ...i,
+      sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
+      doel: Math.max(1, Math.round(i.doel || 1)),
+      rust: Math.min(900, Math.max(0, Math.round(i.rust || 0))),
+    }));
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null };
+    result = null;
+    unlockAudio();
+    keep();
+    run();
+  });
+  el('wo-done').addEventListener('click', () => {
+    unlockAudio();
+    const it = item();
+    if (it.modus !== 'tijd') {
+      if (!(it.doel >= 1)) return el('wo-in-doel').focus();
+      return finishSet(Math.round(it.doel));
+    }
+    const t = state.timer;
+    if (!t) {
+      if (!(it.doel >= 1)) return el('wo-in-doel').focus();
+      state.timer = { go: now() + 5000, doel: Math.round(it.doel) };
+      return tick();
+    }
+    const held = Math.floor((now() - t.go) / 1000);
+    if (held >= 1) return finishSet(Math.min(held, t.doel));
+    state.timer = null;
+    tick();
+  });
+  const setValue = (key, value) => {
+    if (value !== null) {
+      value = key === 'kg' ? Math.min(500, Math.max(-200, value)) : Math.min(item().modus === 'tijd' ? 7200 : 1000, Math.max(1, Math.round(value)));
+    }
+    item()[key] = value;
+    keep();
+  };
+  root.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    if (state.timer) return;
+    const key = b.dataset.step;
+    setValue(key, (item()[key] || 0) + +b.dataset.by);
+    draw();
+  }));
+  ['doel', 'kg'].forEach(key => el('wo-in-' + key).addEventListener('change', e => {
+    setValue(key, e.target.value === '' ? null : +e.target.value);
+    draw();
+  }));
+  el('wo-pause').addEventListener('click', () => {
+    unlockAudio();
+    if (state.paused) resume(); else state.paused = now();
+    keep();
+    draw();
+  });
+  // tijdens rust: rust overslaan; anders door naar de volgende oefening
+  el('wo-skip').addEventListener('click', () => {
+    resume();
+    ticked = 0;
+    if (state.rest) state.rest = null;
+    else {
+      const next = nextOpen();
+      state.timer = null;
+      if (next === -1 || next === state.pos) {
+        if (confirm('Dit was de laatste oefening. Workout afronden?')) return end();
+      } else state.pos = next;
+    }
+    keep();
+    draw();
+  });
+  el('wo-undo').addEventListener('click', () => {
+    const last = state.done.pop();
+    if (!last) return;
+    resume();
+    state.pos = last.i;
+    state.rest = state.timer = null;
+    keep();
+    draw();
+    save();
+  });
+  el('wo-stop').addEventListener('click', () => {
+    const open = state.items.some((it, i) => doneFor(i) < it.sets);
+    if (open && !confirm('Workout nu afronden?')) return;
+    end();
+  });
+
+  // ---------- einde ----------
+  const drawEnd = () => {
+    const rows = state.items.map((it, i) => {
+      const sets = state.done.filter(d => d.i === i);
+      if (!sets.length) return null;
+      const text = sets.map(d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '')).join(', ');
+      return make('div', { className: 'sum' }, make('b', { textContent: it.naam }), make('small', { textContent: text }));
+    }).filter(Boolean);
+    el('wo-summary').replaceChildren(...rows);
+    el('wo-summary').hidden = !rows.length;
+    el('wo-end-title').textContent = rows.length ? 'Klaar!' : 'Geen sets gedaan';
+    const saved = !saving && !failed;
+    el('wo-end-status').textContent = !rows.length ? 'Er is niets opgeslagen.'
+      : saving ? 'Opslaan…' : failed ? failed + ' Je sets staan nog op dit apparaat.'
+      : `${state.done.length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
+    el('wo-retry').hidden = !failed;
+    el('wo-view').hidden = !(saved && result?.id);
+    if (result?.id) el('wo-view').href = `/?dag=${result.datum}&bewerk=${result.id}`;
+    if (saved) forget();
+  };
+  const end = () => {
+    clearInterval(ticker);
+    state.rest = state.timer = null;
+    lock?.release?.();
+    keep();
+    view('end');
+    drawEnd();
+    save();
+  };
+  el('wo-retry').addEventListener('click', () => { save(); drawEnd(); });
+  const reset = () => {
+    state = null;
+    el('wo-resume').hidden = true;
+    view('pick');
+  };
+  el('wo-new').addEventListener('click', () => {
+    if (failed && !confirm('Deze workout is niet opgeslagen. Toch weggooien?')) return;
+    forget();
+    location.reload();
+  });
+
+  // ---------- verdergaan na afsluiten ----------
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old?.items?.length && now() - (old.last || old.start) < 6 * 3600e3) {
+      el('wo-resume').hidden = false;
+      el('wo-go-on').addEventListener('click', () => { state = old; unlockAudio(); run(); });
+      // wat al gedaan is blijft bij de dag staan; alleen de niet-opgeslagen rest wordt nog verstuurd
+      el('wo-drop').addEventListener('click', async () => {
+        state = old;
+        await save();
+        if (failed) return alert(failed + ' Probeer het later opnieuw.');
+        forget();
+        reset();
+      });
+    } else if (old) {
+      state = old;
+      save().then(() => { if (!failed) forget(); state = null; });
+    }
+  } catch {}
+  drawPlan();
+})();

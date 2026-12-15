@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai wo" id="wo" data-user="{{ g.user.id }}" data-start="{{ 'bewaard' if heeft_bewaard else 'stretch' }}">
+  <div class="top" id="wo-top">
+    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <h2>Workouts</h2>
+    <span></span>
+  </div>
+
+  <section id="wo-pick">
+    <div class="group resume" id="wo-resume" hidden>
+      <p>Je was bezig met een workout.</p>
+      <div class="rij"><button type="button" id="wo-go-on">Ga verder</button><button type="button" class="ghost" id="wo-drop">Sluiten</button></div>
+    </div>
+
+    <div class="leeg" id="wo-empty">
+      <p>Stel je workout samen</p>
+      {% if eerder %}
+      <div class="chips">
+        {% for s in eerder %}<button type="button" data-eerder="{{ loop.index0 }}">Zoals {{ s.datum }}</button>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div id="wo-list"></div>
+    <button type="button" class="wide toevoegen" id="wo-browse-open">+ Oefeningen toevoegen</button>
+    <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
+  </section>
+
+  <section id="wo-browse" hidden>
+    <input type="search" id="wo-search" placeholder="Zoek een oefening" aria-label="Zoek een oefening" enterkeyhint="search" maxlength="60">
+    <div class="chips scroll" id="wo-muscles"></div>
+    <div class="chips armen" id="wo-arms" hidden><button type="button" data-arm="2" class="on">2 armen</button><button type="button" data-arm="1">1 arm</button></div>
+    <button type="button" class="wide ghost" id="wo-own" hidden></button>
+    <div id="wo-results"></div>
+    <p class="muted center" id="wo-status" role="status"></p>
+    <div id="wo-more"></div>
+    <p class="bron">Oefeningen en foto's: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (publiek domein, Engelstalig). Beastmaker-maten volgens <a href="https://thehangboard.com/pages/beastmaker-1000-vs-2000" target="_blank" rel="noopener">thehangboard.com</a>.</p>
+    <div class="dock"><button type="button" class="wide big" id="wo-browse-done">Klaar</button></div>
+  </section>
+
+  <section id="wo-live" hidden>
+    <div class="bar"><span id="wo-clock">0:00</span><span id="wo-saved" role="status"></span><span id="wo-step"></span></div>
+    <div class="stage">
+      <h1 id="wo-name"></h1>
+      <p class="stage-set" id="wo-set"></p>
+      <div class="foto groot" id="wo-pic" hidden></div>
+      <div class="ring" id="wo-ring-box"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="fill" id="wo-ring" cx="60" cy="60" r="54"/></svg>
+        <div><b id="wo-time"></b><small id="wo-phase"></small></div></div>
+      <div class="steppers" id="wo-steppers">
+        <div class="stepper"><small id="wo-doel-label">reps</small>
+          <div><button type="button" data-step="doel" data-by="-1" aria-label="Minder">−</button><input id="wo-in-doel" type="number" inputmode="numeric" min="1" aria-label="Doel"><button type="button" data-step="doel" data-by="1" aria-label="Meer">+</button></div></div>
+        <div class="stepper"><small>kg</small>
+          <div><button type="button" data-step="kg" data-by="-2.5" aria-label="Lichter">−</button><input id="wo-in-kg" type="number" inputmode="decimal" step="any" placeholder="0" aria-label="Gewicht in kg"><button type="button" data-step="kg" data-by="2.5" aria-label="Zwaarder">+</button></div></div>
+      </div>
+      <div class="dots" id="wo-dots"></div>
+    </div>
+    <button type="button" class="wide big" id="wo-done">Set klaar</button>
+    <div class="controls">
+      <button type="button" class="ghost" id="wo-undo">Set terug</button>
+      <button type="button" class="ghost" id="wo-pause" aria-pressed="false">Pauze</button>
+      <button type="button" class="ghost" id="wo-skip">Skip</button>
+    </div>
+    <button type="button" class="wide stop" id="wo-stop">Workout afronden</button>
+  </section>
+
+  <section id="wo-end" hidden>
+    <div class="stage">
+      <h1 id="wo-end-title">Klaar!</h1>
+      <p class="muted" id="wo-end-status"></p>
+    </div>
+    <div class="group" id="wo-summary"></div>
+    <a class="wide big knop" id="wo-view" hidden>Bekijk in de agenda</a>
+    <button type="button" class="wide" id="wo-retry" hidden>Opnieuw opslaan</button>
+    <button type="button" class="wide ghost" id="wo-new">Nieuwe workout</button>
+  </section>
+
+  <input type="hidden" id="csrf" value="{{ csrf_token() }}">
+  <script type="application/json" id="wo-data">{{ {'eerder': eerder}|tojson }}</script>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('workout.js') }}" defer></script>{% endblock %}

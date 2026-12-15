@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "iconen.html" import icon %}
+{% block body %}
+<div class="ai set">
+  <div class="top">
+    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <h2>Account</h2><span></span>
+  </div>
+
+  {% if melding %}<p class="melding">{{ melding }}</p>{% endif %}
+
+  <div class="hero">
+    <span class="photo">{% if avatar_url() %}<img src="{{ avatar_url() }}" alt="">{% else %}{{ g.user.naam[0]|upper }}{% endif %}</span>
+    <b>{{ g.user.naam }}</b>
+    <span class="chip">{{ 'Beheerder' if g.user.beheerder else 'Klimmer' }}</span>
+    <form id="photo" method="post" action="{{ url_for('set_avatar') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="pick">Kies profielfoto<input type="file" name="foto" accept="image/jpeg,image/png,image/webp"></label>
+      <button class="upload">Uploaden</button>
+      {% if avatar_url() %}<button class="link error" name="wissen" value="1">Foto verwijderen</button>{% endif %}
+    </form>
+  </div>
+
+  <h3 class="label">Koppelingen</h3>
+  <div class="group list">
+    <a class="item" href="{{ url_for('links') }}"><i class="badge">{{ icon('link') }}</i><span>Boardsesh</span><em>{{ 'Verbonden' if boardsesh_on else 'Niet verbonden' }}</em></a>
+  </div>
+
+  <h3 class="label">Gegevens</h3>
+  <div class="group list">
+    <a class="item" href="{{ url_for('export_csv') }}"><i class="badge">{{ icon('down') }}</i><span>Export CSV</span><em></em></a>
+    <a class="item" href="{{ url_for('export_json') }}"><i class="badge">{{ icon('down') }}</i><span>Export JSON</span><em></em></a>
+  </div>
+
+  <h3 class="label">Beveiliging</h3>
+  <details class="group list fold">
+    <summary class="item"><i class="badge">{{ icon('lock') }}</i><span>Wachtwoord wijzigen</span></summary>
+    <form method="post" action="{{ url_for('set_password') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Huidig wachtwoord <input type="password" name="huidig" required autocomplete="current-password"></label>
+      <label>Nieuw wachtwoord <input type="password" name="nieuw" required minlength="10" autocomplete="new-password"></label>
+      <label>Nogmaals <input type="password" name="nogmaals" required minlength="10" autocomplete="new-password"></label>
+      <button class="wide">Opslaan</button>
+    </form>
+  </details>
+
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="group remove">Uitloggen</button>
+  </form>
+</div>
+{% endblock %}

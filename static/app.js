@@ -1,6 +1,30 @@
 const $ = s => document.querySelector(s);
 const agenda = $('#agenda');
 
+// profielmenu: tik ernaast of Escape sluit het
+const menu = $('.pmenu');
+if (menu) {
+  addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
+  addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
+  addEventListener('pageshow', () => { menu.open = false; });
+}
+
+// instellingen in tabbladen
+const panes = document.querySelectorAll('[data-pane]');
+if ($('#set-tabs')) {
+  const tabs = $('#set-tabs').querySelectorAll('button');
+  const open = name => {
+    if (![...tabs].some(t => t.dataset.tab === name)) name = 'uiterlijk';
+    tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+    panes.forEach(p => { p.hidden = p.dataset.pane !== name; });
+    try { sessionStorage.setItem('kd-tab', name); } catch {}
+  };
+  tabs.forEach(t => t.addEventListener('click', () => open(t.dataset.tab)));
+  let last = '';
+  try { last = sessionStorage.getItem('kd-tab'); } catch {}
+  open(last);
+}
+
 if (agenda) {
   history.scrollRestoration = 'manual';
   const center = id => {

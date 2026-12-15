@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai fases">
+  <div class="top">
+    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <h2>Fases</h2>
+    <span></span>
+  </div>
+
+  {% if ok %}<p class="melding" role="status">Fases bewaard. Je agenda is bijgewerkt.</p>{% endif %}
+  <p class="muted">Een gekleurde ring in de agenda laat zien in welke fase je zit. Kies hieronder zelf een fase per week, of vraag de <a href="{{ url_for('coach') }}">AI-coach</a> om een schema.</p>
+
+  <div class="chips fase-legend">
+    {% for id, f in fasen.items() %}<span class="chip fase" data-fase="{{ id }}" title="{{ f[1] }}"><i></i>{{ f[0] }}</span>{% endfor %}
+  </div>
+
+  <form method="post" action="{{ url_for('fases_page') }}" id="fases">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="group">
+      {% for w in weken %}
+      <label class="line fase-rij" {% if w.fase %}data-fase="{{ w.fase }}"{% endif %}>
+        <span><i class="fdot"></i><b>Week {{ w.nr }}</b>{% if w.nu %} <em>nu</em>{% endif %}<small>{{ w.label }}</small></span>
+        <select name="w_{{ w.iso }}" aria-label="Fase week {{ w.nr }}">
+          <option value="">Geen fase</option>
+          {% for id, f in fasen.items() %}<option value="{{ id }}" {% if w.fase == id %}selected{% endif %}>{{ f[0] }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+    </div>
+    <button class="wide big">Bewaar fases</button>
+  </form>
+  <form method="post" action="{{ url_for('fases_page') }}" data-confirm="Alle fases wissen?">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="wis" value="1">
+    <button class="group remove">Alle fases wissen</button>
+  </form>
+</div>
+{% endblock %}

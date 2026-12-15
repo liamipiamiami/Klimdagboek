@@ -106,3 +106,22 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=None, arm="2", per_pagina=30):
     return {"items": [{**e, "bewaard": e["naam"] in bewaard, "eigen": bewaard.get(e["naam"], {}).get("eigen")}
                       for e in gevonden[(pagina - 1) * per_pagina:pagina * per_pagina]],
             "meer": pagina * per_pagina < len(gevonden), "melding": fout}
+
+
+def vind(db_path, naam):
+    """Zoekt een door de AI genoemde oefening in de lijsten; onbekend = eigen oefening (naam blijft zoals die is)."""
+    naam = " ".join(str(naam).split())[:80]
+    laag = naam.lower()
+    for e in klimmen.OEFENINGEN:
+        if e["naam"].lower() == laag:
+            return e["naam"]
+    lijst = _lijst(db_path)
+    for e in lijst:
+        if e["naam"].lower() == laag:
+            return e["naam"]
+    woorden = laag.split()
+    if woorden and len(laag) >= 4:  # korte namen zijn te vaag om te raden
+        kandidaten = [e["naam"] for e in lijst if all(w in e["naam"].lower() for w in woorden)]
+        if kandidaten:
+            return min(kandidaten, key=len)
+    return naam

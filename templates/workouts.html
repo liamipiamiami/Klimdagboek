@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "iconen.html" import icon %}
 {% block body %}
 <div class="ai wo" id="wo" data-user="{{ g.user.id }}">
   <div class="top" id="wo-top">
@@ -26,7 +27,7 @@
     <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
     <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
 
-    <h3 class="kop">★ Bewaard</h3>
+    <h3 class="kop kop-bewaard">{{ icon('save') }}Bewaard</h3>
     <div id="wo-saved-list"></div>
     <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
   </section>

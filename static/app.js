@@ -237,6 +237,47 @@ if (form) {
   });
 }
 
+// de training die de sessietimer aanmaakt: elke minuut bijwerken (op elke pagina), weghalen bij annuleren
+const kdSession = (() => {
+  const meta = name => document.querySelector(`meta[name=${name}]`)?.content;
+  const user = meta('kd-user'), csrf = meta('kd-csrf');
+  if (!user) return { tick() {}, discard() {} };
+  const KEY = 'kd-sessie-' + user;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const write = run => { try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {} };
+  const post = (url, body = {}) => {
+    const form = new FormData();
+    form.set('csrf', csrf);
+    Object.entries(body).forEach(([k, v]) => form.set(k, v));
+    return fetch(url, { method: 'POST', body: form, keepalive: true });
+  };
+  const discard = id => { if (id > 0) post(`/sessie/${id}/weg`).catch(() => {}); };
+  let busy = false;
+  const tick = async () => {
+    const run = read();
+    if (!run || busy || run.id === -1) return;
+    const minute = Math.floor((Date.now() - run.start) / 60000);
+    if (run.id && minute <= (run.sync ?? 0)) return;
+    busy = true;
+    try {
+      const res = await post('/sessie/bijwerken', { start: run.start, id: run.id || '' });
+      if (!res.ok || res.redirected) return;
+      const d = await res.json();
+      const now = read();
+      if (!now) return d.id && discard(d.id);  // ondertussen geannuleerd
+      if (now.start !== run.start) return;
+      now.id = d.id || -1;  // -1: de training is weggehaald, niet opnieuw aanmaken
+      now.sync = minute;
+      write(now);
+    } catch {} finally { busy = false; }
+  };
+  setInterval(tick, 5000);
+  addEventListener('pageshow', tick);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  tick();
+  return { tick, discard };
+})();
+
 // sessietimer: tik om te starten; daarna opent een lijst waar je onderdelen afvinkt, en stop je de sessie
 if ($('#sessie')) {
   const button = $('#sessie'), label = button.querySelector('span'), panel = $('#paneel');
@@ -254,7 +295,7 @@ if ($('#sessie')) {
     return out;
   };
   const questions = o => `/vragenlijst?sessie=${Math.floor(o.start / 1000)}-${Math.floor(o.end / 1000)}`
-    + (o.blokken ? `&blokken=${encodeURIComponent(o.blokken)}` : '');
+    + (o.blokken ? `&blokken=${encodeURIComponent(o.blokken)}` : '') + (o.concept > 0 ? `&concept=${o.concept}` : '');
   const draw = () => {
     const run = read(KEY), open = read(OPEN);
     button.classList.toggle('aan', !!run);
@@ -279,6 +320,7 @@ if ($('#sessie')) {
     if (!run && open) return (location.href = questions(open));
     if (!run) {
       try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now(), marks: [] })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
+      kdSession.tick();  // maakt meteen een nieuwe training aan
       return draw();
     }
     // tweede tik, met het venster open: de sessie eindigt
@@ -318,15 +360,26 @@ if ($('#sessie')) {
     if (!run) return;
     const end = Date.now();
     if (end - run.start < 60000) {
-      if (confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) { try { localStorage.removeItem(KEY); } catch {} draw(); }
+      if (confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) {
+        kdSession.discard(run.id);  // de training verdwijnt weer
+        try { localStorage.removeItem(KEY); } catch {}
+        draw();
+      }
       return;
     }
     const blokken = Object.entries(totals(run)).map(([k, m]) => `${k}:${Math.max(1, Math.round(m))}`).join(',');
     // bewaar de sessie tot de vragenlijst klaar is, zodat een gesloten pagina niets kwijtraakt
-    const saved = { start: run.start, end, blokken };
+    const saved = { start: run.start, end, blokken, concept: run.id };
     try { localStorage.setItem(OPEN, JSON.stringify(saved)); localStorage.removeItem(KEY); } catch {}
     location.href = questions(saved);
   };
+  $('#paneel-annuleer').addEventListener('click', () => {
+    const run = read(KEY);
+    if (!run || !confirm('Sessie annuleren? De training van deze sessie wordt verwijderd.')) return;
+    kdSession.discard(run.id);
+    try { localStorage.removeItem(KEY); } catch {}
+    draw();
+  });
   setInterval(draw, 1000);
   addEventListener('pageshow', draw);
   draw();

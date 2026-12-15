@@ -10,7 +10,7 @@
 <p class="center muted vl-waarde" data-for="{{ name }}">Nog niet gekozen</p>
 {% endmacro %}
 {% block body %}
-<div class="ai vragen" id="vragen" data-user="{{ g.user.id }}" data-minuten="{{ minuten }}">
+<div class="ai vragen" id="vragen" data-user="{{ g.user.id }}" data-minuten="{{ minuten }}" data-concept="{{ concept or '' }}">
   <div class="top">
     <a href="{{ url_for('index', dicht=1) }}" id="vl-stop">Stop</a>
     <h2 id="vl-teller"></h2>
@@ -21,6 +21,7 @@
   <form id="vl" method="post" action="{{ url_for('save') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="datum" value="{{ day.isoformat() }}">
+    {% if concept %}<input type="hidden" name="concept" value="{{ concept }}">{% endif %}
     <input type="hidden" name="start_tijd" value="{{ van }}">
     <input type="hidden" name="eind_tijd" value="{{ tot }}">
     {% if samenvoegen %}<input type="hidden" name="samenvoegen" value="{{ samenvoegen|join(',') }}">{% endif %}

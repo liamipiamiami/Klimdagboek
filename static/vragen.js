@@ -35,6 +35,13 @@
   $('#vl-stop').addEventListener('click', e => {
     if (!confirm('Vragenlijst weggooien? Je antwoorden gaan verloren.')) return e.preventDefault();
     clearPending();
+    // ook de training die de timer aanmaakte verwijderen
+    const concept = root.dataset.concept, csrf = document.querySelector('meta[name=kd-csrf]')?.content;
+    if (!concept || !csrf) return;
+    e.preventDefault();
+    const href = e.currentTarget.href, body = new FormData();
+    body.set('csrf', csrf);
+    fetch(`/sessie/${concept}/weg`, { method: 'POST', body, keepalive: true }).catch(() => {}).finally(() => { location.href = href; });
   });
   form.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'range') { e.preventDefault(); if (e.target.id.indexOf('vl-w-') !== 0) next(); }

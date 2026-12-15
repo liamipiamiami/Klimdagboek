@@ -366,6 +366,47 @@ def parse_session(raw, day, entries):
     return start, end, merge
 
 
+def draft_row(entry_id):
+    return db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND concept=1", (entry_id, uid())).fetchone()
+
+
+@app.post("/sessie/bijwerken")
+def session_update():
+    """De sessietimer houdt een training bij: aanmaken bij de start, elke minuut de eindtijd en duur bijwerken."""
+    now = datetime.now(TZ)
+    try:
+        began = datetime.fromtimestamp(int(request.form.get("start", "")) / 1000, TZ)
+    except (ValueError, OverflowError, OSError):
+        abort(400, "Ongeldige starttijd.")
+    if not timedelta(0) - timedelta(minutes=5) <= now - began <= timedelta(hours=24):
+        abort(400, "Ongeldige starttijd.")
+    began = min(began, now)
+    minutes = max(1, round((now - began).total_seconds() / 60))
+    db().execute("DELETE FROM trainingen WHERE gebruiker=? AND concept=1 AND gewijzigd < datetime('now', '-3 days')", (uid(),))
+    entry_id = request.form.get("id", type=int)
+    if entry_id:
+        if not draft_row(entry_id):  # verwijderd of afgerond: niet opnieuw aanmaken
+            db().commit()
+            return app.json.response(id=None)
+        db().execute("UPDATE trainingen SET eind_tijd=?, duur_min=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                     (now.strftime("%H:%M"), minutes, entry_id))
+    else:
+        entry_id = db().execute(
+            "INSERT INTO trainingen (datum, type, duur_min, start_tijd, eind_tijd, gebruiker, concept) VALUES (?,?,?,?,?,?,1)",
+            (began.date().isoformat(), TYPES[0], minutes, began.strftime("%H:%M"), now.strftime("%H:%M"), uid())).lastrowid
+    db().commit()
+    return app.json.response(id=entry_id)
+
+
+@app.post("/sessie/<int:entry_id>/weg")
+def session_discard(entry_id):
+    """Te vroeg gestopt of geannuleerd: de training die de timer aanmaakte verdwijnt weer."""
+    if draft_row(entry_id):
+        db().execute("DELETE FROM trainingen WHERE id=? AND gebruiker=? AND concept=1", (entry_id, uid()))
+        db().commit()
+    return app.json.response(ok=True)
+
+
 @app.get("/")
 def index():
     today = datetime.now(TZ).date()
@@ -405,8 +446,10 @@ def questionnaire():
     keys = {k for k, _ in BLOKKEN}
     blocks = {k: int(v) for k, v in re.findall(r"(\w+):(\d{1,4})", request.args.get("blokken", ""))[:20]
               if k in keys and int(v) > 0}
+    concept = request.args.get("concept", type=int)
+    concept = concept if concept and draft_row(concept) else None
     return render_template(
-        "vragenlijst.html", day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
+        "vragenlijst.html", concept=concept, day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
         van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
         minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
         sets=[s for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
@@ -580,11 +623,17 @@ def merge_live(day):
 @app.post("/opslaan")
 @app.post("/opslaan/<int:entry_id>")
 def save(entry_id=None):
-    old = None
+    old = draft = None
     if entry_id is not None:
         old = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=?", (entry_id, uid())).fetchone() or abort(404)
-    values = form_values(old)
-    if entry_id is None:
+    elif request.form.get("concept", type=int):
+        draft = draft_row(request.form.get("concept", type=int))
+    values = form_values(old or draft)
+    if draft:  # de timer maakte deze training al aan: nu afmaken in plaats van een tweede te maken
+        db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, concept=NULL, "
+                     "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [draft["id"], uid()])
+        merge_live(values[0])
+    elif entry_id is None:
         db().execute(f"INSERT INTO trainingen ({','.join(FIELDS)}, gebruiker) VALUES ({','.join('?' * len(FIELDS))}, ?)",
                      values + [uid()])
         merge_live(values[0])

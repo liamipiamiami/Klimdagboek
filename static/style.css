@@ -656,3 +656,5 @@ button.ex-burger .ico{width:22px;height:22px;stroke-width:2.2}
 .ex-menu button{min-height:44px;padding:0 14px;border-radius:12px;background:none;box-shadow:none;color:var(--text);text-align:left;font-weight:500}
 .ex-menu button.error{color:var(--err)}
 button.tekstknop{display:block;margin:14px auto 0;min-height:36px;padding:0 12px;background:none;box-shadow:none;color:var(--muted);font-size:.88rem;font-weight:400;text-decoration:underline;text-underline-offset:3px}
+button.tekstknop.error{color:var(--err)}
+#paneel-annuleer{margin-top:8px}

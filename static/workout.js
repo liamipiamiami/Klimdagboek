@@ -196,9 +196,12 @@
     button.setAttribute('aria-pressed', String(on));
   };
   // sluit open hamburgermenu's bij een tik ergens anders
-  document.addEventListener('click', e => {
-    root.querySelectorAll('.ex-menu').forEach(m => { if (!m.parentElement.contains(e.target)) m.remove(); });
+  const closeMenus = keep => root.querySelectorAll('.ex-menu').forEach(m => {
+    if (m.parentElement === keep) return;
+    m.parentElement.classList.remove('menu-open');
+    m.remove();
   });
+  document.addEventListener('click', e => closeMenus(e.target.closest('.ex')));
   const startSaved = ex => {
     plan = [{ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) }];
     ownKind = false;
@@ -221,14 +224,14 @@
     burger.addEventListener('click', e => {
       e.stopPropagation();
       const open = card.querySelector('.ex-menu');
-      root.querySelectorAll('.ex-menu').forEach(m => m.remove());
+      closeMenus();
       if (open) return;
       const edit = make('button', { type: 'button', textContent: 'Aanpassen' });
       const remove = make('button', { type: 'button', className: 'error', textContent: 'Verwijderen uit bewaard' });
       const menu = make('div', { className: 'ex-menu', role: 'menu' }, edit, remove);
-      edit.addEventListener('click', () => { menu.remove(); showDetail(card, ex); });
+      edit.addEventListener('click', () => { closeMenus(); showDetail(card, ex); });
       remove.addEventListener('click', async () => {
-        menu.remove();
+        closeMenus();
         if (ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
         try {
           await bookmark(ex.naam, false);
@@ -237,6 +240,7 @@
           el('wo-saved-status').textContent = error.message;
         }
       });
+      card.classList.add('menu-open');  // het menu komt boven de kaarten eronder
       card.append(menu);
     });
     return card;

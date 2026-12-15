@@ -617,3 +617,6 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .paneel{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .paneel .kop{justify-content:center;margin-bottom:10px}
 .paneel .kop span{color:var(--text);font-size:1.15rem;font-weight:600}
+
+.paneel .onderdeel.klaar{background:rgba(52,199,89,.28);border-color:#34c759;opacity:1}
+.paneel .onderdeel.klaar small,.paneel .onderdeel.klaar span::before{color:#7df29a}

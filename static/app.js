@@ -292,13 +292,12 @@ if ($('#sessie')) {
   card.addEventListener('touchend', release);
   card.addEventListener('touchcancel', release);
   panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
-  // een keuze is definitief en sluit het venster
+  // een keuze is definitief; het venster blijft open
   $('#paneel-lijst').addEventListener('click', e => {
     const row = e.target.closest('.onderdeel'), run = read(KEY);
     if (!row || !run || row.disabled) return;
     run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
     try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
-    panel.hidden = true;
     draw();
   });
   const stop = () => {

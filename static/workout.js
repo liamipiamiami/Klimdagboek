@@ -2,7 +2,6 @@
   const el = id => document.getElementById(id);
   const root = el('wo');
   if (!root) return;
-  const data = JSON.parse(el('wo-data').textContent);
   const KEY = 'kd-live-' + root.dataset.user;
   const RING = 2 * Math.PI * 54;
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -113,20 +112,11 @@
       card.append(editor(item, update), remove);
       return card;
     }));
-    el('wo-saved-list').querySelectorAll('.ex').forEach(c => mark(c.querySelector('.ex-add'), planned(c.dataset.naam) >= 0));
-    el('wo-empty').hidden = plan.length > 0;
     el('wo-start').hidden = el('wo-soort-row').hidden = !plan.length;
     el('wo-browse-done').textContent = plan.length ? `Klaar (${plan.length})` : 'Klaar';
     // alleen stretches gekozen: dan is het een mobiliteitssessie (tenzij je zelf een soort koos)
     if (!ownKind) el('wo-soort').value = plan.length && plan.every(i => i.stretch) ? 'Mobiliteit' : 'Kracht';
   };
-  root.querySelectorAll('[data-eerder]').forEach(b => b.addEventListener('click', () => {
-    const s = data.eerder[+b.dataset.eerder];
-    plan = s.items.map(i => ({ ...i }));
-    el('wo-soort').value = s.soort;
-    ownKind = true;
-    drawPlan();
-  }));
   const planned = naam => plan.findIndex(p => p.naam === naam);
   const toggle = ex => {
     const at = planned(ex.naam);
@@ -137,7 +127,7 @@
   };
 
   // ---------- oefeningen bladeren ----------
-  let arm = '2', muscle = 'stretch', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let arm = '2', muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -205,17 +195,64 @@
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
   };
+  // sluit open hamburgermenu's bij een tik ergens anders
+  const closeMenus = keep => root.querySelectorAll('.ex-menu').forEach(m => {
+    if (m.parentElement === keep) return;
+    m.parentElement.classList.remove('menu-open');
+    m.remove();
+  });
+  document.addEventListener('click', e => closeMenus(e.target.closest('.ex')));
+  const startSaved = ex => {
+    plan = [{ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) }];
+    ownKind = false;
+    openItem = null;
+    drawPlan();
+    el('wo-start').click();
+  };
+  const savedCard = ex => {
+    const info = make('button', { type: 'button', className: 'ex-info' },
+      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }),
+        make('small', { textContent: summary(ex.eigen || { kg: null, ...baseFor(ex) }) })));
+    info.setAttribute('aria-label', ex.naam + ' starten');
+    const burger = make('button', { type: 'button', className: 'ex-burger' });
+    burger.setAttribute('aria-label', 'Menu voor ' + ex.naam);
+    burger.setAttribute('aria-haspopup', 'true');
+    burger.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, burger));
+    card.dataset.naam = ex.naam;
+    info.addEventListener('click', () => startSaved(ex));
+    burger.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = card.querySelector('.ex-menu');
+      closeMenus();
+      if (open) return;
+      const edit = make('button', { type: 'button', textContent: 'Aanpassen' });
+      const remove = make('button', { type: 'button', className: 'error', textContent: 'Verwijderen uit bewaard' });
+      const menu = make('div', { className: 'ex-menu', role: 'menu' }, edit, remove);
+      edit.addEventListener('click', () => { closeMenus(); showDetail(card, ex); });
+      remove.addEventListener('click', async () => {
+        closeMenus();
+        if (ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
+        try {
+          await bookmark(ex.naam, false);
+          loadSaved();
+        } catch (error) {
+          el('wo-saved-status').textContent = error.message;
+        }
+      });
+      card.classList.add('menu-open');  // het menu komt boven de kaarten eronder
+      card.append(menu);
+    });
+    return card;
+  };
   const resultCard = (ex, saved = false) => {
+    if (saved) return savedCard(ex);
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: saved ? summary(ex.eigen || { kg: null, ...baseFor(ex) }) : ex.eigen ? summary(ex.eigen) : ex.info })));
-    const pick = make('button', { type: 'button', className: 'ex-add' });
-    pick.setAttribute('aria-label', ex.naam + ' toevoegen');
-    mark(pick, planned(ex.naam) >= 0);
-    pick.addEventListener('click', () => mark(pick, toggle(ex)));
     const keepIt = make('button', { type: 'button', className: 'ex-star' });
     keepIt.setAttribute('aria-label', ex.naam + ' bewaren');
     star(keepIt, ex.bewaard);
-    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt, pick));
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt));
     keepIt.addEventListener('click', async () => {
       if (ex.bewaard && ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
       try {
@@ -246,7 +283,7 @@
         again = d.meer;
       }
       if (mine !== savedRound) return;
-      el('wo-saved-list').replaceChildren(...items.map(x => resultCard(x, true)));
+      el('wo-saved-list').replaceChildren(...items.map(savedCard));
       el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op het bewaar-icoon.';
     } catch {
       if (mine === savedRound) el('wo-saved-status').textContent = 'Bewaarde oefeningen laden lukte niet.';
@@ -311,9 +348,9 @@
   el('wo-own').addEventListener('click', () => {
     const name = el('wo-search').value.trim().slice(0, 80);
     if (!name) return;
-    if (planned(name) < 0) toggle({ naam: name });
-    bookmark(name, true).catch(() => {});  // eigen oefeningen komen ook bij Bewaard
-    el('wo-own').textContent = `✓ ${name} toegevoegd en bewaard`;
+    bookmark(name, true).then(() => {  // eigen oefeningen komen ook bij Bewaard
+      el('wo-own').textContent = `✓ ${name} bewaard`;
+    }).catch(() => { el('wo-own').textContent = 'Bewaren lukte niet.'; });
   });
   new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
   el('wo-browse-open').addEventListener('click', () => {

@@ -35,6 +35,13 @@
   $('#vl-stop').addEventListener('click', e => {
     if (!confirm('Vragenlijst weggooien? Je antwoorden gaan verloren.')) return e.preventDefault();
     clearPending();
+    // ook de training die de timer aanmaakte verwijderen
+    const concept = root.dataset.concept, csrf = document.querySelector('meta[name=kd-csrf]')?.content;
+    if (!concept || !csrf) return;
+    e.preventDefault();
+    const href = e.currentTarget.href, body = new FormData();
+    body.set('csrf', csrf);
+    fetch(`/sessie/${concept}/weg`, { method: 'POST', body, keepalive: true }).catch(() => {}).finally(() => { location.href = href; });
   });
   form.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'range') { e.preventDefault(); if (e.target.id.indexOf('vl-w-') !== 0) next(); }
@@ -63,12 +70,13 @@
     out.classList.toggle('error', used > total);
   };
   form.addEventListener('input', e => {
-    if (e.target.classList.contains('slider') && e.target.dataset.last !== e.target.value) {
-      active = e.target;
-      e.target.dataset.last = e.target.value;
-      if (+e.target.value % 5 === 0) try { navigator.vibrate?.(6); } catch {}
+    const slider = e.target.classList.contains('slider') ? e.target : null;
+    if (slider) {
+      active = slider;
+      if (slider.dataset.last !== slider.value && +slider.value % 5 === 0) try { navigator.vibrate?.(6); } catch {}
     }
     paint();
+    if (slider) slider.dataset.last = slider.value;  // na het begrenzen, anders omzeilt dezelfde waarde de grens
     active = null;
   });
   paint();

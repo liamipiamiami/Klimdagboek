@@ -78,7 +78,7 @@ def _lijst(db_path):
 
 def chips(db_path):
     aanwezig = {e["spier"] for e in _lijst(db_path)}
-    return ([["stretch", "Stretches"], ["klimmen", "Klimmen"], ["", "Alles"]]
+    return ([["", "Alles"], ["stretch", "Stretches"], ["klimmen", "Klimmen"]]
             + sorted([[k, v] for k, v in SPIEREN.items() if k in aanwezig], key=lambda c: c[1]))
 
 

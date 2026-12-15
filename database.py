@@ -4,7 +4,7 @@ import json, os, sqlite3
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
             ("plezier", "REAL"), ("boulders", "TEXT"), ("gewicht", "REAL"), ("gebruiker", "INTEGER"), ("supplementen", "TEXT"),
-            ("sets", "TEXT"), ("live_id", "TEXT"))
+            ("sets", "TEXT"), ("live_id", "TEXT"), ("concept", "INTEGER"))
 
 
 def _columns(conn, table):
@@ -42,6 +42,10 @@ def init(db_path):
         conn.execute("""CREATE TABLE IF NOT EXISTS weekfases (
             gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
             PRIMARY KEY (gebruiker, week))""")
+        conn.execute("UPDATE weekfases SET fase='volume' WHERE fase='power'")  # fase Power heet nu Volume
+        conn.execute("""CREATE TABLE IF NOT EXISTS fasenamen (
+            gebruiker INTEGER NOT NULL, fase TEXT NOT NULL, naam TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, fase))""")
 
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:

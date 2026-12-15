@@ -34,7 +34,7 @@
 19. Sessiepaneel: alleen de werktijd (`van – nu`) en de onderdelen, lager boven de timerknop; tik op de timerknop terwijl het paneel open is eindigt de sessie.
 20. Gekozen onderdeel in het sessiepaneel wordt groen; het paneel blijft open.
 21. Eindscherm van een workout: knoppen Nieuwe workout en Terug naar agenda (`/?maand=...`).
-22. Fases in de agenda: weer een ring per dag (`data-fase`); vandaag krijgt een rode omlijning buiten die ring. De AI-coach kan ook stretches en trainingen bewaren (prompt met stretchnamen uit de bibliotheek, hooguit 12 oefeningen).
+22. Fases in de agenda: weer een ring per dag (`data-fase`); vandaag krijgt een lichtblauwe omlijning met gloed buiten die ring. De AI-coach kan ook stretches en trainingen bewaren (prompt met stretchnamen uit de bibliotheek, hooguit 12 oefeningen).
 
 ## Werkafspraken
 

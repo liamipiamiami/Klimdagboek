@@ -5,7 +5,7 @@
     <div class="week">
       {% for d in week %}
       <a href="{{ url_for('index', dag=d.date) }}"
-         class="day h{{ d.level }}{% if d.logged %} logged{% endif %}{% if d.date == today %} today{% endif %}"{% if d.fase %} data-fase="{{ d.fase }}" data-rand="{{ d.rand }}"{% endif %}
+         class="day h{{ d.level }}{% if d.logged %} logged{% endif %}{% if d.date == today %} today{% endif %}"{% if d.fase %} data-fase="{{ d.fase }}"{% endif %}
          aria-label="{{ d.date.day }} {{ m.naam }} {{ m.jaar }}{% if d.minutes %}, {{ d.minutes }} minuten{% endif %}{% if d.fase %}, fase {{ fasen[d.fase][0]|lower }}{% endif %}">{{ d.date.day }}</a>
       {% endfor %}
     </div>

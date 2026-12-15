@@ -414,11 +414,7 @@ def questionnaire():
 
 @app.get("/workouts")
 def workout_page():
-    rows = db().execute("SELECT datum, type, sets FROM trainingen WHERE gebruiker=? AND live_id IS NOT NULL "
-                        "AND sets IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 3", (uid(),)).fetchall()
-    earlier = [{"datum": f"{d.day} {MAANDEN[d.month - 1]}", "soort": r["type"], "items": workouts.als_schema(r["sets"])}
-               for r in rows for d in [date.fromisoformat(r["datum"])]]
-    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier)
+    return render_template("workouts.html", soorten=workouts.SOORTEN)
 
 
 def saved_rows():

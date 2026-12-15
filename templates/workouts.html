@@ -14,22 +14,16 @@
       <div class="rij"><button type="button" id="wo-go-on">Ga verder</button><button type="button" class="ghost" id="wo-drop">Sluiten</button></div>
     </div>
 
-    <div class="leeg" id="wo-empty">
-      <p>Stel je workout samen</p>
-      {% if eerder %}
-      <div class="chips">
-        {% for s in eerder %}<button type="button" data-eerder="{{ loop.index0 }}">Zoals {{ s.datum }}</button>{% endfor %}
-      </div>
-      {% endif %}
-    </div>
-    <div id="wo-list"></div>
-    <button type="button" class="wide toevoegen" id="wo-browse-open">+ Oefeningen toevoegen</button>
-    <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
-    <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
-
     <h3 class="kop kop-bewaard">{{ icon('save') }}Bewaard</h3>
     <div id="wo-saved-list"></div>
     <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
+
+    <div id="wo-compose">
+      <div id="wo-list"></div>
+      <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
+      <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
+      <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
+    </div>
   </section>
 
   <section id="wo-browse" hidden>
@@ -83,7 +77,7 @@
   </section>
 
   <input type="hidden" id="csrf" value="{{ csrf_token() }}">
-  <script type="application/json" id="wo-data">{{ {'eerder': eerder}|tojson }}</script>
+  <script type="application/json" id="wo-data">{}</script>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('workout.js') }}" defer></script>{% endblock %}

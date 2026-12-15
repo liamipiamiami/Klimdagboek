@@ -645,3 +645,14 @@ a.wide.ghost{text-decoration:none;border-radius:999px}
 
 /* getal van vandaag gloeit, in dezelfde kleur als de andere dagen */
 #agenda .day.today,.day.today{color:var(--text);text-shadow:0 0 8px color-mix(in srgb,var(--text) 80%,transparent),0 0 16px color-mix(in srgb,var(--text) 45%,transparent)}
+
+/* bewaarde workouts: tik om te starten, hamburgermenu rechts */
+.ex{position:relative}
+button.ex-burger{display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:0;flex:none;padding:0;background:none;box-shadow:none;color:var(--muted)}
+button.ex-burger .ico{width:22px;height:22px;stroke-width:2.2}
+.ex-menu{position:absolute;top:50px;right:8px;z-index:5;display:grid;min-width:210px;padding:6px;border-radius:16px;
+  background:var(--solid);border:1px solid var(--edge);box-shadow:0 12px 30px rgba(0,0,0,.4);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.ex-menu button{min-height:44px;padding:0 14px;border-radius:12px;background:none;box-shadow:none;color:var(--text);text-align:left;font-weight:500}
+.ex-menu button.error{color:var(--err)}
+button.tekstknop{display:block;margin:14px auto 0;min-height:36px;padding:0 12px;background:none;box-shadow:none;color:var(--muted);font-size:.88rem;font-weight:400;text-decoration:underline;text-underline-offset:3px}

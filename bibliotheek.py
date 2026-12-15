@@ -1,7 +1,7 @@
 """Oefeningen met foto's uit free-exercise-db (publiek domein). Geen sleutel nodig."""
 import json, os, threading, time, urllib.parse, urllib.request
 
-import oefeningen
+import klimmen
 
 BRON = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/"
 VERS = 7 * 86400
@@ -78,24 +78,30 @@ def _lijst(db_path):
 
 def chips(db_path):
     aanwezig = {e["spier"] for e in _lijst(db_path)}
-    return ([["stretch", "Stretches"], ["klimmen", "Klimmen"], ["", "Alles"]]
+    return ([["bewaard", "★ Bewaard"], ["stretch", "Stretches"], ["klimmen", "Klimmen"], ["", "Alles"]]
             + sorted([[k, v] for k, v in SPIEREN.items() if k in aanwezig], key=lambda c: c[1]))
 
 
-def zoek(db_path, filter_, tekst, pagina, per_pagina=30):
+def zoek(db_path, filter_, tekst, pagina, bewaard=(), arm="2", per_pagina=30):
+    """bewaard: namen die dit account bewaard heeft, nieuwste eerst."""
     lijst = _lijst(db_path)
-    klimmen = [{"naam": n, "info": "Klimmen", "fotos": [], "uitleg": [], "stretch": False, "spier": "klimmen"}
-               for n in oefeningen.KLIMMEN]
-    if filter_ == "klimmen":
-        lijst = klimmen
+    if filter_ == "bewaard":
+        bekend = {e["naam"]: e for e in klimmen.OEFENINGEN + lijst}
+        lijst = [bekend.get(n) or {"naam": n, "info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}
+                 for n in bewaard]
+    elif filter_ == "klimmen":
+        lijst = [e for e in klimmen.OEFENINGEN if e["arm"] in ("", arm)]
     elif filter_ == "stretch":
         lijst = [e for e in lijst if e["stretch"]]
     elif filter_:
         lijst = [e for e in lijst if e["spier"] == filter_]
     else:
-        lijst = klimmen + lijst
+        lijst = klimmen.OEFENINGEN + lijst
     woorden = tekst.lower().split()
     gevonden = [e for e in lijst if all(w in e["naam"].lower() for w in woorden)]
-    fout = None if _geheugen[1] or filter_ == "klimmen" else "De oefeningenlijst kon niet worden opgehaald. Probeer het later opnieuw."
-    return {"items": gevonden[(pagina - 1) * per_pagina:pagina * per_pagina],
+    fout = (None if _geheugen[1] or filter_ in ("klimmen", "bewaard")
+            else "De oefeningenlijst kon niet worden opgehaald. Probeer het later opnieuw.")
+    sterren = set(bewaard)
+    return {"items": [{**e, "bewaard": e["naam"] in sterren}
+                      for e in gevonden[(pagina - 1) * per_pagina:pagina * per_pagina]],
             "meer": pagina * per_pagina < len(gevonden), "melding": fout}

@@ -63,7 +63,7 @@ def main(args):
     if input(f"Alle gegevens van {name} wissen? Typ de naam ter bevestiging: ").strip().lower() != name.lower():
         sys.exit("Afgebroken.")
     with conn:
-        for table in ("trainingen", "boardsesh_ticks", "boardsesh_sync"):
+        for table in ("trainingen", "boardsesh_ticks", "boardsesh_sync", "bewaard"):
             conn.execute(f"DELETE FROM {table} WHERE gebruiker=?", (user_id,))
         conn.execute("DELETE FROM gebruikers WHERE id=?", (user_id,))
     folder = os.path.dirname(os.path.abspath(DB))

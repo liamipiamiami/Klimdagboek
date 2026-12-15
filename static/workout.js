@@ -81,13 +81,14 @@
     const at = planned(ex.naam);
     if (at >= 0) plan.splice(at, 1);
     else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null,
-      ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 } : { modus: 'reps', sets: 3, doel: 8, rust: 90 }) });
+      ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 }
+        : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust || 90 }) });
     drawPlan();
     return at < 0;
   };
 
   // ---------- oefeningen bladeren ----------
-  let muscle = 'stretch', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let arm = '2', muscle = root.dataset.start, query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -108,6 +109,19 @@
       href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.naam) }));
     card.append(box);
   };
+  const bookmark = async (naam, on) => {
+    const body = new FormData();
+    body.set('csrf', el('csrf').value);
+    body.set('naam', naam);
+    body.set('aan', on ? '1' : '0');
+    const res = await fetch('/workouts/bewaar', { method: 'POST', body });
+    if (!res.ok || res.redirected) throw new Error('Bewaren lukte niet.');
+  };
+  const star = (button, on) => {
+    button.textContent = on ? '★' : '☆';
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-pressed', String(on));
+  };
   const resultCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
@@ -115,7 +129,20 @@
     pick.setAttribute('aria-label', ex.naam + ' toevoegen');
     mark(pick, planned(ex.naam) >= 0);
     pick.addEventListener('click', () => mark(pick, toggle(ex)));
-    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, pick));
+    const keepIt = make('button', { type: 'button', className: 'ex-star' });
+    keepIt.setAttribute('aria-label', ex.naam + ' bewaren');
+    star(keepIt, ex.bewaard);
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt, pick));
+    keepIt.addEventListener('click', async () => {
+      try {
+        await bookmark(ex.naam, !ex.bewaard);
+        ex.bewaard = !ex.bewaard;
+        star(keepIt, ex.bewaard);
+        if (!ex.bewaard && muscle === 'bewaard') restart();
+      } catch (error) {
+        el('wo-status').textContent = error.message;
+      }
+    });
     info.addEventListener('click', () => showDetail(card, ex));
     return card;
   };
@@ -125,7 +152,7 @@
     const mine = round;
     el('wo-status').textContent = 'Laden…';
     try {
-      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, pagina: page + 1 }));
+      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, arm, pagina: page + 1 }));
       if (res.redirected) return location.reload();
       const d = await res.json();
       if (!res.ok) throw new Error(d.fout);
@@ -140,13 +167,16 @@
           chip.addEventListener('click', () => {
             muscle = id;
             el('wo-muscles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
+            el('wo-arms').hidden = muscle !== 'klimmen';
             restart();
           });
           return chip;
         }));
       }
       el('wo-results').append(...d.items.map(resultCard));
-      el('wo-status').textContent = el('wo-results').childElementCount ? '' : 'Niets gevonden.';
+      el('wo-arms').hidden = muscle !== 'klimmen';
+      el('wo-status').textContent = el('wo-results').childElementCount ? ''
+        : muscle === 'bewaard' && !query ? 'Nog niets bewaard. Tik op ☆ bij een oefening.' : 'Niets gevonden.';
     } catch (error) {
       if (mine !== round) return;
       more = false;
@@ -174,16 +204,21 @@
   });
   el('wo-own').addEventListener('click', () => {
     const name = el('wo-search').value.trim().slice(0, 80);
-    if (name && planned(name) < 0) toggle({ naam: name });
-    el('wo-own').textContent = `✓ ${name} toegevoegd`;
+    if (!name) return;
+    if (planned(name) < 0) toggle({ naam: name });
+    bookmark(name, true).catch(() => {});  // eigen oefeningen komen ook bij Bewaard
+    el('wo-own').textContent = `✓ ${name} toegevoegd en bewaard`;
   });
   new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
   el('wo-browse-open').addEventListener('click', () => {
     view('browse');
-    if (page) el('wo-results').querySelectorAll('.ex').forEach(card =>
-      mark(card.querySelector('.ex-add'), planned(card.querySelector('b').textContent) >= 0));
-    else fetchPage();
+    restart();
   });
+  el('wo-arms').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    arm = b.dataset.arm;
+    el('wo-arms').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
+    restart();
+  }));
   el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); });
 
   // ---------- geluid en scherm aan ----------

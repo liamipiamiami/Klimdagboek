@@ -31,6 +31,10 @@ def init(db_path):
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE,
             wachtwoord TEXT NOT NULL, beheerder INTEGER NOT NULL DEFAULT 0)""")
 
+        conn.execute("""CREATE TABLE IF NOT EXISTS bewaard (
+            gebruiker INTEGER NOT NULL, naam TEXT NOT NULL,
+            tijd TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (gebruiker, naam))""")
+
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:
             conn.execute("ALTER TABLE boardsesh_ticks RENAME TO ticks_oud")

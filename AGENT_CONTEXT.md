@@ -19,6 +19,7 @@
 6. Live workouts op `/workouts` (`workouts.py`, `static/workout.js`): schema's of eigen oefeningen, rust- en tijdtimer. Na elke set gaat de hele workout naar `/workouts/opslaan`, die één training per `live_id` bijwerkt. De logpagina is niet veranderd.
 7. De AI-knop op de agenda is vervangen door een workoutknop; de profielknop opent een menu (Account, Instellingen, AI-coach). `/account` en `/instellingen` zijn aparte pagina's; instellingen hebben tabbladen voor de beheerder.
 8. Workouts-pagina opgeschoond: apart bladerscherm met stretches vooraan, uit free-exercise-db (`bibliotheek.py`, publiek domein, geen sleutel, foto's van GitHub, wekelijks ververst). ymove is weer verwijderd (betaald). Timer met pauze, skip en piepjes op 3, 2, 1; geen vaste schema's.
+9. Oefeningen bewaren per account (tabel `bewaard`, filter ★ Bewaard). Klimmen-filter opnieuw opgebouwd in `klimmen.py`: Beastmaker 1000/2000 edges, pockets en mono's (1 en 2 armen; maten van thehangboard.com), one arm pull-up en pinch block pick-up, met eigen pictogrammen `static/klim-*.svg`. `static/` mag geen submappen krijgen (de updater kopieert `static/*`).
 
 ## Werkafspraken
 

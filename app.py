@@ -364,7 +364,27 @@ def workout_page():
                         "AND sets IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 3", (uid(),)).fetchall()
     earlier = [{"datum": f"{d.day} {MAANDEN[d.month - 1]}", "soort": r["type"], "items": workouts.als_schema(r["sets"])}
                for r in rows for d in [date.fromisoformat(r["datum"])]]
-    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier)
+    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier, heeft_bewaard=bool(saved_names()))
+
+
+def saved_names():
+    return [r["naam"] for r in db().execute(
+        "SELECT naam FROM bewaard WHERE gebruiker=? ORDER BY tijd DESC, rowid DESC", (uid(),))]
+
+
+@app.post("/workouts/bewaar")
+def workout_bookmark():
+    name = request.form.get("naam", "").strip()[:80]
+    if not name:
+        abort(400, "Geen oefening.")
+    if request.form.get("aan") == "1":
+        if len(saved_names()) >= 500:
+            abort(400, "Je hebt al 500 oefeningen bewaard.")
+        db().execute("INSERT OR IGNORE INTO bewaard (gebruiker, naam) VALUES (?,?)", (uid(), name))
+    else:
+        db().execute("DELETE FROM bewaard WHERE gebruiker=? AND naam=?", (uid(), name))
+    db().commit()
+    return {"ok": True}
 
 
 @app.get("/workouts/oefeningen")
@@ -372,7 +392,8 @@ def workout_exercises():
     chosen = request.args.get("spier", "stretch")[:40]
     query = request.args.get("q", "").strip()[:60]
     page = min(500, max(1, request.args.get("pagina", 1, type=int)))
-    found = bibliotheek.zoek(DB_PATH, chosen, query, page)  # eerst: haalt de lijst zo nodig op
+    arm = "1" if request.args.get("arm") == "1" else "2"
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_names(), arm)  # eerst: haalt de lijst zo nodig op
     return {**found, "spieren": bibliotheek.chips(DB_PATH)}
 
 

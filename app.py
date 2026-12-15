@@ -394,8 +394,11 @@ def questionnaire():
     if not start:
         return redirect(url_for("index", dicht=1))
     boardsesh.sync_in_background(DB_PATH, uid())
+    keys = {k for k, _ in BLOKKEN}
+    blocks = {k: int(v) for k, v in re.findall(r"(\w+):(\d{1,4})", request.args.get("blokken", ""))[:20]
+              if k in keys and int(v) > 0}
     return render_template(
-        "vragenlijst.html", day=day, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
+        "vragenlijst.html", day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
         van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
         minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
         sets=[s for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])

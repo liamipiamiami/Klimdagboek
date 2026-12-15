@@ -431,7 +431,7 @@ body:has(#wo-top[hidden])::before{display:none}
 
 /* bewaren en klimoefeningen */
 button.ex-star{width:36px;height:40px;min-height:0;flex:none;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.45rem}
-button.ex-star.on{color:var(--accent-text)}
+button.ex-star.on{color:#56e88f}
 .chips.armen{margin:0 0 10px}
 .chips.armen button{flex:1;max-width:160px}
 img[src*="/klim-"]{object-fit:contain}
@@ -569,7 +569,7 @@ body.open .sessie-knop{display:none}
 /* bewaar-icoon: pijl in een bakje */
 button.ex-star{display:flex;align-items:center;justify-content:center}
 button.ex-star .ico{width:24px;height:24px;stroke-width:2.3}
-button.ex-star.on .ico{stroke-width:3.1;filter:drop-shadow(0 0 5px var(--glow))}
+button.ex-star.on .ico{stroke-width:3.1;filter:drop-shadow(0 0 6px rgba(86,232,143,.8))}
 .kop-bewaard{display:flex;align-items:center;gap:8px}
 .kop-bewaard .ico{width:22px;height:22px;stroke-width:2.6;color:var(--accent-text)}
 

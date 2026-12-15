@@ -21,16 +21,16 @@ EEN_ARM = ["Alleen als je dit met twee armen ruim beheerst.",
 
 
 def _item(naam, info, foto, uitleg, arm, **standaard):
-    return {"naam": naam, "info": info, "fotos": [foto], "uitleg": uitleg, "arm": arm,
+    return {"naam": naam, "info": info, "fotos": [foto] if foto else [], "uitleg": uitleg, "arm": arm,
             "stretch": False, "spier": "klimmen", **standaard}
 
 
 def _alles():
     hang = {"modus": "tijd", "sets": 3, "doel": 10, "rust": 180}
-    uit = [_item("Pull-up", "2 armen", "/static/klim-pullup.svg",
+    uit = [_item("Pull-up", "2 armen", None,
                  ["Hang met twee handen en trek tot je kin boven de greep is.", "Zak rustig terug."],
                  "2", modus="reps", sets=3, doel=8, rust=120),
-           _item("One arm pull-up", "1 arm", "/static/klim-onearm.svg",
+           _item("One arm pull-up", "1 arm", None,
                  ["Trek jezelf op met één arm; wissel per set van arm."] + EEN_ARM,
                  "1", modus="reps", sets=3, doel=2, rust=180)]
     for bord, grepen in BORDEN.items():

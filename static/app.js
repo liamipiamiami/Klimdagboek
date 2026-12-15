@@ -224,38 +224,76 @@ if (form) {
   });
 }
 
-// sessietimer: start, tik nog eens om te stoppen; dan opent de vragenlijst (een aparte pagina)
+// sessietimer: tik om te starten; daarna opent een lijst waar je onderdelen afvinkt, en stop je de sessie
 if ($('#sessie')) {
-  const button = $('#sessie'), label = button.querySelector('span');
+  const button = $('#sessie'), label = button.querySelector('span'), panel = $('#paneel');
   const KEY = 'kd-sessie-' + button.dataset.user, OPEN = 'kd-sessie-open-' + button.dataset.user;
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const clock = ms => {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
-  const questions = o => `/vragenlijst?sessie=${Math.floor(o.start / 1000)}-${Math.floor(o.end / 1000)}`;
+  // minuten per onderdeel: de tijd sinds de vorige afvinking
+  const totals = run => {
+    const out = {};
+    let last = run.start;
+    (run.marks || []).forEach(([key, t]) => { out[key] = (out[key] || 0) + (t - last) / 60000; last = t; });
+    return out;
+  };
+  const questions = o => `/vragenlijst?sessie=${Math.floor(o.start / 1000)}-${Math.floor(o.end / 1000)}`
+    + (o.blokken ? `&blokken=${encodeURIComponent(o.blokken)}` : '');
   const draw = () => {
     const run = read(KEY), open = read(OPEN);
     button.classList.toggle('aan', !!run);
     button.classList.toggle('klaar', !run && !!open);
     label.textContent = run ? clock(Date.now() - run.start) : open ? 'Vragenlijst' : 'Start sessie';
-    button.setAttribute('aria-label', run ? 'Stop sessie' : open ? 'Vragenlijst invullen' : 'Start sessie');
+    button.setAttribute('aria-label', run ? 'Sessie openen' : open ? 'Vragenlijst invullen' : 'Start sessie');
+    if (!run) panel.hidden = true;
+    if (run && !panel.hidden) {
+      $('#paneel-tijd').textContent = clock(Date.now() - run.start);
+      const done = totals(run);
+      panel.querySelectorAll('.onderdeel').forEach(row => {
+        const m = done[row.dataset.key];
+        row.classList.toggle('klaar', !!m);
+        row.disabled = !!m;
+        row.querySelector('small').textContent = m ? `${Math.max(1, Math.round(m))} min` : '';
+      });
+    }
   };
   button.addEventListener('click', () => {
     const run = read(KEY), open = read(OPEN);
     if (!run && open) return (location.href = questions(open));
     if (!run) {
-      try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now() })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
+      try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now(), marks: [] })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
       return draw();
     }
+    panel.hidden = false;
+    draw();
+  });
+  $('#paneel-dicht').addEventListener('click', () => { panel.hidden = true; });
+  panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
+  // een keuze is definitief en sluit het venster
+  $('#paneel-lijst').addEventListener('click', e => {
+    const row = e.target.closest('.onderdeel'), run = read(KEY);
+    if (!row || !run || row.disabled) return;
+    run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
+    try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
+    panel.hidden = true;
+    draw();
+  });
+  $('#paneel-stop').addEventListener('click', () => {
+    const run = read(KEY);
+    if (!run) return;
     const end = Date.now();
     if (end - run.start < 60000) {
       if (confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) { try { localStorage.removeItem(KEY); } catch {} draw(); }
       return;
     }
+    const blokken = Object.entries(totals(run)).map(([k, m]) => `${k}:${Math.max(1, Math.round(m))}`).join(',');
     // bewaar de sessie tot de vragenlijst klaar is, zodat een gesloten pagina niets kwijtraakt
-    try { localStorage.setItem(OPEN, JSON.stringify({ start: run.start, end })); localStorage.removeItem(KEY); } catch {}
-    location.href = questions({ start: run.start, end });
+    const saved = { start: run.start, end, blokken };
+    try { localStorage.setItem(OPEN, JSON.stringify(saved)); localStorage.removeItem(KEY); } catch {}
+    location.href = questions(saved);
   });
   setInterval(draw, 1000);
   addEventListener('pageshow', draw);

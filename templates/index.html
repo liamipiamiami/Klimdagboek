@@ -22,6 +22,17 @@
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
 <a class="fab" href="{{ url_for('index', dag=today) }}" aria-label="Training loggen">+</a>
 <button type="button" id="sessie" class="sessie-knop" data-user="{{ g.user.id }}"><i class="stip"></i><span>Start sessie</span></button>
+<div id="paneel" class="paneel" hidden>
+  <div class="kaart" role="dialog" aria-label="Sessie">
+    <div class="kop"><b id="paneel-tijd">0:00:00</b><button type="button" id="paneel-dicht" class="link">Sluiten</button></div>
+    <p class="sub">Tik een onderdeel aan als je er klaar mee bent. De tijd sinds het vorige onderdeel wordt automatisch ingevuld.</p>
+    <div id="paneel-lijst">
+      {% for key, naam in blokken %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
+    </div>
+    <div class="acties"><a class="link" href="{{ url_for('workout_page') }}">Workout starten</a></div>
+    <button type="button" id="paneel-stop" class="wide big">Stop sessie</button>
+  </div>
+</div>
 {% endblock %}
 
 {% block sheet %}

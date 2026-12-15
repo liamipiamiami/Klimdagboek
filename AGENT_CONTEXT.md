@@ -28,6 +28,7 @@
 14. Sessietimer (knop onderaan de agenda, `kd-sessie-<id>` in localStorage): stoppen bewaart de sessie als `kd-sessie-open-<id>` en opent `/vragenlijst` (templates/vragenlijst.html, static/vragen.js): één grote vraag per scherm, antwoorden gaan naar `/opslaan`. Losse live workouts binnen de sessie worden voorgevuld en bij opslaan samengevoegd (`samenvoegen`). Het trainingsformulier zelf heeft weer drie bladzijden. exercise-api is verwijderd; de keuzelijst komt uit free-exercise-db.
 
 15. Branch `agenda_AI`: agenda is doorzichtig glas (`--h1..--h8` met alpha). Trainingsfases per week (`weekfases`, `fases.py`, pagina `/fases`, menu Fases): gekleurde ring per dag via `data-fase`. De AI-coach (alleen soort coach) krijgt `fases.PLANNER` in de prompt en kan op verzoek `[[SCHEMA]]{json}[[/SCHEMA]]` (fases per week) en `[[WORKOUTS]]{json}[[/WORKOUTS]]` (automatisch bewaard met eigen waarden) teruggeven; `fases.uit_antwoord` haalt de blokken uit het antwoord, `apply_ai_actions` in app.py valideert en slaat op. Bewaar-icoon is een pijl in een bakje (`icon('save')`, `SAVE_ICON` in workout.js).
+16. Sessietimer: tik op de lopende timer opent een paneel met de urenblokken; een onderdeel afvinken is definitief en sluit het paneel (tijd sinds de vorige afvinking, `marks` in `kd-sessie-<id>`). Stoppen geeft `&blokken=key:min,...` mee aan `/vragenlijst`, waar de sliders zo voorgevuld zijn. Nieuw icoon (transparante grijze agenda met kleurvakjes), scrollbalk verborgen.
 
 ## Werkafspraken
 

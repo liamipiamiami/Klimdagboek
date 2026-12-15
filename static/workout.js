@@ -460,7 +460,6 @@
     el('wo-name').textContent = it.naam;
     el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
     if (timed && val(it, 'kg')) el('wo-set').textContent += ` · ${val(it, 'kg')} kg`;
-    el('wo-step').textContent = `${state.pos + 1}/${state.items.length}`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = val(it, 'doel') ?? '';
     el('wo-in-kg').value = val(it, 'kg') ?? '';
@@ -505,7 +504,6 @@
   const tick = () => {
     if (!state || el('wo-live').hidden) return;
     playIcon();
-    el('wo-clock').textContent = clock(Math.max(0, time() - state.start - (state.pausedFor || 0)) / 1000);
     if (state.rest) {
       const left = (state.rest.until - time()) / 1000;
       if (left <= 0) {

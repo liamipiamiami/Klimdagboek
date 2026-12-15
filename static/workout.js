@@ -14,6 +14,16 @@
     node.append(...children);
     return node;
   };
+  // lopende sessie (gestart op de agenda) laten zien
+  const sessionKey = 'kd-sessie-' + root.dataset.user;
+  const showSession = () => {
+    let run = null;
+    try { run = JSON.parse(localStorage.getItem(sessionKey)); } catch {}
+    el('wo-sessie').hidden = !run;
+    if (run) el('wo-sessie').textContent = '● ' + clock((Date.now() - run.start) / 1000).replace(/^(\d+):/, (m, a) => a);
+  };
+  setInterval(showSession, 1000);
+  showSession();
   let plan = [];        // gekozen oefeningen voor de start
   let state = null;     // lopende workout
   let ticker = 0;

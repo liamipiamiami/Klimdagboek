@@ -25,6 +25,8 @@
 12. Timerscherm (tijd of rust): alleen de ring met daaronder terug, pauze/start en vooruit (bij reps alleen Set klaar en Workout afronden); "Workout afronden" verschijnt in pauze. 5 s voorbereiden alleen bij de eerste set van de workout.
 13. Elke set kan eigen reps/tijd, kg en rust krijgen (`perSet` in plan en bewaard); bewaarde kaarten tonen alleen je eigen waarden. Thema-kleur "Donkergrijs" (`data-accent=grijs`, ook neutrale grijze vlakken). Urenverdeling gebruikt sliders (0 = niet ingevuld). Glasstijl onderaan style.css.
 
+14. Sessietimer (knop onderaan de agenda, `kd-sessie-<id>` in localStorage): stoppen opent het logformulier in 5 stappen (Sessie, Uren, Check, Conditie, Gevoel) met start- en eindtijd ingevuld; losse live workouts binnen de sessie gaan mee in het formulier en worden bij opslaan samengevoegd (`samenvoegen`).
+
 ## Werkafspraken
 
 - Behoud de Nederlandstalige gebruikersinterface.

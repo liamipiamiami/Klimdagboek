@@ -373,15 +373,21 @@
     const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
     el('wo-name').textContent = it.naam;
     el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
+    if (timed && it.kg) el('wo-set').textContent += ` · ${it.kg} kg`;
     el('wo-step').textContent = `${state.pos + 1}/${state.items.length}`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = it.doel ?? '';
     el('wo-in-kg').value = it.kg ?? '';
-    el('wo-ring-box').hidden = !resting && !timed;
+    // bij een timer (tijd of rust) alleen de timer met terug, pauze/start en vooruit
+    const clockView = resting || timed;
+    el('wo-timer').hidden = !clockView;
+    el('wo-controls').hidden = clockView;
+    el('wo-stop').hidden = clockView && !state.paused;  // afronden kan in pauze
+    el('wo-back').disabled = !state.done.length;
     el('wo-pic').hidden = !it.fotos?.length;
     moving(el('wo-pic'), it.fotos || []);
-    el('wo-steppers').hidden = resting;
-    el('wo-done').hidden = resting;
+    el('wo-steppers').hidden = clockView;
+    el('wo-done').hidden = clockView;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
       make('i', { className: i < n ? 'on' : '' })));
     el('wo-undo').disabled = !state.done.length;
@@ -390,8 +396,16 @@
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
-  // 5 seconden klaar maken, daarna telt de set
-  const startTimer = () => { state.timer = { go: now() + 5000, doel: Math.round(item().doel) }; };
+  // alleen voor de allereerste set 5 seconden klaar maken; beeped: de starttoon klonk al
+  const startTimer = (beeped = false) => {
+    state.timer = { go: now() + (state.done.length ? 0 : 5000), doel: Math.round(item().doel), started: beeped };
+  };
+  // midden in de timer: pauze tijdens rust of een set, anders start
+  const playIcon = () => {
+    const playing = !state.paused && !!(state.rest || state.timer);
+    el('wo-play').dataset.icon = playing ? 'pause' : 'play';
+    el('wo-play').setAttribute('aria-label', playing ? 'Pauze' : state.paused ? 'Verder' : 'Start');
+  };
   const finishSet = value => {
     const it = item();
     state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg: it.kg });
@@ -409,15 +423,16 @@
   };
   const tick = () => {
     if (!state || el('wo-live').hidden) return;
+    playIcon();
     el('wo-clock').textContent = clock(Math.max(0, time() - state.start - (state.pausedFor || 0)) / 1000);
     if (state.rest) {
       const left = (state.rest.until - time()) / 1000;
       if (left <= 0) {
         state.rest = null;
         // getimede set start vanzelf; niet als de app op de achtergrond staat of de rust al lang voorbij is
-        if (item().modus === 'tijd' && item().doel >= 1 && left > -3 && !document.hidden) startTimer();
-        keep();
         goBeep();
+        if (item().modus === 'tijd' && item().doel >= 1 && left > -3 && !document.hidden) startTimer(true);
+        keep();
         return draw();
       }
       countBeep(left);
@@ -431,7 +446,6 @@
     if (!t) {
       el('wo-time').textContent = it.doel || 0;
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'seconden';
-      el('wo-done').textContent = 'Start';
       return ring(1);
     }
     const ready = (t.go - time()) / 1000;
@@ -439,7 +453,6 @@
       countBeep(ready);
       el('wo-time').textContent = Math.ceil(ready);
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'klaar maken';
-      el('wo-done').textContent = 'Annuleer';
       return ring(1);
     }
     if (!t.started) { t.started = true; goBeep(); }
@@ -448,7 +461,6 @@
     countBeep(left);
     el('wo-time').textContent = Math.ceil(left);
     el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'vasthouden';
-    el('wo-done').textContent = 'Stop';
     ring(left / t.doel);
   };
   const run = () => {
@@ -484,20 +496,8 @@
   el('wo-done').addEventListener('click', () => {
     unlockAudio();
     const it = item();
-    if (it.modus !== 'tijd') {
-      if (!(it.doel >= 1)) return el('wo-in-doel').focus();
-      return finishSet(Math.round(it.doel));
-    }
-    const t = state.timer;
-    if (!t) {
-      if (!(it.doel >= 1)) return el('wo-in-doel').focus();
-      startTimer();
-      return tick();
-    }
-    const held = Math.floor((now() - t.go) / 1000);
-    if (held >= 1) return finishSet(Math.min(held, t.doel));
-    state.timer = null;
-    tick();
+    if (!(it.doel >= 1)) return el('wo-in-doel').focus();
+    finishSet(Math.round(it.doel));
   });
   const setValue = (key, value) => {
     if (value !== null) {
@@ -516,15 +516,27 @@
     setValue(key, e.target.value === '' ? null : +e.target.value);
     draw();
   }));
-  el('wo-pause').addEventListener('click', () => {
+  const togglePause = () => {
     unlockAudio();
     if (state.paused) resume(); else state.paused = now();
     keep();
     draw();
+  };
+  el('wo-pause').addEventListener('click', togglePause);
+  el('wo-play').addEventListener('click', () => {
+    if (state.paused || state.rest || state.timer) return togglePause();
+    unlockAudio();
+    startTimer();
+    keep();
+    draw();
   });
   // tijdens rust: rust overslaan; anders door naar de volgende oefening
-  el('wo-skip').addEventListener('click', () => {
+  const forward = () => {
+    unlockAudio();
     resume();
+    // tijdens een set: tel wat je al vasthield en ga naar de rust
+    const held = !state.rest && state.timer ? Math.floor((now() - state.timer.go) / 1000) : 0;
+    if (held >= 1) return finishSet(Math.min(held, state.timer.doel));
     ticked = 0;
     if (state.rest) {
       state.rest = null;
@@ -538,8 +550,10 @@
     }
     keep();
     draw();
-  });
-  el('wo-undo').addEventListener('click', () => {
+  };
+  el('wo-skip').addEventListener('click', forward);
+  el('wo-fwd').addEventListener('click', forward);
+  const back = () => {
     const last = state.done.pop();
     if (!last) return;
     resume();
@@ -548,7 +562,9 @@
     keep();
     draw();
     save();
-  });
+  };
+  el('wo-undo').addEventListener('click', back);
+  el('wo-back').addEventListener('click', back);
   el('wo-stop').addEventListener('click', () => {
     const open = state.items.some((it, i) => doneFor(i) < it.sets);
     if (open && !confirm('Workout nu afronden?')) return;

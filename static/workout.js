@@ -164,8 +164,16 @@
   };
   const showDetail = (card, ex) => {
     const open = card.querySelector('.detail');
-    if (open) return open.remove();
-    card.parentElement.querySelectorAll('.detail').forEach(d => d.remove());
+    const info = card.querySelector('.ex-info');
+    if (open) {
+      open.remove();
+      info?.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    card.parentElement.querySelectorAll('.detail').forEach(d => {
+      d.remove();
+      d.parentElement.querySelector('.ex-info')?.setAttribute('aria-expanded', 'false');
+    });
     const box = make('div', { className: 'detail' });
     if (card.parentElement === el('wo-saved-list')) box.append(editForm(ex));
     if (ex.fotos.length) {
@@ -179,6 +187,7 @@
         href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.basis || ex.naam) }));
     }
     card.append(box);
+    info?.setAttribute('aria-expanded', 'true');
   };
   const bookmark = async (naam, on) => {
     const body = new FormData();
@@ -248,7 +257,9 @@
   const resultCard = (ex, saved = false) => {
     if (saved) return savedCard(ex);
     const info = make('button', { type: 'button', className: 'ex-info' },
-      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: saved ? summary(ex.eigen || { kg: null, ...baseFor(ex) }) : ex.eigen ? summary(ex.eigen) : ex.info })));
+      make('span', {}, make('b', { textContent: ex.naam })));
+    info.setAttribute('aria-label', 'Bekijk informatie over ' + ex.naam);
+    info.setAttribute('aria-expanded', 'false');
     const keepIt = make('button', { type: 'button', className: 'ex-star' });
     keepIt.setAttribute('aria-label', ex.naam + ' bewaren');
     star(keepIt, ex.bewaard);

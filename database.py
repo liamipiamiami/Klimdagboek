@@ -39,6 +39,10 @@ def init(db_path):
             if column not in have:
                 conn.execute(f"ALTER TABLE bewaard ADD COLUMN {column} TEXT")
 
+        conn.execute("""CREATE TABLE IF NOT EXISTS weekfases (
+            gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, week))""")
+
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:
             conn.execute("ALTER TABLE boardsesh_ticks RENAME TO ticks_oud")

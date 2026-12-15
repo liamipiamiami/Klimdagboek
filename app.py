@@ -418,32 +418,7 @@ def workout_page():
                         "AND sets IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 3", (uid(),)).fetchall()
     earlier = [{"datum": f"{d.day} {MAANDEN[d.month - 1]}", "soort": r["type"], "items": workouts.als_schema(r["sets"])}
                for r in rows for d in [date.fromisoformat(r["datum"])]]
-    today = datetime.now(TZ).date()
-    day = min(parse_date(request.args.get("dag")) or today, today)
-    day_rows = db().execute("SELECT type, duur_min, start_tijd, eind_tijd, sets FROM trainingen WHERE gebruiker=? "
-                            "AND datum=? AND sets IS NOT NULL ORDER BY id", (uid(), day.isoformat())).fetchall()
-    of_day = []
-    for r in day_rows:
-        try:
-            items = workouts.als_schema(r["sets"])
-        except (ValueError, TypeError, KeyError, AttributeError):
-            continue
-        if not items:
-            continue
-        names = [f"{i['naam']} {i['sets']}×{i['doel']}{'s' if i['modus'] == 'tijd' else ''}" for i in items]
-        info = " · ".join(x for x in (f"{r['duur_min']} min" if r["duur_min"] else "",
-                                      f"{r['start_tijd']}–{r['eind_tijd']}" if r["start_tijd"] and r["eind_tijd"] else "") if x)
-        of_day.append({"soort": r["type"], "info": info, "items": items,
-                       "tekst": ", ".join(names[:4]) + (f" +{len(names) - 4}" if len(names) > 4 else "")})
-    if day == today:
-        day_name = "Vandaag"
-    elif day == today - timedelta(days=1):
-        day_name = "Gisteren"
-    else:
-        day_name = f"{DAGEN[day.weekday()][:2]} {day.day} {MAANDEN[day.month - 1][:3]}"
-    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier, van_dag=of_day, dag_naam=day_name,
-                           dag_vorige=(day - timedelta(days=1)).isoformat(),
-                           dag_volgende=(day + timedelta(days=1)).isoformat() if day < today else None)
+    return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier)
 
 
 def saved_rows():

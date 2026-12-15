@@ -127,15 +127,6 @@
     ownKind = true;
     drawPlan();
   }));
-  // een workout van de dag herhalen: zet hem in het samenstelblok onderaan
-  root.querySelectorAll('[data-dag]').forEach(b => b.addEventListener('click', () => {
-    const s = data.dag[+b.dataset.dag];
-    plan = s.items.map(i => ({ ...i }));
-    el('wo-soort').value = s.soort;
-    ownKind = true;
-    drawPlan();
-    el('wo-compose').scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }));
   const planned = naam => plan.findIndex(p => p.naam === naam);
   const toggle = ex => {
     const at = planned(ex.naam);

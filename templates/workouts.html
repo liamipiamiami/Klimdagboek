@@ -14,26 +14,6 @@
       <div class="rij"><button type="button" id="wo-go-on">Ga verder</button><button type="button" class="ghost" id="wo-drop">Sluiten</button></div>
     </div>
 
-    <div class="dag-kop">
-      <a href="{{ url_for('workout_page', dag=dag_vorige) }}" aria-label="Vorige dag">&lsaquo;</a>
-      <h3 class="kop">{{ dag_naam }}</h3>
-      {% if dag_volgende %}<a href="{{ url_for('workout_page', dag=dag_volgende) }}" aria-label="Volgende dag">&rsaquo;</a>{% else %}<span></span>{% endif %}
-    </div>
-    {% if van_dag %}
-    <div class="dag-lijst" id="wo-dag">
-      {% for w in van_dag %}
-      <button type="button" class="dag-rij" data-dag="{{ loop.index0 }}" aria-label="Herhaal {{ w.soort }}">
-        <span><b>{{ w.soort }}</b>{% if w.info %}<em>{{ w.info }}</em>{% endif %}<small>{{ w.tekst }}</small></span>
-        <i aria-hidden="true">Herhaal</i>
-      </button>
-      {% endfor %}
-    </div>
-    {% else %}<p class="muted center" id="wo-dag-leeg">Geen workouts op deze dag.</p>{% endif %}
-
-    <h3 class="kop kop-bewaard">{{ icon('save') }}Bewaard</h3>
-    <div id="wo-saved-list"></div>
-    <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
-    <div id="wo-compose">
     <div class="leeg" id="wo-empty">
       <p>Stel je workout samen</p>
       {% if eerder %}
@@ -47,7 +27,9 @@
     <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
     <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
 
-    </div>
+    <h3 class="kop kop-bewaard">{{ icon('save') }}Bewaard</h3>
+    <div id="wo-saved-list"></div>
+    <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
   </section>
 
   <section id="wo-browse" hidden>
@@ -101,7 +83,7 @@
   </section>
 
   <input type="hidden" id="csrf" value="{{ csrf_token() }}">
-  <script type="application/json" id="wo-data">{{ {'eerder': eerder, 'dag': van_dag}|tojson }}</script>
+  <script type="application/json" id="wo-data">{{ {'eerder': eerder}|tojson }}</script>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('workout.js') }}" defer></script>{% endblock %}

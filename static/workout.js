@@ -323,7 +323,7 @@
           return chip;
         }));
       }
-      el('wo-results').append(...d.items.map(resultCard));
+      el('wo-results').append(...d.items.map(ex => resultCard(ex)));
       el('wo-arms').hidden = muscle !== 'klimmen';
       el('wo-status').textContent = el('wo-results').childElementCount ? ''
         : 'Niets gevonden.';

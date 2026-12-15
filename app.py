@@ -214,7 +214,7 @@ def boulder_rows(imported, own):
 app.jinja_env.globals["boulder_rows"] = boulder_rows
 
 # thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
-THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje"), "agenda": ("vuur", "paars")}
+THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje", "grijs"), "agenda": ("vuur", "paars")}
 
 
 def theme():
@@ -333,6 +333,27 @@ def shift(month, by):
     return index // 12, index % 12 + 1
 
 
+LOS_BLIJFT = ("notities", "gevoel", "plezier", "pijn", "boulders", "oefeningen", "blokken")
+
+
+def parse_session(raw, day, entries):
+    """Sessie van de timer (start-eind in seconden) en de losse live workouts die er binnen vielen."""
+    m = re.fullmatch(r"(\d{9,11})-(\d{9,11})", raw or "")
+    if not m:
+        return None, None, []
+    start, end = int(m[1]), int(m[2])
+    if not 0 < end - start <= 24 * 3600 or end > time.time() + 300:
+        return None, None, []
+    merge = []
+    for r in entries:
+        if not (r["live_id"] and r["sets"] and r["start_tijd"]) or any(r[f] for f in LOS_BLIJFT):
+            continue
+        began = datetime.combine(date.fromisoformat(r["datum"]), datetime.strptime(r["start_tijd"], "%H:%M").time(), TZ)
+        if start - 120 <= began.timestamp() <= end + 120:
+            merge.append(r)
+    return start, end, merge
+
+
 @app.get("/")
 def index():
     today = datetime.now(TZ).date()
@@ -351,8 +372,13 @@ def index():
         edit_id = request.args.get("bewerk", type=int)
         edit = next((r for r in entries if r["id"] == edit_id), entries[-1])
 
+    session_start, session_end, merge = parse_session(request.args.get("sessie"), day, entries) if not edit else (None, None, [])
+    van = datetime.fromtimestamp(session_start, TZ).strftime("%H:%M") if session_start else ""
+    tot = datetime.fromtimestamp(session_end, TZ).strftime("%H:%M") if session_end else ""
     return render_template(
-        "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
+        "index.html", van=van, tot=tot, sessie_min=round((session_end - session_start) / 60) if session_start else 0,
+        samenvoegen=[r["id"] for r in merge], sessie_sets=[s for r in merge for s in json.loads(r["sets"])],
+        day=day, today=today, months=months_between(shift(focus, -12), 25),
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
         show_form=show_form, climbs=climbs,
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
@@ -381,7 +407,7 @@ def workout_customize():
     name = request.form.get("naam", "").strip()[:80]
     try:
         values = workouts.lees_instellingen(request.form)
-    except ValueError:
+    except (ValueError, TypeError, KeyError, AttributeError):
         return {"fout": "Controleer de ingevulde waarden."}, 400
     row = db().execute("SELECT basis FROM bewaard WHERE gebruiker=? AND naam=?", (uid(), old)).fetchone()
     if not name or not row:
@@ -436,7 +462,7 @@ def workout_save():
     old = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND live_id=?", (uid(), live_id)).fetchone()
     if not done:
         if old:
-            if any(old[f] for f in ("notities", "gevoel", "plezier", "pijn", "boulders", "oefeningen", "blokken")):
+            if any(old[f] for f in LOS_BLIJFT):
                 db().execute("UPDATE trainingen SET sets=NULL WHERE id=?", (old["id"],))
             else:
                 db().execute("DELETE FROM trainingen WHERE id=?", (old["id"],))
@@ -476,6 +502,16 @@ def back(day_text):
     return redirect(url_for("index", maand=d.strftime("%Y-%m")))
 
 
+def merge_live(day):
+    """De live workouts die in de sessie zijn opgegaan, staan nu in de sessie zelf: los weghalen."""
+    ids = [int(x) for x in re.findall(r"\d+", request.form.get("samenvoegen", ""))[:20]]
+    for entry_id in ids:
+        row = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND datum=? AND live_id IS NOT NULL",
+                           (entry_id, uid(), day)).fetchone()
+        if row and not any(row[f] for f in LOS_BLIJFT):
+            db().execute("DELETE FROM trainingen WHERE id=?", (entry_id,))
+
+
 @app.post("/opslaan")
 @app.post("/opslaan/<int:entry_id>")
 def save(entry_id=None):
@@ -486,6 +522,7 @@ def save(entry_id=None):
     if entry_id is None:
         db().execute(f"INSERT INTO trainingen ({','.join(FIELDS)}, gebruiker) VALUES ({','.join('?' * len(FIELDS))}, ?)",
                      values + [uid()])
+        merge_live(values[0])
     else:
         db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, "
                      "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [entry_id, uid()])

@@ -34,20 +34,32 @@ def lees_sets(raw):
     return out
 
 
+def _getal(waarde, laag, hoog, float_=False):
+    getal = float(waarde) if float_ else int(waarde)
+    if not laag <= getal <= hoog:
+        raise ValueError(waarde)
+    return getal
+
+
 def lees_instellingen(form):
-    """Eigen waarden van een bewaarde oefening; ValueError als er iets niet klopt."""
+    """Eigen waarden van een bewaarde oefening, eventueel per set; ValueError als er iets niet klopt."""
     modus = form.get("modus")
     if modus not in ("reps", "tijd"):
         raise ValueError("modus")
-    uit = {"modus": modus}
-    for veld, laag, hoog in (("sets", 1, 20), ("doel", 1, 7200 if modus == "tijd" else 1000), ("rust", 0, 900)):
-        uit[veld] = int(form.get(veld, ""))
-        if not laag <= uit[veld] <= hoog:
-            raise ValueError(veld)
+    hoogste = 7200 if modus == "tijd" else 1000
+    uit = {"modus": modus, "sets": _getal(form.get("sets", ""), 1, 20),
+           "doel": _getal(form.get("doel", ""), 1, hoogste), "rust": _getal(form.get("rust", ""), 0, 900)}
     kg = form.get("kg", "").strip().replace(",", ".")
-    uit["kg"] = float(kg) if kg else None
-    if uit["kg"] is not None and not -200 <= uit["kg"] <= 500:
-        raise ValueError("kg")
+    uit["kg"] = _getal(kg, -200, 500, True) if kg else None
+    if form.get("perset"):
+        rijen = json.loads(form["perset"])
+        if not isinstance(rijen, list) or len(rijen) != uit["sets"]:
+            raise ValueError("perset")
+        uit["perSet"] = []
+        for r in rijen:
+            kg = r.get("kg")
+            uit["perSet"].append({"doel": _getal(r["doel"], 1, hoogste), "rust": _getal(r["rust"], 0, 900),
+                                  "kg": _getal(kg, -200, 500, True) if kg not in (None, "") else None})
     return uit
 
 

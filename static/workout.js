@@ -14,6 +14,16 @@
     node.append(...children);
     return node;
   };
+  // lopende sessie (gestart op de agenda) laten zien
+  const sessionKey = 'kd-sessie-' + root.dataset.user;
+  const showSession = () => {
+    let run = null;
+    try { run = JSON.parse(localStorage.getItem(sessionKey)); } catch {}
+    el('wo-sessie').hidden = !run;
+    if (run) el('wo-sessie').textContent = '● ' + clock((Date.now() - run.start) / 1000).replace(/^(\d+):/, (m, a) => a);
+  };
+  setInterval(showSession, 1000);
+  showSession();
   let plan = [];        // gekozen oefeningen voor de start
   let state = null;     // lopende workout
   let ticker = 0;
@@ -33,7 +43,55 @@
     input.addEventListener('input', () => { item[key] = input.value === '' ? null : +input.value; after(); });
     return make('label', {}, make('small', { textContent: label }), input);
   };
-  const summary = i => `${i.sets || 1} × ${i.doel || 0} ${i.modus === 'tijd' ? 'sec' : 'reps'}${i.kg ? ` · ${i.kg} kg` : ''}`;
+  const unit = i => i.modus === 'tijd' ? 'sec' : 'reps';
+  const summary = i => i.perSet
+    ? `${i.perSet.length} sets · ${i.perSet.map(s => s.doel || 0).join(' / ')} ${unit(i)}${i.perSet.some(s => s.kg) ? ` · ${i.perSet.map(s => s.kg || 0).join(' / ')} kg` : ''}`
+    : `${i.sets || 1} × ${i.doel || 0} ${unit(i)}${i.kg ? ` · ${i.kg} kg` : ''}`;
+  const copy = o => ({ ...o, perSet: o.perSet?.map(s => ({ ...s })) });
+  const baseFor = ex => ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 }
+    : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust ?? 90 };
+  // per set een eigen tijd/reps, gewicht en rust: perSet heeft dan één rij per set
+  const fitSets = item => {
+    if (!item.perSet) return;
+    const n = Math.min(20, Math.max(1, Math.round(item.sets || 1)));
+    item.perSet = Array.from({ length: n }, (_, i) => item.perSet[i] || { ...item.perSet[item.perSet.length - 1] });
+  };
+  const editor = (item, update) => {
+    const box = make('div', { className: 'editor' });
+    const build = () => {
+      const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
+      mode.value = item.modus;
+      mode.addEventListener('change', () => {
+        item.modus = mode.value;
+        item.doel = mode.value === 'tijd' ? 10 : 8;
+        item.perSet?.forEach(s => { s.doel = item.doel; });
+        update();
+        build();
+      });
+      const sets = numberField(item, 'sets', 'sets', 1, 20, () => { fitSets(item); update(); });
+      sets.querySelector('input').addEventListener('change', () => { if (item.perSet) build(); });
+      const each = make('input', { type: 'checkbox', checked: !!item.perSet });
+      each.addEventListener('change', () => {
+        if (each.checked) item.perSet = Array.from({ length: Math.max(1, item.sets || 1) }, () => ({ doel: item.doel, kg: item.kg ?? null, rust: item.rust }));
+        else delete item.perSet;
+        fitSets(item);
+        update();
+        build();
+      });
+      const grid = make('div', { className: 'plan-fields' + (item.perSet ? ' kort' : '') },
+        make('label', {}, make('small', { textContent: 'soort' }), mode), sets);
+      if (!item.perSet) {
+        grid.append(numberField(item, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000, update),
+          numberField(item, 'kg', 'kg', -200, 500, update), numberField(item, 'rust', 'rust s', 0, 900, update));
+      }
+      box.replaceChildren(grid, make('label', { className: 'each' }, each, make('span', { textContent: 'Elke set apart instellen' })),
+        ...(item.perSet || []).map((s, i) => make('div', { className: 'set-row' }, make('b', { textContent: `Set ${i + 1}` }),
+          numberField(s, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000, update),
+          numberField(s, 'kg', 'kg', -200, 500, update), numberField(s, 'rust', 'rust s', 0, 900, update))));
+    };
+    build();
+    return box;
+  };
   const picture = fotos => fotos?.length
     ? make('img', { className: 'thumb', src: fotos[0], alt: '', loading: 'lazy' })
     : make('span', { className: 'thumb' });
@@ -50,17 +108,9 @@
       const card = make('div', { className: 'plan' }, head);
       if (openItem !== item) return card;
       const update = () => { text.textContent = summary(item); };
-      const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
-      mode.value = item.modus;
-      mode.addEventListener('change', () => { item.modus = mode.value; item.doel = mode.value === 'tijd' ? 10 : 8; drawPlan(); });
       const remove = make('button', { type: 'button', className: 'link error', textContent: 'Verwijderen' });
       remove.addEventListener('click', () => { plan.splice(plan.indexOf(item), 1); drawPlan(); });
-      card.append(make('div', { className: 'plan-fields' },
-        make('label', {}, make('small', { textContent: 'soort' }), mode),
-        numberField(item, 'sets', 'sets', 1, 20, update),
-        numberField(item, 'doel', item.modus === 'tijd' ? 'sec' : 'reps', 1, item.modus === 'tijd' ? 7200 : 1000, update),
-        numberField(item, 'kg', 'kg', -200, 500, update),
-        numberField(item, 'rust', 'rust s', 0, 900, update)), remove);
+      card.append(editor(item, update), remove);
       return card;
     }));
     el('wo-saved-list').querySelectorAll('.ex').forEach(c => mark(c.querySelector('.ex-add'), planned(c.dataset.naam) >= 0));
@@ -81,10 +131,7 @@
   const toggle = ex => {
     const at = planned(ex.naam);
     if (at >= 0) plan.splice(at, 1);
-    else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null,
-      ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 }
-        : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust || 90 }),
-      ...ex.eigen });
+    else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) });
     drawPlan();
     return at < 0;
   };
@@ -97,35 +144,25 @@
     button.setAttribute('aria-pressed', String(on));
   };
   const editForm = ex => {
-    const start = { modus: ex.modus || (ex.stretch ? 'tijd' : 'reps'), sets: ex.sets || (ex.stretch ? 2 : 3),
-      doel: ex.doel || (ex.stretch ? 30 : 8), rust: ex.rust ?? (ex.stretch ? 10 : 90), kg: null, ...ex.eigen };
-    const field = (label, props) => {
-      const input = make('input', props);
-      return [make('label', {}, make('small', { textContent: label }), input), input];
-    };
-    const number = (label, value) => field(label, { type: 'number', step: 'any', value: value ?? '' });
-    const [nameBox, name] = field('naam', { type: 'text', value: ex.naam, maxLength: 80 });
-    nameBox.className = 'naam';
-    const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
-    mode.value = start.modus;
-    const [setsBox, sets] = number('sets', start.sets);
-    const [goalBox, goal] = number('reps/sec', start.doel);
-    const [kgBox, kg] = number('kg', start.kg);
-    const [restBox, rest] = number('rust s', start.rust);
+    const draft = { kg: null, ...baseFor(ex), ...copy(ex.eigen || {}) };
+    const nameBox = make('label', { className: 'naam' }, make('small', { textContent: 'naam' }));
+    const name = make('input', { type: 'text', value: ex.naam, maxLength: 80 });
+    nameBox.append(name);
     const message = make('p', { className: 'muted center' });
     message.setAttribute('role', 'status');
     const button = make('button', { type: 'button', className: 'wide', textContent: 'Opslaan' });
     button.addEventListener('click', async () => {
       const body = new FormData();
-      Object.entries({ csrf: el('csrf').value, oud: ex.naam, naam: name.value.trim(), modus: mode.value,
-        sets: sets.value, doel: goal.value, kg: kg.value, rust: rest.value }).forEach(([k, v]) => body.set(k, v));
+      Object.entries({ csrf: el('csrf').value, oud: ex.naam, naam: name.value.trim(), modus: draft.modus,
+        sets: draft.sets ?? '', doel: draft.doel ?? '', kg: draft.kg ?? '', rust: draft.rust ?? '',
+        perset: draft.perSet ? JSON.stringify(draft.perSet) : '' }).forEach(([k, v]) => body.set(k, v));
       button.disabled = true;
       try {
         const res = await fetch('/workouts/aanpassen', { method: 'POST', body });
         const d = await res.json();
         if (!res.ok) throw new Error(d.fout);
         const at = planned(ex.naam);  // staat hij al in de workout, dan daar ook bijwerken
-        if (at >= 0) Object.assign(plan[at], d.eigen, { naam: d.naam });
+        if (at >= 0) { delete plan[at].perSet; Object.assign(plan[at], copy(d.eigen), { naam: d.naam }); }
         await loadSaved();
         drawPlan();
       } catch (error) {
@@ -133,8 +170,7 @@
         button.disabled = false;
       }
     });
-    return make('div', { className: 'edit' }, make('div', { className: 'plan-fields' }, nameBox,
-      make('label', {}, make('small', { textContent: 'soort' }), mode), setsBox, goalBox, kgBox, restBox), button, message);
+    return make('div', { className: 'edit' }, nameBox, editor(draft, () => {}), button, message);
   };
   const showDetail = (card, ex) => {
     const open = card.querySelector('.detail');
@@ -147,9 +183,11 @@
       moving(photos, ex.fotos);
       box.append(photos);
     }
-    if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
-    box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
-      href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.basis || ex.naam) }));
+    if (card.parentElement !== el('wo-saved-list')) {
+      if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
+      box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
+        href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.basis || ex.naam) }));
+    }
     card.append(box);
   };
   const bookmark = async (naam, on) => {
@@ -165,9 +203,9 @@
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
   };
-  const resultCard = ex => {
+  const resultCard = (ex, saved = false) => {
     const info = make('button', { type: 'button', className: 'ex-info' },
-      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.eigen ? summary(ex.eigen) : ex.info })));
+      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: saved ? summary(ex.eigen || { kg: null, ...baseFor(ex) }) : ex.eigen ? summary(ex.eigen) : ex.info })));
     const pick = make('button', { type: 'button', className: 'ex-add' });
     pick.setAttribute('aria-label', ex.naam + ' toevoegen');
     mark(pick, planned(ex.naam) >= 0);
@@ -206,7 +244,7 @@
         again = d.meer;
       }
       if (mine !== savedRound) return;
-      el('wo-saved-list').replaceChildren(...items.map(resultCard));
+      el('wo-saved-list').replaceChildren(...items.map(x => resultCard(x, true)));
       el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op ☆.';
     } catch {
       if (mine === savedRound) el('wo-saved-status').textContent = 'Bewaarde oefeningen laden lukte niet.';
@@ -356,6 +394,8 @@
   };
   const item = () => state.items[state.pos];
   const doneFor = i => state.done.filter(d => d.i === i).length;
+  const curSet = () => Math.min(doneFor(state.pos), item().sets - 1);
+  const val = (it, key, n = curSet()) => it.perSet?.[n]?.[key] ?? it[key];
   const ring = part => {
     el('wo-ring').setAttribute('stroke-dasharray', RING);
     el('wo-ring').setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, Math.min(1, part))));
@@ -373,11 +413,11 @@
     const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
     el('wo-name').textContent = it.naam;
     el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
-    if (timed && it.kg) el('wo-set').textContent += ` · ${it.kg} kg`;
+    if (timed && val(it, 'kg')) el('wo-set').textContent += ` · ${val(it, 'kg')} kg`;
     el('wo-step').textContent = `${state.pos + 1}/${state.items.length}`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
-    el('wo-in-doel').value = it.doel ?? '';
-    el('wo-in-kg').value = it.kg ?? '';
+    el('wo-in-doel').value = val(it, 'doel') ?? '';
+    el('wo-in-kg').value = val(it, 'kg') ?? '';
     // bij een timer (tijd of rust) alleen de timer met terug, pauze/start en vooruit
     const clockView = resting || timed;
     el('wo-timer').hidden = !clockView;
@@ -394,7 +434,7 @@
   };
   // alleen voor de allereerste set 5 seconden klaar maken; beeped: de starttoon klonk al
   const startTimer = (beeped = false) => {
-    state.timer = { go: now() + (state.done.length ? 0 : 5000), doel: Math.round(item().doel), started: beeped };
+    state.timer = { go: now() + (state.done.length ? 0 : 5000), doel: Math.round(val(item(), 'doel')), started: beeped };
   };
   // midden in de timer: pauze tijdens rust of een set, anders start
   const playIcon = () => {
@@ -403,8 +443,8 @@
     el('wo-play').setAttribute('aria-label', playing ? 'Pauze' : state.paused ? 'Verder' : 'Start');
   };
   const finishSet = value => {
-    const it = item();
-    state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg: it.kg });
+    const it = item(), at = curSet(), kg = val(it, 'kg', at), rust = val(it, 'rust', at);
+    state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg });
     state.last = now();
     state.timer = null;
     if (doneFor(state.pos) >= it.sets) {
@@ -412,7 +452,7 @@
       if (next === -1) { keep(); return end(); }
       state.pos = next;
     }
-    state.rest = it.rust > 0 ? { until: now() + it.rust * 1000, total: it.rust } : null;
+    state.rest = rust > 0 ? { until: now() + rust * 1000, total: rust } : null;
     keep();
     draw();
     save();
@@ -427,7 +467,7 @@
         state.rest = null;
         // getimede set start vanzelf; niet als de app op de achtergrond staat of de rust al lang voorbij is
         goBeep();
-        if (item().modus === 'tijd' && item().doel >= 1 && left > -3 && !document.hidden) startTimer(true);
+        if (item().modus === 'tijd' && val(item(), 'doel') >= 1 && left > -3 && !document.hidden) startTimer(true);
         keep();
         return draw();
       }
@@ -440,7 +480,7 @@
     el('wo-done').disabled = !!state.paused;
     if (it.modus !== 'tijd') { el('wo-done').textContent = 'Set klaar'; return; }
     if (!t) {
-      el('wo-time').textContent = it.doel || 0;
+      el('wo-time').textContent = val(it, 'doel') || 0;
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'seconden';
       return ring(1);
     }
@@ -476,12 +516,16 @@
   };
 
   el('wo-start').addEventListener('click', () => {
-    const items = plan.map(i => ({
-      ...i,
-      sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
-      doel: Math.max(1, Math.round(i.doel || 1)),
-      rust: Math.min(900, Math.max(0, Math.round(i.rust || 0))),
-    }));
+    const items = plan.map(i => {
+      const c = { ...i, sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
+        doel: Math.max(1, Math.round(i.doel || 1)), rust: Math.min(900, Math.max(0, Math.round(i.rust || 0))) };
+      if (i.perSet) {
+        c.perSet = i.perSet.map(s => ({ doel: Math.max(1, Math.round(s.doel || c.doel)), kg: s.kg ?? null,
+          rust: Math.min(900, Math.max(0, Math.round(s.rust ?? c.rust))) }));
+        fitSets(c);
+      }
+      return c;
+    });
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
     state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null };
     result = null;
@@ -492,20 +536,20 @@
   el('wo-done').addEventListener('click', () => {
     unlockAudio();
     const it = item();
-    if (!(it.doel >= 1)) return el('wo-in-doel').focus();
-    finishSet(Math.round(it.doel));
+    if (!(val(it, 'doel') >= 1)) return el('wo-in-doel').focus();
+    finishSet(Math.round(val(it, 'doel')));
   });
   const setValue = (key, value) => {
     if (value !== null) {
       value = key === 'kg' ? Math.min(500, Math.max(-200, value)) : Math.min(item().modus === 'tijd' ? 7200 : 1000, Math.max(1, Math.round(value)));
     }
-    item()[key] = value;
+    (item().perSet ? item().perSet[curSet()] : item())[key] = value;
     keep();
   };
   root.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
     if (state.timer) return;
     const key = b.dataset.step;
-    setValue(key, (item()[key] || 0) + +b.dataset.by);
+    setValue(key, (val(item(), key) || 0) + +b.dataset.by);
     draw();
   }));
   ['doel', 'kg'].forEach(key => el('wo-in-' + key).addEventListener('change', e => {
@@ -535,7 +579,7 @@
     ticked = 0;
     if (state.rest) {
       state.rest = null;
-      if (item().modus === 'tijd' && item().doel >= 1) startTimer();
+      if (item().modus === 'tijd' && val(item(), 'doel') >= 1) startTimer();
     } else {
       const next = nextOpen();
       state.timer = null;

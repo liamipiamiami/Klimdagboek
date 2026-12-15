@@ -8,27 +8,47 @@
   </div>
 
   {% if ok %}<p class="melding" role="status">Fases bewaard. Je agenda is bijgewerkt.</p>{% endif %}
-  <p class="muted">Een gekleurde ring in de agenda laat zien in welke fase je zit. Kies hieronder zelf een fase per week, of vraag de <a href="{{ url_for('coach') }}">AI-coach</a> om een schema.</p>
+  <p class="muted">Een gekleurde ring in de agenda laat zien in welke fase je zit. Maak hieronder een nieuwe fase met een begin- en einddatum, of vraag de <a href="{{ url_for('coach') }}">AI-coach</a> om een schema.</p>
 
   <div class="chips fase-legend">
     {% for id, f in fasen.items() %}<span class="chip fase" data-fase="{{ id }}" title="{{ f[1] }}"><i></i>{{ f[0] }}</span>{% endfor %}
   </div>
 
+  {% if fout %}<p class="melding error" role="alert">Kies een fase en een geldige begin- en einddatum (einde niet voor het begin).</p>{% endif %}
+  <h3 class="kop-klein">Nieuwe fase</h3>
   <form method="post" action="{{ url_for('fases_page') }}" id="fases">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="actie" value="nieuw">
     <div class="group">
-      {% for w in weken %}
-      <label class="line fase-rij" {% if w.fase %}data-fase="{{ w.fase }}"{% endif %}>
-        <span><i class="fdot"></i><b>Week {{ w.nr }}</b>{% if w.nu %} <em>nu</em>{% endif %}<small>{{ w.label }}</small></span>
-        <select name="w_{{ w.iso }}" aria-label="Fase week {{ w.nr }}">
-          <option value="">Geen fase</option>
-          {% for id, f in fasen.items() %}<option value="{{ id }}" {% if w.fase == id %}selected{% endif %}>{{ f[0] }}</option>{% endfor %}
+      <label class="line">Fase
+        <select name="fase" required>
+          {% for id, f in fasen.items() %}<option value="{{ id }}">{{ f[0] }}</option>{% endfor %}
         </select>
       </label>
-      {% endfor %}
+      <label class="line">Begin <input type="date" name="van" value="{{ vandaag }}" required></label>
+      <label class="line">Einde <input type="date" name="tot" value="{{ einde }}" required></label>
     </div>
-    <button class="wide big">Bewaar fases</button>
+    <p class="hint">Alle weken die in deze periode vallen krijgen de fase. Bestaande fases in die weken worden vervangen.</p>
+    <button class="wide big">Fase toevoegen</button>
   </form>
+
+  <h3 class="kop-klein">Jouw fases</h3>
+  {% if periodes %}
+  <div class="group">
+    {% for p in periodes %}
+    <div class="line fase-rij" data-fase="{{ p.fase }}">
+      <span><i class="fdot"></i><b>{{ fasen[p.fase][0] }}</b>{% if p.nu %} <em>nu</em>{% endif %}<small>{{ p.label }}</small></span>
+      <form method="post" action="{{ url_for('fases_page') }}" data-confirm="Deze fase verwijderen?">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="actie" value="weg">
+        <input type="hidden" name="van" value="{{ p.start }}">
+        <input type="hidden" name="tot" value="{{ p.eind }}">
+        <button class="link" aria-label="Verwijder {{ fasen[p.fase][0] }}">Verwijder</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">Nog geen fases.</p>{% endif %}
   <form method="post" action="{{ url_for('fases_page') }}" data-confirm="Alle fases wissen?">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="wis" value="1">

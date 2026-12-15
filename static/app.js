@@ -250,7 +250,8 @@ if ($('#sessie')) {
     button.setAttribute('aria-label', run ? 'Sessie openen' : open ? 'Vragenlijst invullen' : 'Start sessie');
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
-      $('#paneel-tijd').textContent = clock(Date.now() - run.start);
+      const hm = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+      $('#paneel-tijden').textContent = `${hm(run.start)} – ${hm(Date.now())}`;
       const done = totals(run);
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
@@ -267,21 +268,39 @@ if ($('#sessie')) {
       try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now(), marks: [] })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
       return draw();
     }
+    // tweede tik, met het venster open: de sessie eindigt
+    if (!panel.hidden) return stop();
     panel.hidden = false;
     draw();
   });
-  $('#paneel-dicht').addEventListener('click', () => { panel.hidden = true; });
+  // naar beneden vegen sluit het venster
+  const card = panel.querySelector('.kaart');
+  let y0 = null, dy = 0;
+  card.addEventListener('touchstart', e => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; card.style.transition = 'none'; } }, { passive: true });
+  card.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    card.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  const release = () => {
+    if (y0 === null) return;
+    y0 = null;
+    card.style.transition = '';
+    card.style.transform = '';
+    if (dy > 70) panel.hidden = true;
+  };
+  card.addEventListener('touchend', release);
+  card.addEventListener('touchcancel', release);
   panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
-  // een keuze is definitief en sluit het venster
+  // een keuze is definitief; het venster blijft open
   $('#paneel-lijst').addEventListener('click', e => {
     const row = e.target.closest('.onderdeel'), run = read(KEY);
     if (!row || !run || row.disabled) return;
     run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
     try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
-    panel.hidden = true;
     draw();
   });
-  $('#paneel-stop').addEventListener('click', () => {
+  const stop = () => {
     const run = read(KEY);
     if (!run) return;
     const end = Date.now();
@@ -294,7 +313,7 @@ if ($('#sessie')) {
     const saved = { start: run.start, end, blokken };
     try { localStorage.setItem(OPEN, JSON.stringify(saved)); localStorage.removeItem(KEY); } catch {}
     location.href = questions(saved);
-  });
+  };
   setInterval(draw, 1000);
   addEventListener('pageshow', draw);
   draw();

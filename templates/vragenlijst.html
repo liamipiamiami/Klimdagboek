@@ -42,8 +42,8 @@
           <span>{{ naam }}</span>
           <span class="min-out"></span>
           <button type="button" class="more-info" aria-label="Extra info {{ naam }}" aria-expanded="false">+</button>
-          <input type="range" class="slider" name="min_{{ key }}" min="0" step="5"
-                 max="{{ [180, ((minuten / 15)|round(0, 'ceil')|int) * 15, ((blocks.get(key, 0) / 15)|round(0, 'ceil')|int) * 15]|max }}" value="{{ blocks.get(key, 0) }}" aria-label="Minuten {{ naam }}">
+          <input type="range" class="slider" name="min_{{ key }}" min="0" step="1"
+                 max="{{ [minuten, 5]|max }}" value="{{ blocks.get(key, 0) }}" aria-label="Minuten {{ naam }}">
           <textarea name="info_{{ key }}" rows="3" placeholder="Extra info over {{ naam|lower }}" aria-label="Extra info {{ naam }}" hidden></textarea>
         </div>
         {% endfor %}

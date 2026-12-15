@@ -47,10 +47,14 @@
   // typekeuze: tik is genoeg
   // urenverdeling
   const total = +root.dataset.minuten;
+  let active = null;
   const paint = () => {
-    let used = 0;
-    form.querySelectorAll('.slider').forEach(s => {
-      used += +s.value;
+    const sliders = [...form.querySelectorAll('.slider')];
+    let used = sliders.reduce((n, s) => n + +s.value, 0);
+    // alle sliders lopen over de sessietijd; samen kunnen ze niet meer dan de sessie zijn
+    if (active && used > total) { active.value = Math.max(0, +active.value - (used - total)); used = sliders.reduce((n, s) => n + +s.value, 0); }
+    sliders.forEach(s => {
+      s.max = Math.max(5, total);
       s.style.setProperty('--fill', (100 * s.value / s.max) + '%');
       s.parentElement.querySelector('.min-out').textContent = +s.value ? `${s.value} min` : '–';
     });
@@ -58,7 +62,15 @@
     out.textContent = `${used} van ${total} minuten verdeeld`;
     out.classList.toggle('error', used > total);
   };
-  form.addEventListener('input', paint);
+  form.addEventListener('input', e => {
+    if (e.target.classList.contains('slider') && e.target.dataset.last !== e.target.value) {
+      active = e.target;
+      e.target.dataset.last = e.target.value;
+      if (+e.target.value % 5 === 0) try { navigator.vibrate?.(6); } catch {}
+    }
+    paint();
+    active = null;
+  });
   paint();
   form.querySelectorAll('.more-info').forEach(b => b.addEventListener('click', () => {
     const box = b.closest('.block').querySelector('textarea');

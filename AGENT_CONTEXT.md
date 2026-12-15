@@ -29,6 +29,13 @@
 
 15. Branch `agenda_AI`: agenda is doorzichtig glas (`--h1..--h8` met alpha). Trainingsfases per week (`weekfases`, `fases.py`, pagina `/fases`, menu Fases): gekleurde ring per dag via `data-fase`. De AI-coach (alleen soort coach) krijgt `fases.PLANNER` in de prompt en kan op verzoek `[[SCHEMA]]{json}[[/SCHEMA]]` (fases per week) en `[[WORKOUTS]]{json}[[/WORKOUTS]]` (automatisch bewaard met eigen waarden) teruggeven; `fases.uit_antwoord` haalt de blokken uit het antwoord, `apply_ai_actions` in app.py valideert en slaat op. Bewaar-icoon is een pijl in een bakje (`icon('save')`, `SAVE_ICON` in workout.js).
 16. Sessietimer: tik op de lopende timer opent een paneel met de urenblokken; een onderdeel afvinken is definitief en sluit het paneel (tijd sinds de vorige afvinking, `marks` in `kd-sessie-<id>`). Stoppen geeft `&blokken=key:min,...` mee aan `/vragenlijst`, waar de sliders zo voorgevuld zijn. Nieuw icoon (transparante grijze agenda met kleurvakjes), scrollbalk verborgen.
+17. Agenda-kleuren: regels staan nu onder `#agenda .day.hN` (anders won `#agenda .day`); dag met training zonder tijd krijgt niveau 1. Sessiepaneel eenvoudiger (grepen, klok + `van – nu`-tijden die meelopen, onderdelen, stop) en sluit met naar beneden vegen. Urenverdeling: sliders stap 1, lopen over de sessietijd en kunnen samen niet meer dan de sessie zijn.
+18. Plusknoppen (agenda-fab en urenverdeling) zijn glas; het sessiepaneel is een klein doorzichtig venster boven de timerknop (knoppen blijven bereikbaar).
+19. Sessiepaneel: alleen de werktijd (`van – nu`) en de onderdelen, lager boven de timerknop; tik op de timerknop terwijl het paneel open is eindigt de sessie.
+20. Gekozen onderdeel in het sessiepaneel wordt groen; het paneel blijft open.
+21. Eindscherm van een workout: knoppen Nieuwe workout en Terug naar agenda (`/?maand=...`).
+22. Fases in de agenda: weer een ring per dag (`data-fase`); vandaag: lichtblauw gloeiend getal en een gloeiende ring in de faseKleur. De AI-coach kan ook stretches en trainingen bewaren (prompt met stretchnamen uit de bibliotheek, hooguit 12 oefeningen).
+23. Fasenpagina: een nieuwe fase maken met begin- en einddatum (alle weken in die periode, opgeslagen per maandag in `weekfases`), lijst van perioden met Verwijder. Getal van vandaag gloeit in de gewone tekstkleur.
 
 ## Werkafspraken
 

@@ -31,6 +31,7 @@
 16. Sessietimer: tik op de lopende timer opent een paneel met de urenblokken; een onderdeel afvinken is definitief en sluit het paneel (tijd sinds de vorige afvinking, `marks` in `kd-sessie-<id>`). Stoppen geeft `&blokken=key:min,...` mee aan `/vragenlijst`, waar de sliders zo voorgevuld zijn. Nieuw icoon (transparante grijze agenda met kleurvakjes), scrollbalk verborgen.
 17. Agenda-kleuren: regels staan nu onder `#agenda .day.hN` (anders won `#agenda .day`); dag met training zonder tijd krijgt niveau 1. Sessiepaneel eenvoudiger (grepen, klok + `van – nu`-tijden die meelopen, onderdelen, stop) en sluit met naar beneden vegen. Urenverdeling: sliders stap 1, lopen over de sessietijd en kunnen samen niet meer dan de sessie zijn.
 18. Plusknoppen (agenda-fab en urenverdeling) zijn glas; het sessiepaneel is een klein doorzichtig venster boven de timerknop (knoppen blijven bereikbaar).
+19. Sessiepaneel: alleen de werktijd (`van – nu`) en de onderdelen, lager boven de timerknop; tik op de timerknop terwijl het paneel open is eindigt de sessie.
 
 ## Werkafspraken
 

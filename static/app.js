@@ -250,7 +250,6 @@ if ($('#sessie')) {
     button.setAttribute('aria-label', run ? 'Sessie openen' : open ? 'Vragenlijst invullen' : 'Start sessie');
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
-      $('#paneel-tijd').textContent = clock(Date.now() - run.start);
       const hm = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
       $('#paneel-tijden').textContent = `${hm(run.start)} – ${hm(Date.now())}`;
       const done = totals(run);
@@ -269,6 +268,8 @@ if ($('#sessie')) {
       try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now(), marks: [] })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
       return draw();
     }
+    // tweede tik, met het venster open: de sessie eindigt
+    if (!panel.hidden) return stop();
     panel.hidden = false;
     draw();
   });
@@ -300,7 +301,7 @@ if ($('#sessie')) {
     panel.hidden = true;
     draw();
   });
-  $('#paneel-stop').addEventListener('click', () => {
+  const stop = () => {
     const run = read(KEY);
     if (!run) return;
     const end = Date.now();
@@ -313,7 +314,7 @@ if ($('#sessie')) {
     const saved = { start: run.start, end, blokken };
     try { localStorage.setItem(OPEN, JSON.stringify(saved)); localStorage.removeItem(KEY); } catch {}
     location.href = questions(saved);
-  });
+  };
   setInterval(draw, 1000);
   addEventListener('pageshow', draw);
   draw();

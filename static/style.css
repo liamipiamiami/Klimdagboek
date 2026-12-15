@@ -613,3 +613,7 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .paneel .kop b{font-size:1.35rem}
 .paneel .onderdeel{min-height:42px;margin-bottom:5px;font-size:.95rem;background:color-mix(in srgb,var(--text) 6%,transparent)}
 .paneel #paneel-stop{min-height:44px;font-size:.95rem;margin-top:4px}
+
+.paneel{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.paneel .kop{justify-content:center;margin-bottom:10px}
+.paneel .kop span{color:var(--text);font-size:1.15rem;font-weight:600}

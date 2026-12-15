@@ -25,11 +25,10 @@
 <div id="paneel" class="paneel" hidden>
   <div class="kaart" role="dialog" aria-label="Sessie">
     <i class="greep" aria-hidden="true"></i>
-    <div class="kop"><b id="paneel-tijd">0:00:00</b><span id="paneel-tijden"></span></div>
+    <div class="kop"><span id="paneel-tijden"></span></div>
     <div id="paneel-lijst">
       {% for key, naam in blokken %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
     </div>
-    <button type="button" id="paneel-stop" class="wide big">Stop sessie</button>
   </div>
 </div>
 {% endblock %}

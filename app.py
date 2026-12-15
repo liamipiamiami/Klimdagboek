@@ -305,6 +305,17 @@ def month_data(year, month, per_day, fasen=None):
         level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 1 if trained else 0
         days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes,
                      "fase": fasen.get(fases.maandag(d).isoformat())})
+    # de agenda toont rijen van zeven dagen vanaf de 1e: een rij telt als één week, met de fase van haar eerste dag
+    for r in range(0, len(days), 7):
+        for day in days[r:r + 7]:
+            day["fase"] = days[r]["fase"]
+    # de omlijning van een fase volgt de dagen met dezelfde fase, ook over meerdere weken
+    def same(i, j):
+        return 0 <= j < len(days) and bool(days[i]["fase"]) and days[j]["fase"] == days[i]["fase"]
+    for i, day in enumerate(days):
+        day["rand"] = "".join(c for c, open_ in (("t", not same(i, i - 7)), ("b", not same(i, i + 7)),
+                                                ("l", i % 7 == 0 or not same(i, i - 1)),
+                                                ("r", i % 7 == 6 or not same(i, i + 1))) if open_) if day["fase"] else ""
     return [days[i:i + 7] for i in range(0, len(days), 7)]
 
 
@@ -672,7 +683,7 @@ def apply_ai_actions(user, today, schema, plan):
             if isinstance(items, list):
                 saved = conn.execute("SELECT COUNT(*) FROM bewaard WHERE gebruiker=?", (user,)).fetchone()[0]
                 n = 0
-                for item in items[:8]:
+                for item in items[:12]:
                     if not isinstance(item, dict) or saved + n >= 500:
                         continue
                     name = bibliotheek.vind(DB_PATH, item.get("naam", ""))
@@ -725,7 +736,7 @@ def coach_ask():
     user, today = uid(), datetime.now(TZ).date()
     if kind == "coach":
         system += "\n\n" + fases.prompt(db(), user, today, DAGEN, [e["naam"] for e in klimmen.OEFENINGEN],
-                                       list(saved_rows()))
+                                       list(saved_rows()), bibliotheek.stretchnamen(DB_PATH))
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
     result = queue.Queue()

@@ -16,14 +16,15 @@ BLOK = re.compile(r"\[\[(SCHEMA|WORKOUTS)\]\](.*?)(?:\[\[/\1\]\]|\Z)", re.S | re
 
 PLANNER = """
 Je kunt de agenda en de bewaarde workouts van de klimmer direct bijwerken. Doe dat alleen als de klimmer hier zelf om vraagt \
-(een schema, trainingsfases of weekindeling, of workouts uitkiezen). Schrijf dan eerst een kort gewoon antwoord en zet er \
+(een schema, trainingsfases of weekindeling, of trainingen, workouts of stretches bewaren). Schrijf dan eerst een kort gewoon antwoord en zet er \
 helemaal onderaan een of beide blokken achter, exact in dit formaat, met geldige JSON op een regel:
 [[SCHEMA]]{{"start":"JJJJ-MM-DD","fases":[{{"fase":"basis","weken":4}},{{"fase":"kracht","weken":3}},{{"fase":"herstel","weken":1}}]}}[[/SCHEMA]]
 [[WORKOUTS]]{{"oefeningen":[{{"naam":"Pull-up","modus":"reps","sets":3,"doel":8,"rust":120,"kg":null}}]}}[[/WORKOUTS]]
 Regels: de fases zijn basis, kracht, power, piek en herstel ("geen" laat weken leeg). start is een maandag; de fases volgen \
 elkaar op, samen hooguit 52 weken. Bij workouts is modus "reps" of "tijd" (doel = aantal reps of seconden), rust in seconden, \
-kg mag null zijn, hooguit 8 oefeningen. Voor pull-ups en hangboardgrepen gebruik je exact een naam uit deze lijst: {klim}. \
-Andere oefeningen noem je met hun gewone Engelse naam, zoals "Plank". De klimmer ziet de blokken niet: zeg in je antwoord \
+kg mag null zijn, hooguit 12 oefeningen. Een training, workout of stretchroutine die de klimmer vraagt bewaar je hier: elke oefening of stretch \
+wordt een bewaarde kaart onder Workouts → Bewaard (stretches: modus "tijd", doel 30 tot 60 seconden per kant, rust 10 tot 20). Voor pull-ups en hangboardgrepen gebruik je exact een naam uit deze lijst: {klim}. \
+Voor stretches kies je bij voorkeur een naam uit deze lijst: {stretch}. Andere oefeningen noem je met hun gewone Engelse naam, zoals "Plank". De klimmer ziet de blokken niet: zeg in je antwoord \
 kort welke weken en fases je hebt ingesteld en welke workouts je hebt bewaard. Vraagt de klimmer hier niet om, gebruik de \
 blokken dan niet.
 Vandaag is {vandaag} ({dag}). Fases die al in de agenda staan: {fases}. Al bewaarde oefeningen: {bewaard}."""
@@ -49,11 +50,11 @@ def zetten(conn, user, weken):
             conn.execute("DELETE FROM weekfases WHERE gebruiker=? AND week=?", (user, week))
 
 
-def prompt(conn, user, vandaag, dagnamen, klimnamen, bewaard):
+def prompt(conn, user, vandaag, dagnamen, klimnamen, bewaard, stretches=()):
     huidig = maandag(vandaag)
     bekend = laden(conn, user, huidig - timedelta(weeks=2), huidig + timedelta(weeks=MAX_WEKEN))
     fases = ", ".join(f"{w}: {FASEN[f][0].lower()}" for w, f in sorted(bekend.items())[:40]) or "geen"
-    return PLANNER.format(klim=", ".join(klimnamen), vandaag=vandaag.isoformat(), dag=dagnamen[vandaag.weekday()],
+    return PLANNER.format(klim=", ".join(klimnamen), stretch=", ".join(stretches) or "geen lijst beschikbaar", vandaag=vandaag.isoformat(), dag=dagnamen[vandaag.weekday()],
                           fases=fases, bewaard=", ".join(bewaard[:30]) or "geen")
 
 

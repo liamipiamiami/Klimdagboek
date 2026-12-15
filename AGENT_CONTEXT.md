@@ -34,6 +34,7 @@
 19. Sessiepaneel: alleen de werktijd (`van – nu`) en de onderdelen, lager boven de timerknop; tik op de timerknop terwijl het paneel open is eindigt de sessie.
 20. Gekozen onderdeel in het sessiepaneel wordt groen; het paneel blijft open.
 21. Eindscherm van een workout: knoppen Nieuwe workout en Terug naar agenda (`/?maand=...`).
+22. Fases in de agenda: omlijning om de hele rij (een rij van 7 dagen telt als een week, fase van de eerste dag); opeenvolgende rijen met dezelfde fase vormen één vorm (`data-rand`, `::before` in style.css). De AI-coach kan ook stretches en trainingen bewaren (prompt met stretchnamen uit de bibliotheek, hooguit 12 oefeningen).
 
 ## Werkafspraken
 

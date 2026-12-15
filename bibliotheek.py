@@ -108,6 +108,13 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=None, arm="2", per_pagina=30):
             "meer": pagina * per_pagina < len(gevonden), "melding": fout}
 
 
+def stretchnamen(db_path, aantal=60):
+    """Een spreiding van stretchnamen uit de bibliotheek, om de AI exacte namen te geven."""
+    namen = [e["naam"] for e in _lijst(db_path) if e["stretch"]]
+    stap = max(1, len(namen) // aantal)
+    return namen[::stap][:aantal]
+
+
 def vind(db_path, naam):
     """Zoekt een door de AI genoemde oefening in de lijsten; onbekend = eigen oefening (naam blijft zoals die is)."""
     naam = " ".join(str(naam).split())[:80]

@@ -309,6 +309,7 @@ if ($('#sessie')) {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);
         row.disabled = !!m;
+        row.querySelector('small').textContent = m ? `${Math.max(1, Math.round(m))} min` : '';
       });
     }
   };

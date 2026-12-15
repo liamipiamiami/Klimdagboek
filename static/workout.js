@@ -63,6 +63,7 @@
         numberField(item, 'rust', 'rust s', 0, 900, update)), remove);
       return card;
     }));
+    el('wo-saved-list').querySelectorAll('.ex').forEach(c => mark(c.querySelector('.ex-add'), planned(c.dataset.naam) >= 0));
     el('wo-empty').hidden = plan.length > 0;
     el('wo-start').hidden = el('wo-soort-row').hidden = !plan.length;
     el('wo-browse-done').textContent = plan.length ? `Klaar (${plan.length})` : 'Klaar';
@@ -88,7 +89,7 @@
   };
 
   // ---------- oefeningen bladeren ----------
-  let arm = '2', muscle = root.dataset.start, query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let arm = '2', muscle = 'stretch', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -97,7 +98,7 @@
   const showDetail = (card, ex) => {
     const open = card.querySelector('.detail');
     if (open) return open.remove();
-    el('wo-results').querySelectorAll('.detail').forEach(d => d.remove());
+    card.parentElement.querySelectorAll('.detail').forEach(d => d.remove());
     const box = make('div', { className: 'detail' });
     if (ex.fotos.length) {
       const photos = make('div', { className: 'foto' });
@@ -138,13 +139,35 @@
         await bookmark(ex.naam, !ex.bewaard);
         ex.bewaard = !ex.bewaard;
         star(keepIt, ex.bewaard);
-        if (!ex.bewaard && muscle === 'bewaard') restart();
+        if (card.parentElement === el('wo-saved-list')) loadSaved();
       } catch (error) {
-        el('wo-status').textContent = error.message;
+        el(card.parentElement === el('wo-saved-list') ? 'wo-saved-status' : 'wo-status').textContent = error.message;
       }
     });
     info.addEventListener('click', () => showDetail(card, ex));
+    card.dataset.naam = ex.naam;
     return card;
+  };
+  // bewaarde oefeningen staan direct op de workoutspagina
+  let savedRound = 0;
+  const loadSaved = async () => {
+    const mine = ++savedRound;
+    try {
+      const items = [];
+      for (let p = 1, again = true; again; p++) {
+        const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: 'bewaard', pagina: p }));
+        if (res.redirected) return location.reload();
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        items.push(...d.items);
+        again = d.meer;
+      }
+      if (mine !== savedRound) return;
+      el('wo-saved-list').replaceChildren(...items.map(resultCard));
+      el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op ☆.';
+    } catch {
+      if (mine === savedRound) el('wo-saved-status').textContent = 'Bewaarde oefeningen laden lukte niet.';
+    }
   };
   const fetchPage = async () => {
     if (loading || !more || el('wo-browse').hidden) return;
@@ -176,7 +199,7 @@
       el('wo-results').append(...d.items.map(resultCard));
       el('wo-arms').hidden = muscle !== 'klimmen';
       el('wo-status').textContent = el('wo-results').childElementCount ? ''
-        : muscle === 'bewaard' && !query ? 'Nog niets bewaard. Tik op ☆ bij een oefening.' : 'Niets gevonden.';
+        : 'Niets gevonden.';
     } catch (error) {
       if (mine !== round) return;
       more = false;
@@ -219,7 +242,7 @@
     el('wo-arms').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
     restart();
   }));
-  el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); });
+  el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); loadSaved(); });
 
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
@@ -544,4 +567,5 @@
     }
   } catch {}
   drawPlan();
+  loadSaved();
 })();

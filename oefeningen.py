@@ -1,13 +1,11 @@
 """Oefeningenlijst van exercise-api.com (CC BY 4.0), wekelijks opgehaald en lokaal bewaard."""
 import json, os, threading, time, urllib.request
 
+import klimmen
+
 URL = "https://exercise-api.com/v1/exercises?limit=200"
 VERS = 7 * 86400  # de gratis API staat 100 aanvragen per dag toe
 OPNIEUW = 3600    # na een mislukte poging pas na een uur weer proberen
-
-# deze staan niet (allemaal) in de API, maar horen bij klimmen
-KLIMMEN = ["Max hang", "Repeaters", "Dead hang", "Pull-up", "Lock-off", "Campus board", "Front lever",
-           "Scapular pull-up", "Wrist curl", "Reverse wrist curl"]
 
 SPIEREN = {"abs": "Buik", "biceps": "Biceps", "calves": "Kuiten", "chest": "Borst", "forearms": "Onderarmen",
            "front_delts": "Schouders voor", "glutes": "Billen", "hamstrings": "Hamstrings", "lats": "Lats",
@@ -64,7 +62,7 @@ def groepen(db_path):
     per_spier = {}
     for e in lijst:
         per_spier.setdefault(SPIEREN.get(e["spier"], "Overig"), []).append(e["naam"])
-    return [("Klimmen", KLIMMEN)] + [(groep, sorted(namen)) for groep, namen in sorted(per_spier.items())]
+    return [("Klimmen", [e["naam"] for e in klimmen.OEFENINGEN])] + [(groep, sorted(namen)) for groep, namen in sorted(per_spier.items())]
 
 
 def tekst(s):

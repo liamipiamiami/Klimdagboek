@@ -78,7 +78,7 @@ def _lijst(db_path):
 
 def chips(db_path):
     aanwezig = {e["spier"] for e in _lijst(db_path)}
-    return ([["bewaard", "★ Bewaard"], ["stretch", "Stretches"], ["klimmen", "Klimmen"], ["", "Alles"]]
+    return ([["stretch", "Stretches"], ["klimmen", "Klimmen"], ["", "Alles"]]
             + sorted([[k, v] for k, v in SPIEREN.items() if k in aanwezig], key=lambda c: c[1]))
 
 
@@ -88,7 +88,7 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=(), arm="2", per_pagina=30):
     if filter_ == "bewaard":
         bekend = {e["naam"]: e for e in klimmen.OEFENINGEN + lijst}
         lijst = [bekend.get(n) or {"naam": n, "info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}
-                 for n in bewaard]
+                 for n in bewaard if not klimmen.vervallen(n)]
     elif filter_ == "klimmen":
         lijst = [e for e in klimmen.OEFENINGEN if e["arm"] in ("", arm)]
     elif filter_ == "stretch":

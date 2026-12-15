@@ -339,7 +339,7 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .wo section{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .wo input[type=number]{text-align:center}
 .center{text-align:center}
-.leeg{text-align:center;padding:14vh 0 18px;color:var(--muted)}
+.leeg{text-align:center;padding:4vh 0 18px;color:var(--muted)}
 .leeg p{margin:0 0 14px;font-size:1.05rem}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .chips button{flex:none;min-height:36px;padding:4px 14px;background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:none;font-weight:500;font-size:.88rem}
@@ -351,6 +351,9 @@ button.plan-head,button.ex-info{display:flex;align-items:center;gap:12px;flex:1;
 .plan-head b,.ex-info b{display:block;font-weight:600;overflow-wrap:anywhere}
 .plan-head small,.ex-info small{display:block;color:var(--muted);font-weight:400;font-size:.8rem}
 .thumb{width:56px;height:56px;flex:none;border-radius:12px;object-fit:cover;background:var(--field)}
+.thumb[src$=".jpg"][src*="/klim-"]{width:84px;object-fit:contain;background:#fff}
+.foto img[src*="/klim-"]{object-fit:contain;background:#fff}
+.kop{margin:22px 0 8px;font-size:1.05rem}
 .ex-row{display:flex;align-items:center;gap:8px}
 button.ex-add{width:40px;height:40px;min-height:0;flex:none;padding:0;font-size:1.3rem;background:var(--field);color:var(--text);box-shadow:none}
 button.ex-add.on{background:var(--accent);color:#fff}

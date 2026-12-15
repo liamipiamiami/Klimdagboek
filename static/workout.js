@@ -651,6 +651,10 @@
     forget();
     clearInterval(ticker);
     lock?.release?.();
+    plan = [];
+    openItem = null;
+    ownKind = false;
+    drawPlan();
     reset();
   });
 

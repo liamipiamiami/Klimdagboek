@@ -547,7 +547,7 @@ body.open .sessie-knop{display:none}
 .day.today{box-shadow:none;outline:2px solid var(--accent-text);outline-offset:2px;font-weight:700}
 
 /* fases: een gekleurde ring om de dagen van een week */
-[data-fase=basis]{--fc:#4da3ff}[data-fase=kracht]{--fc:#b27cff}[data-fase=power]{--fc:#ffa23a}
+[data-fase=basis]{--fc:#4da3ff}[data-fase=kracht]{--fc:#b27cff}[data-fase=volume]{--fc:#ffa23a}
 [data-fase=piek]{--fc:#ff5d73}[data-fase=herstel]{--fc:#4fd68a}
 #agenda .day[data-fase]{border-color:var(--fc);box-shadow:inset 0 0 0 1.5px var(--fc),0 0 12px color-mix(in srgb,var(--fc) 38%,transparent)}
 .fase-legend{margin:2px 0 14px}

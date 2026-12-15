@@ -225,7 +225,14 @@ def theme():
 
 
 app.jinja_env.globals["theme"] = theme
-app.jinja_env.globals["fasen"] = fases.FASEN
+app.jinja_env.globals["fasen_standaard"] = fases.FASEN
+
+
+@app.context_processor
+def phase_names():
+    """In elke pagina: de fases met de eigen namen van de ingelogde klimmer."""
+    user = g.get("user")
+    return {"fasen": fases.namen(db(), user["id"]) if user else fases.FASEN}
 
 
 def boulder_list():
@@ -678,7 +685,7 @@ def apply_ai_actions(user, today, schema, plan):
         with conn:
             if schema:
                 try:
-                    weeks = fases.schema_weken(schema, today)
+                    weeks = fases.schema_weken(schema, today, fases.namen(conn, user))
                     fases.zetten(conn, user, weeks)
                     n = len(weeks)
                     done.append({"tekst": f"{n} {'week' if n == 1 else 'weken'} in je agenda gekleurd", "href": "/fases"})
@@ -950,8 +957,19 @@ def settings_page():
         ai_prompts={kind: (settings.get("prompts", {}).get(kind, default)
                            if isinstance(settings.get("prompts"), dict) else default)
                     for kind, default in ai.PROMPTS.items()},
-        default_provider=ai.choose_provider(settings),
+        default_provider=ai.choose_provider(settings), fasen_eigen=fases.eigen(db(), uid()),
         melding=session.pop("melding", None))
+
+
+@app.post("/instellingen/fases")
+def set_phase_names():
+    try:
+        fases.namen_opslaan(db(), uid(), fases.namen_lezen(request.form))
+        db().commit()
+        session["melding"] = "Namen van de fases bewaard."
+    except ValueError:
+        session["melding"] = "Elke fase heeft een eigen naam nodig, geen twee dezelfde."
+    return redirect(url_for("settings_page"))
 
 
 @app.post("/instellingen/thema")

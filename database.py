@@ -42,6 +42,10 @@ def init(db_path):
         conn.execute("""CREATE TABLE IF NOT EXISTS weekfases (
             gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
             PRIMARY KEY (gebruiker, week))""")
+        conn.execute("UPDATE weekfases SET fase='volume' WHERE fase='power'")  # fase Power heet nu Volume
+        conn.execute("""CREATE TABLE IF NOT EXISTS fasenamen (
+            gebruiker INTEGER NOT NULL, fase TEXT NOT NULL, naam TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, fase))""")
 
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:

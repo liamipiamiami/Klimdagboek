@@ -620,3 +620,4 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 
 .paneel .onderdeel.klaar{background:rgba(52,199,89,.28);border-color:#34c759;opacity:1}
 .paneel .onderdeel.klaar small,.paneel .onderdeel.klaar span::before{color:#7df29a}
+a.wide.ghost{text-decoration:none;border-radius:999px}

@@ -33,6 +33,7 @@
 18. Plusknoppen (agenda-fab en urenverdeling) zijn glas; het sessiepaneel is een klein doorzichtig venster boven de timerknop (knoppen blijven bereikbaar).
 19. Sessiepaneel: alleen de werktijd (`van – nu`) en de onderdelen, lager boven de timerknop; tik op de timerknop terwijl het paneel open is eindigt de sessie.
 20. Gekozen onderdeel in het sessiepaneel wordt groen; het paneel blijft open.
+21. Eindscherm van een workout: knoppen Nieuwe workout en Terug naar agenda (`/?maand=...`).
 
 ## Werkafspraken
 

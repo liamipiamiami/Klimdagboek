@@ -626,8 +626,8 @@
       : saving ? 'Opslaan…' : failed ? failed + ' Je sets staan nog op dit apparaat.'
       : `${state.done.length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
     el('wo-retry').hidden = !failed;
-    el('wo-view').hidden = !(saved && result?.id);
-    if (result?.id) el('wo-view').href = `/?dag=${result.datum}&bewerk=${result.id}`;
+    // zonder parameters opent de agenda het logscherm, dus altijd een maand meegeven
+    el('wo-view').href = '/?maand=' + (result?.datum || new Date().toISOString()).slice(0, 7);
     if (saved) forget();
   };
   const end = () => {

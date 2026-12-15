@@ -214,12 +214,17 @@ def boulder_rows(imported, own):
 app.jinja_env.globals["boulder_rows"] = boulder_rows
 
 # thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
-THEMA = {"mode": ("donker", "licht", "auto"), "accent": ("paars", "blauw", "oranje", "grijs"), "agenda": ("vuur", "paars")}
+THEMA = {"mode": ("donker", "licht", "auto", "grijs"),
+         "accent": ("paars", "blauw", "oranje", "groen"), "agenda": ("vuur", "paars")}
 
 
 def theme():
     chosen = request.cookies.get("thema", "").split(".")
     chosen += [""] * len(THEMA)
+    if chosen[1] == "grijs":
+        if chosen[0] != "licht":
+            chosen[0] = "grijs"
+        chosen[1] = "paars"
     return {key: value if value in options else options[0]
             for (key, options), value in zip(THEMA.items(), chosen)}
 

@@ -23,8 +23,8 @@
   <form class="group looks" method="post" action="{{ url_for('set_theme') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     {% for key, title, options in [
-         ('mode', 'Weergave', [('donker', 'Donker'), ('licht', 'Licht'), ('auto', 'Auto')]),
-         ('accent', 'Kleur', [('paars', 'Paars'), ('blauw', 'Blauw'), ('oranje', 'Oranje'), ('grijs', 'Donkergrijs')]),
+         ('mode', 'Weergave', [('donker', 'Donker'), ('licht', 'Licht'), ('auto', 'Auto'), ('grijs', 'Donkergrijs')]),
+         ('accent', 'Kleur', [('paars', 'Paars'), ('blauw', 'Blauw'), ('oranje', 'Oranje'), ('groen', 'Groen')]),
          ('agenda', 'Agenda', [('vuur', 'Geel-rood'), ('paars', 'Paars')])] %}
     <div class="choice">
       <span>{{ title }}</span>

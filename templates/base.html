@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 {% set th = theme() %}
-{% if th.mode != 'licht' %}<meta name="theme-color" content="{{ '#1a1b1e' if th.accent == 'grijs' else '#08070b' }}"{% if th.mode == 'auto' %} media="(prefers-color-scheme: dark)"{% endif %}>{% endif %}
-{% if th.mode != 'donker' %}<meta name="theme-color" content="#f2f1f6"{% if th.mode == 'auto' %} media="(prefers-color-scheme: light)"{% endif %}>{% endif %}
+{% if th.mode != 'licht' %}<meta name="theme-color" content="{{ '#1a1b1e' if th.mode == 'grijs' else '#08070b' }}"{% if th.mode == 'auto' %} media="(prefers-color-scheme: dark)"{% endif %}>{% endif %}
+{% if th.mode in ('licht', 'auto') %}<meta name="theme-color" content="#f2f1f6"{% if th.mode == 'auto' %} media="(prefers-color-scheme: light)"{% endif %}>{% endif %}
 <meta name="apple-mobile-web-app-title" content="Klimdagboek">
 <link rel="apple-touch-icon" href="{{ asset('icon-180.png') }}">
 <link rel="icon" type="image/png" href="{{ asset('icon-180.png') }}">

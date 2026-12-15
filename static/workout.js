@@ -381,7 +381,6 @@
     // bij een timer (tijd of rust) alleen de timer met terug, pauze/start en vooruit
     const clockView = resting || timed;
     el('wo-timer').hidden = !clockView;
-    el('wo-controls').hidden = clockView;
     el('wo-stop').hidden = clockView && !state.paused;  // afronden kan in pauze
     el('wo-back').disabled = !state.done.length;
     el('wo-pic').hidden = !it.fotos?.length;
@@ -390,9 +389,6 @@
     el('wo-done').hidden = clockView;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
       make('i', { className: i < n ? 'on' : '' })));
-    el('wo-undo').disabled = !state.done.length;
-    el('wo-pause').textContent = state.paused ? 'Verder' : 'Pauze';
-    el('wo-pause').setAttribute('aria-pressed', String(!!state.paused));
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
@@ -522,7 +518,6 @@
     keep();
     draw();
   };
-  el('wo-pause').addEventListener('click', togglePause);
   el('wo-play').addEventListener('click', () => {
     if (state.paused || state.rest || state.timer) return togglePause();
     unlockAudio();
@@ -551,7 +546,6 @@
     keep();
     draw();
   };
-  el('wo-skip').addEventListener('click', forward);
   el('wo-fwd').addEventListener('click', forward);
   const back = () => {
     const last = state.done.pop();
@@ -563,7 +557,6 @@
     draw();
     save();
   };
-  el('wo-undo').addEventListener('click', back);
   el('wo-back').addEventListener('click', back);
   el('wo-stop').addEventListener('click', () => {
     const open = state.items.some((it, i) => doneFor(i) < it.sets);

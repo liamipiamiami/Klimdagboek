@@ -83,7 +83,8 @@
     if (at >= 0) plan.splice(at, 1);
     else plan.push({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null,
       ...(ex.stretch ? { modus: 'tijd', sets: 2, doel: 30, rust: 10 }
-        : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust || 90 }) });
+        : { modus: ex.modus || 'reps', sets: ex.sets || 3, doel: ex.doel || 8, rust: ex.rust || 90 }),
+      ...ex.eigen });
     drawPlan();
     return at < 0;
   };
@@ -95,11 +96,52 @@
     button.classList.toggle('on', on);
     button.setAttribute('aria-pressed', String(on));
   };
+  const editForm = ex => {
+    const start = { modus: ex.modus || (ex.stretch ? 'tijd' : 'reps'), sets: ex.sets || (ex.stretch ? 2 : 3),
+      doel: ex.doel || (ex.stretch ? 30 : 8), rust: ex.rust ?? (ex.stretch ? 10 : 90), kg: null, ...ex.eigen };
+    const field = (label, props) => {
+      const input = make('input', props);
+      return [make('label', {}, make('small', { textContent: label }), input), input];
+    };
+    const number = (label, value) => field(label, { type: 'number', step: 'any', value: value ?? '' });
+    const [nameBox, name] = field('naam', { type: 'text', value: ex.naam, maxLength: 80 });
+    nameBox.className = 'naam';
+    const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd', 'tijd'));
+    mode.value = start.modus;
+    const [setsBox, sets] = number('sets', start.sets);
+    const [goalBox, goal] = number('reps/sec', start.doel);
+    const [kgBox, kg] = number('kg', start.kg);
+    const [restBox, rest] = number('rust s', start.rust);
+    const message = make('p', { className: 'muted center' });
+    message.setAttribute('role', 'status');
+    const button = make('button', { type: 'button', className: 'wide', textContent: 'Opslaan' });
+    button.addEventListener('click', async () => {
+      const body = new FormData();
+      Object.entries({ csrf: el('csrf').value, oud: ex.naam, naam: name.value.trim(), modus: mode.value,
+        sets: sets.value, doel: goal.value, kg: kg.value, rust: rest.value }).forEach(([k, v]) => body.set(k, v));
+      button.disabled = true;
+      try {
+        const res = await fetch('/workouts/aanpassen', { method: 'POST', body });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.fout);
+        const at = planned(ex.naam);  // staat hij al in de workout, dan daar ook bijwerken
+        if (at >= 0) Object.assign(plan[at], d.eigen, { naam: d.naam });
+        await loadSaved();
+        drawPlan();
+      } catch (error) {
+        message.textContent = error.message || 'Opslaan lukte niet.';
+        button.disabled = false;
+      }
+    });
+    return make('div', { className: 'edit' }, make('div', { className: 'plan-fields' }, nameBox,
+      make('label', {}, make('small', { textContent: 'soort' }), mode), setsBox, goalBox, kgBox, restBox), button, message);
+  };
   const showDetail = (card, ex) => {
     const open = card.querySelector('.detail');
     if (open) return open.remove();
     card.parentElement.querySelectorAll('.detail').forEach(d => d.remove());
     const box = make('div', { className: 'detail' });
+    if (card.parentElement === el('wo-saved-list')) box.append(editForm(ex));
     if (ex.fotos.length) {
       const photos = make('div', { className: 'foto' });
       moving(photos, ex.fotos);
@@ -107,7 +149,7 @@
     }
     if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
     box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
-      href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.naam) }));
+      href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.basis || ex.naam) }));
     card.append(box);
   };
   const bookmark = async (naam, on) => {
@@ -125,7 +167,7 @@
   };
   const resultCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
-      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.info })));
+      picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: ex.eigen ? summary(ex.eigen) : ex.info })));
     const pick = make('button', { type: 'button', className: 'ex-add' });
     pick.setAttribute('aria-label', ex.naam + ' toevoegen');
     mark(pick, planned(ex.naam) >= 0);
@@ -135,6 +177,7 @@
     star(keepIt, ex.bewaard);
     const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt, pick));
     keepIt.addEventListener('click', async () => {
+      if (ex.bewaard && ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
       try {
         await bookmark(ex.naam, !ex.bewaard);
         ex.bewaard = !ex.bewaard;
@@ -347,6 +390,8 @@
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
+  // 5 seconden klaar maken, daarna telt de set
+  const startTimer = () => { state.timer = { go: now() + 5000, doel: Math.round(item().doel) }; };
   const finishSet = value => {
     const it = item();
     state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg: it.kg });
@@ -369,6 +414,8 @@
       const left = (state.rest.until - time()) / 1000;
       if (left <= 0) {
         state.rest = null;
+        // getimede set start vanzelf; niet als de app op de achtergrond staat of de rust al lang voorbij is
+        if (item().modus === 'tijd' && item().doel >= 1 && left > -3 && !document.hidden) startTimer();
         keep();
         goBeep();
         return draw();
@@ -444,7 +491,7 @@
     const t = state.timer;
     if (!t) {
       if (!(it.doel >= 1)) return el('wo-in-doel').focus();
-      state.timer = { go: now() + 5000, doel: Math.round(it.doel) };
+      startTimer();
       return tick();
     }
     const held = Math.floor((now() - t.go) / 1000);
@@ -479,8 +526,10 @@
   el('wo-skip').addEventListener('click', () => {
     resume();
     ticked = 0;
-    if (state.rest) state.rest = null;
-    else {
+    if (state.rest) {
+      state.rest = null;
+      if (item().modus === 'tijd' && item().doel >= 1) startTimer();
+    } else {
       const next = nextOpen();
       state.timer = null;
       if (next === -1 || next === state.pos) {

@@ -21,6 +21,7 @@
 8. Workouts-pagina opgeschoond: apart bladerscherm met stretches vooraan, uit free-exercise-db (`bibliotheek.py`, publiek domein, geen sleutel, foto's van GitHub, wekelijks ververst). ymove is weer verwijderd (betaald). Timer met pauze, skip en piepjes op 3, 2, 1; geen vaste schema's.
 9. Oefeningen bewaren per account (tabel `bewaard`, filter ★ Bewaard). Klimmen-filter opnieuw opgebouwd in `klimmen.py`: Beastmaker 1000/2000 edges, pockets en mono's (1 en 2 armen; maten van thehangboard.com), one arm pull-up en pinch block pick-up, met eigen pictogrammen `static/klim-*.svg`. `static/` mag geen submappen krijgen (de updater kopieert `static/*`).
 10. Klimlijst opnieuw begonnen: pull-up, one arm pull-up en alle genummerde grepen van de Beastmaker 1000/2000 (2 en 1 arm) met een foto per greep (`static/klim-bm*.jpg`); ook de keuzelijst in het logformulier gebruikt deze lijst. Bewaard is geen filter meer in het toevoegscherm, maar staat direct op `/workouts`.
+11. Bewaarde oefeningen zijn aanpasbaar (naam, soort, sets, reps/sec, kg, rust) via `/workouts/aanpassen`; `bewaard` heeft kolommen `basis` en `instellingen`. Na de rust start een getimede set vanzelf.
 
 ## Werkafspraken
 

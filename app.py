@@ -367,9 +367,31 @@ def workout_page():
     return render_template("workouts.html", soorten=workouts.SOORTEN, eerder=earlier)
 
 
-def saved_names():
-    return [r["naam"] for r in db().execute(
-        "SELECT naam FROM bewaard WHERE gebruiker=? ORDER BY tijd DESC, rowid DESC", (uid(),))]
+def saved_rows():
+    """naam -> {basis, eigen}, nieuwste eerst."""
+    return {r["naam"]: {"basis": r["basis"] or r["naam"], "eigen": json.loads(r["instellingen"] or "null")}
+            for r in db().execute("SELECT naam, basis, instellingen FROM bewaard WHERE gebruiker=? "
+                                  "ORDER BY tijd DESC, rowid DESC", (uid(),))}
+
+
+@app.post("/workouts/aanpassen")
+def workout_customize():
+    """Naam en waarden van een bewaarde oefening wijzigen."""
+    old = request.form.get("oud", "").strip()[:80]
+    name = request.form.get("naam", "").strip()[:80]
+    try:
+        values = workouts.lees_instellingen(request.form)
+    except ValueError:
+        return {"fout": "Controleer de ingevulde waarden."}, 400
+    row = db().execute("SELECT basis FROM bewaard WHERE gebruiker=? AND naam=?", (uid(), old)).fetchone()
+    if not name or not row:
+        return {"fout": "Geef de bewaarde oefening een naam."}, 400
+    if name != old and name in saved_rows():
+        return {"fout": "Je hebt al een bewaarde oefening met die naam."}, 400
+    db().execute("UPDATE bewaard SET naam=?, basis=?, instellingen=? WHERE gebruiker=? AND naam=?",
+                 (name, row["basis"] or old, json.dumps(values), uid(), old))
+    db().commit()
+    return {"ok": True, "naam": name, "eigen": values}
 
 
 @app.post("/workouts/bewaar")
@@ -378,7 +400,7 @@ def workout_bookmark():
     if not name:
         abort(400, "Geen oefening.")
     if request.form.get("aan") == "1":
-        if len(saved_names()) >= 500:
+        if len(saved_rows()) >= 500:
             abort(400, "Je hebt al 500 oefeningen bewaard.")
         db().execute("INSERT OR IGNORE INTO bewaard (gebruiker, naam) VALUES (?,?)", (uid(), name))
     else:
@@ -393,7 +415,7 @@ def workout_exercises():
     query = request.args.get("q", "").strip()[:60]
     page = min(500, max(1, request.args.get("pagina", 1, type=int)))
     arm = "1" if request.args.get("arm") == "1" else "2"
-    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_names(), arm)  # eerst: haalt de lijst zo nodig op
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_rows(), arm)  # eerst: haalt de lijst zo nodig op
     return {**found, "spieren": bibliotheek.chips(DB_PATH)}
 
 

@@ -34,6 +34,10 @@ def init(db_path):
         conn.execute("""CREATE TABLE IF NOT EXISTS bewaard (
             gebruiker INTEGER NOT NULL, naam TEXT NOT NULL,
             tijd TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (gebruiker, naam))""")
+        have = _columns(conn, "bewaard")
+        for column in ("basis", "instellingen"):  # aangepaste oefening: oorspronkelijke naam en eigen waarden
+            if column not in have:
+                conn.execute(f"ALTER TABLE bewaard ADD COLUMN {column} TEXT")
 
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:

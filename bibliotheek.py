@@ -82,13 +82,15 @@ def chips(db_path):
             + sorted([[k, v] for k, v in SPIEREN.items() if k in aanwezig], key=lambda c: c[1]))
 
 
-def zoek(db_path, filter_, tekst, pagina, bewaard=(), arm="2", per_pagina=30):
-    """bewaard: namen die dit account bewaard heeft, nieuwste eerst."""
+def zoek(db_path, filter_, tekst, pagina, bewaard=None, arm="2", per_pagina=30):
+    """bewaard: naam -> {basis, eigen} van dit account, nieuwste eerst."""
+    bewaard = bewaard or {}
     lijst = _lijst(db_path)
     if filter_ == "bewaard":
         bekend = {e["naam"]: e for e in klimmen.OEFENINGEN + lijst}
-        lijst = [bekend.get(n) or {"naam": n, "info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}
-                 for n in bewaard if not klimmen.vervallen(n)]
+        lijst = [{**(bekend.get(r["basis"]) or {"info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}),
+                  "naam": n, "basis": r["basis"]}
+                 for n, r in bewaard.items() if not klimmen.vervallen(r["basis"])]
     elif filter_ == "klimmen":
         lijst = [e for e in klimmen.OEFENINGEN if e["arm"] in ("", arm)]
     elif filter_ == "stretch":
@@ -101,7 +103,6 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=(), arm="2", per_pagina=30):
     gevonden = [e for e in lijst if all(w in e["naam"].lower() for w in woorden)]
     fout = (None if _geheugen[1] or filter_ in ("klimmen", "bewaard")
             else "De oefeningenlijst kon niet worden opgehaald. Probeer het later opnieuw.")
-    sterren = set(bewaard)
-    return {"items": [{**e, "bewaard": e["naam"] in sterren}
+    return {"items": [{**e, "bewaard": e["naam"] in bewaard, "eigen": bewaard.get(e["naam"], {}).get("eigen")}
                       for e in gevonden[(pagina - 1) * per_pagina:pagina * per_pagina]],
             "meer": pagina * per_pagina < len(gevonden), "melding": fout}

@@ -34,6 +34,23 @@ def lees_sets(raw):
     return out
 
 
+def lees_instellingen(form):
+    """Eigen waarden van een bewaarde oefening; ValueError als er iets niet klopt."""
+    modus = form.get("modus")
+    if modus not in ("reps", "tijd"):
+        raise ValueError("modus")
+    uit = {"modus": modus}
+    for veld, laag, hoog in (("sets", 1, 20), ("doel", 1, 7200 if modus == "tijd" else 1000), ("rust", 0, 900)):
+        uit[veld] = int(form.get(veld, ""))
+        if not laag <= uit[veld] <= hoog:
+            raise ValueError(veld)
+    kg = form.get("kg", "").strip().replace(",", ".")
+    uit["kg"] = float(kg) if kg else None
+    if uit["kg"] is not None and not -200 <= uit["kg"] <= 500:
+        raise ValueError("kg")
+    return uit
+
+
 def als_schema(sets_json):
     """Een eerder gedane workout als uitgangspunt om te herhalen."""
     return [{"naam": s["naam"], "modus": "tijd" if s.get("sec") else "reps", "sets": s.get("sets") or 1,

@@ -1,7 +1,6 @@
 :root{--bg:#08070b;--solid:#17151d;--card:rgba(120,112,145,.16);--field:rgba(150,140,180,.16);--text:#f2f0f7;--muted:#9a96a8;--line:rgba(255,255,255,.09);--edge:rgba(255,255,255,.13);--glass:rgba(38,34,50,.55);--shadow:0 8px 28px rgba(0,0,0,.45);--err:#ff7b72;color-scheme:dark;--accent:#8b5cf6;--accent-text:#b79cff;--glow:rgba(139,92,246,.22)}
 :root[data-mode=grijs]{--bg:#1a1b1e;--solid:#26272b;--card:rgba(170,175,186,.13);--field:rgba(175,180,190,.15);--text:#eceef2;--muted:#9b9ea8;--glass:rgba(52,54,60,.55)}
 :root[data-mode=licht]{--bg:#f2f1f6;--solid:#fff;--card:rgba(255,255,255,.72);--field:rgba(95,85,125,.10);--text:#1b1822;--muted:#6b6778;--line:rgba(40,30,70,.10);--edge:rgba(255,255,255,.85);--glass:rgba(255,255,255,.55);--shadow:0 8px 24px rgba(50,35,90,.16);--err:#c0271d;color-scheme:light}
-@media (prefers-color-scheme:light){:root[data-mode=auto]{--bg:#f2f1f6;--solid:#fff;--card:rgba(255,255,255,.72);--field:rgba(95,85,125,.10);--text:#1b1822;--muted:#6b6778;--line:rgba(40,30,70,.10);--edge:rgba(255,255,255,.85);--glass:rgba(255,255,255,.55);--shadow:0 8px 24px rgba(50,35,90,.16);--err:#c0271d;color-scheme:light}}
 :root[data-accent=blauw]{--accent:#2f7bff;--accent-text:#6ea2ff;--glow:rgba(47,123,255,.2)}
 :root[data-accent=oranje]{--accent:#e8743f;--accent-text:#f08a58;--glow:rgba(232,116,63,.18)}
 :root[data-accent=groen]{--accent:#20a66a;--accent-text:#54d99a;--glow:rgba(32,166,106,.2)}
@@ -325,7 +324,7 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .looks .segment button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:16px;background:var(--field);border:2px solid transparent;color:var(--text);font-size:.85rem}
 .looks .segment button.on{background:var(--glow);border-color:var(--accent);color:var(--text)}
 .looks .segment i{width:30px;height:30px;border-radius:50%;border:1px solid var(--edge)}
-.opt-mode-donker i{background:#14121a}.opt-mode-licht i{background:#fff}.opt-mode-auto i{background:linear-gradient(90deg,#14121a 50%,#fff 50%)}.opt-mode-grijs i{background:#4a4f58}
+.opt-mode-donker i{background:#14121a}.opt-mode-grijs i{background:#4a4f58}.opt-mode-licht i{background:#fff}
 .opt-accent-paars i{background:#8b5cf6}.opt-accent-blauw i{background:#2f7bff}.opt-accent-oranje i{background:#e8743f}.opt-accent-groen i{background:#20a66a}
 .opt-agenda-vuur i{background:linear-gradient(135deg,#ffe766,#fb8320,#6e0f16)}.opt-agenda-paars i{background:linear-gradient(135deg,#eadcff,#9150ea,#431680)}
 .state{font-size:.75rem;padding:2px 10px;border-radius:999px;background:var(--field);color:var(--muted)}
@@ -458,7 +457,6 @@ img[src*="/klim-"]{object-fit:contain}
 /* glas: doorschijnende vlakken met vervaging, glans en een lichte rand */
 :root{--sheen:rgba(255,255,255,.07);--sheen-edge:rgba(255,255,255,.16);--lift:0 6px 20px rgba(0,0,0,.28)}
 :root[data-mode=licht]{--sheen:rgba(255,255,255,.65);--sheen-edge:rgba(255,255,255,.95);--lift:0 6px 18px rgba(50,35,90,.10)}
-@media (prefers-color-scheme:light){:root[data-mode=auto]{--sheen:rgba(255,255,255,.65);--sheen-edge:rgba(255,255,255,.95);--lift:0 6px 18px rgba(50,35,90,.10)}}
 body{background:radial-gradient(70% 38% at 100% 0%,var(--glow),transparent 70%),radial-gradient(70% 36% at 0% 55%,var(--glow),transparent 72%),radial-gradient(80% 40% at 100% 100%,var(--glow),transparent 70%) fixed,var(--bg)}
 .group,.card,.plan,.ex,.stepper,.bubble{
   background:linear-gradient(150deg,var(--sheen),transparent 55%),var(--card);
@@ -600,10 +598,11 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .slider::-moz-range-thumb{width:30px;height:30px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
 .slider:active~*,.block .min-out{transition:color .15s}
 .block .min-out{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent-text)}
-/* plusknoppen als glas, sessiepaneel klein en doorzichtig boven de knoppen */
-.fab:not(.fab-work){background:var(--glass);color:var(--accent-text);border:1px solid var(--edge);
-  -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
-  box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
+/* witte plusknop met een symmetrisch gecentreerd kruis */
+.fab:not(.fab-work){background:#fff;color:var(--accent);border:1px solid rgba(0,0,0,.08);font-size:0;
+  box-shadow:var(--shadow)}
+.fab:not(.fab-work)::before,.fab:not(.fab-work)::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:3px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%)}
+.fab:not(.fab-work)::after{transform:translate(-50%,-50%) rotate(90deg)}
 .more-info{background:var(--glass);color:var(--accent-text);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--edge)}
 .paneel{z-index:1;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0 14px calc(100px + env(safe-area-inset-bottom))}
 .paneel .kaart{max-width:340px;max-height:60dvh;padding:14px 12px 12px;border-radius:26px;

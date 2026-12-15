@@ -214,7 +214,7 @@ def boulder_rows(imported, own):
 app.jinja_env.globals["boulder_rows"] = boulder_rows
 
 # thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
-THEMA = {"mode": ("donker", "licht", "auto", "grijs"),
+THEMA = {"mode": ("donker", "grijs", "licht"),
          "accent": ("paars", "blauw", "oranje", "groen"), "agenda": ("vuur", "paars")}
 
 

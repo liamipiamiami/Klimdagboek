@@ -251,6 +251,8 @@ if ($('#sessie')) {
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
       $('#paneel-tijd').textContent = clock(Date.now() - run.start);
+      const hm = t => new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+      $('#paneel-tijden').textContent = `${hm(run.start)} – ${hm(Date.now())}`;
       const done = totals(run);
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
@@ -270,7 +272,24 @@ if ($('#sessie')) {
     panel.hidden = false;
     draw();
   });
-  $('#paneel-dicht').addEventListener('click', () => { panel.hidden = true; });
+  // naar beneden vegen sluit het venster
+  const card = panel.querySelector('.kaart');
+  let y0 = null, dy = 0;
+  card.addEventListener('touchstart', e => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; card.style.transition = 'none'; } }, { passive: true });
+  card.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    card.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  const release = () => {
+    if (y0 === null) return;
+    y0 = null;
+    card.style.transition = '';
+    card.style.transform = '';
+    if (dy > 70) panel.hidden = true;
+  };
+  card.addEventListener('touchend', release);
+  card.addEventListener('touchcancel', release);
   panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
   // een keuze is definitief en sluit het venster
   $('#paneel-lijst').addEventListener('click', e => {

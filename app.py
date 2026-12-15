@@ -301,7 +301,8 @@ def month_data(year, month, per_day, fasen=None):
         d = date(year, month, n)
         rows = per_day.get(d.isoformat(), [])
         minutes = sum(r["duur_min"] or 0 for r in rows if r["type"] != "Rust")
-        level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 0
+        trained = any(r["type"] != "Rust" for r in rows)
+        level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 1 if trained else 0
         days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes,
                      "fase": fasen.get(fases.maandag(d).isoformat())})
     return [days[i:i + 7] for i in range(0, len(days), 7)]

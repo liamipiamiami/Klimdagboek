@@ -127,7 +127,7 @@
   };
 
   // ---------- oefeningen bladeren ----------
-  let arm = '2', muscle = 'stretch', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let arm = '2', muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -249,14 +249,10 @@
     if (saved) return savedCard(ex);
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }), make('small', { textContent: saved ? summary(ex.eigen || { kg: null, ...baseFor(ex) }) : ex.eigen ? summary(ex.eigen) : ex.info })));
-    const pick = make('button', { type: 'button', className: 'ex-add' });
-    pick.setAttribute('aria-label', ex.naam + ' toevoegen');
-    mark(pick, planned(ex.naam) >= 0);
-    pick.addEventListener('click', () => mark(pick, toggle(ex)));
     const keepIt = make('button', { type: 'button', className: 'ex-star' });
     keepIt.setAttribute('aria-label', ex.naam + ' bewaren');
     star(keepIt, ex.bewaard);
-    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt, pick));
+    const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt));
     keepIt.addEventListener('click', async () => {
       if (ex.bewaard && ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
       try {
@@ -352,9 +348,9 @@
   el('wo-own').addEventListener('click', () => {
     const name = el('wo-search').value.trim().slice(0, 80);
     if (!name) return;
-    if (planned(name) < 0) toggle({ naam: name });
-    bookmark(name, true).catch(() => {});  // eigen oefeningen komen ook bij Bewaard
-    el('wo-own').textContent = `✓ ${name} toegevoegd en bewaard`;
+    bookmark(name, true).then(() => {  // eigen oefeningen komen ook bij Bewaard
+      el('wo-own').textContent = `✓ ${name} bewaard`;
+    }).catch(() => { el('wo-own').textContent = 'Bewaren lukte niet.'; });
   });
   new IntersectionObserver(entries => { if (entries[0].isIntersecting) fetchPage(); }, { rootMargin: '300px' }).observe(el('wo-more'));
   el('wo-browse-open').addEventListener('click', () => {

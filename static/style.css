@@ -645,3 +645,17 @@ a.wide.ghost{text-decoration:none;border-radius:999px}
 
 /* getal van vandaag gloeit, in dezelfde kleur als de andere dagen */
 #agenda .day.today,.day.today{color:var(--text);text-shadow:0 0 8px color-mix(in srgb,var(--text) 80%,transparent),0 0 16px color-mix(in srgb,var(--text) 45%,transparent)}
+
+/* workouts: de workouts van de dag staan open bovenaan */
+.dag-kop{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin-top:6px}
+.dag-kop h3{margin:14px 0 10px;text-align:center}
+.dag-kop a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;font-size:1.6rem;text-decoration:none;color:var(--text)}
+.dag-lijst{display:grid;gap:8px;margin-bottom:6px}
+button.dag-rij{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:0;padding:12px 14px;text-align:left;
+  background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--text);border:1px solid var(--line);border-radius:18px;box-shadow:none;font-weight:400}
+.dag-rij b{font-weight:650}
+.dag-rij em{font-style:normal;color:var(--muted);font-size:.82rem;margin-left:8px}
+.dag-rij small{display:block;margin-top:2px;color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+.dag-rij i{flex:none;font-style:normal;font-size:.8rem;color:var(--accent-text)}
+#wo-compose{margin-top:18px}
+#wo-compose .leeg{padding-top:8px}

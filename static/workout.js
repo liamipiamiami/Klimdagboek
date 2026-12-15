@@ -170,19 +170,15 @@
       info?.setAttribute('aria-expanded', 'false');
       return;
     }
-    card.parentElement.querySelectorAll('.detail').forEach(d => {
-      d.remove();
-      d.parentElement.querySelector('.ex-info')?.setAttribute('aria-expanded', 'false');
-    });
     const box = make('div', { className: 'detail' });
     if (card.parentElement === el('wo-saved-list')) box.append(editForm(ex));
-    if (ex.fotos.length) {
+    if (ex.fotos?.length) {
       const photos = make('div', { className: 'foto' });
       moving(photos, ex.fotos);
       box.append(photos);
     }
     if (card.parentElement !== el('wo-saved-list')) {
-      if (ex.uitleg.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
+      if (ex.uitleg?.length) box.append(make('ol', {}, ...ex.uitleg.map(t => make('li', { textContent: t }))));
       box.append(make('a', { className: 'youtube', target: '_blank', rel: 'noopener', textContent: 'Zoek een video op YouTube ›',
         href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.basis || ex.naam) }));
     }

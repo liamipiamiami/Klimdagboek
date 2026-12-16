@@ -213,20 +213,20 @@
     drawPlan();
     el('wo-start').click();
   };
-  // routines: tik om te starten
-  const startRoutine = r => {
-    plan = [];
+  // routines: voeg de vaste routine toe aan de workout om die samen te stellen
+  const addRoutine = r => {
+    const added = [];
     r.oefeningen.forEach(e => {
       // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
-      if (e.pauze) { if (plan.length) plan[plan.length - 1].pauzeNa = e.doel; return; }
-      plan.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
+      if (e.pauze) { if (added.length) added[added.length - 1].pauzeNa = e.doel; return; }
+      added.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
     });
     ownKind = false;
     openItem = null;
+    plan.push(...added);
     drawPlan();
-    el('wo-start').click();
   };
-  if (window.KDRoutines && el('wo-routines')) window.KDRoutines.mount(el('wo-routines'), { onStart: startRoutine });
+  if (window.KDRoutines && el('wo-routines')) window.KDRoutines.mount(el('wo-routines'), { onAdd: addRoutine });
   const savedCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }),

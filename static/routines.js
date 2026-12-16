@@ -36,13 +36,20 @@ window.KDRoutines = (() => {
     const drawList = () => {
       const cards = list.map(r => {
         const thumb = real(r).find(e => e.fotos?.length)?.fotos[0];
-        const info = make('button', { type: 'button', className: 'rt-info' },
+        const info = make(opts.onAdd ? 'div' : 'button', { className: 'rt-info', ...(opts.onAdd ? {} : { type: 'button' }) },
           thumb ? make('img', { className: 'thumb', src: thumb, alt: '', loading: 'lazy' }) : make('i', { className: 'rt-icoon', textContent: '↻' }),
           make('span', {}, make('b', { textContent: r.naam }), make('small', { textContent: summary(r) })));
-        info.setAttribute('aria-label', r.naam + (opts.onStart ? ' starten' : ' aanpassen'));
-        info.addEventListener('click', () => (opts.onStart ? opts.onStart(r) : drawForm(r)));
+        if (!opts.onAdd) {
+          info.setAttribute('aria-label', r.naam + ' aanpassen');
+          info.addEventListener('click', () => drawForm(r));
+        }
         const card = make('div', { className: 'rt-kaart' }, info);
-        if (!opts.onStart) {
+        if (opts.onAdd) {
+          const add = make('button', { type: 'button', className: 'rt-edit', textContent: 'Routine toevoegen' });
+          add.setAttribute('aria-label', r.naam + ' aan workout toevoegen');
+          add.addEventListener('click', () => opts.onAdd(r));
+          card.append(add);
+        } else {
           const edit = make('button', { type: 'button', className: 'rt-edit', textContent: 'Aanpassen' });
           edit.setAttribute('aria-label', r.naam + ' aanpassen');
           edit.addEventListener('click', () => drawForm(r));
@@ -51,7 +58,7 @@ window.KDRoutines = (() => {
         return card;
       });
       const children = [...cards, make('p', { className: 'muted center', textContent: status, role: 'status' })];
-      if (!opts.onStart) {
+      if (!opts.onAdd) {
         const add = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Routine maken' });
         add.addEventListener('click', () => drawForm(null));
         children.push(add);

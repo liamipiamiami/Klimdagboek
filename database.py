@@ -53,6 +53,8 @@ def init(db_path):
         # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (
             naam TEXT PRIMARY KEY, nieuwe_naam TEXT, tekst TEXT, foto TEXT)""")
+        if "categorie" not in _columns(conn, "oefening_aanpassingen"):  # NULL = standaard (Fingers), 'overig' of 'c<id>'
+            conn.execute("ALTER TABLE oefening_aanpassingen ADD COLUMN categorie TEXT")
         conn.execute("INSERT OR IGNORE INTO oefening_aanpassingen (naam, foto) SELECT naam, foto FROM oefening_fotos")
         conn.execute("DELETE FROM oefening_fotos")
         # de keuze tussen een en twee armen bestaat niet meer: bewaarde grepen krijgen de naam zonder dat label

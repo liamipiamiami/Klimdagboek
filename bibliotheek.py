@@ -26,13 +26,14 @@ def categorieen(db_path):
 
 def extra(db_path):
     """De door de beheerder toegevoegde oefeningen, in dezelfde vorm als de klimoefeningen."""
-    uit = []
+    uit = []  # categorie: None = geen, 0 = Fingers, anders het id van een eigen categorie
     for r in _lees(db_path, "SELECT e.*, c.naam AS cat FROM oefeningen_extra e "
                             "LEFT JOIN oefening_categorieen c ON c.id = e.categorie ORDER BY e.naam"):
-        uit.append({"id": r["id"], "naam": r["naam"], "info": " · ".join(x for x in (r["cat"], r["info"]) if x),
+        cat = FINGERS if r["categorie"] == 0 else r["cat"]
+        uit.append({"id": r["id"], "naam": r["naam"], "info": " · ".join(x for x in (cat, r["info"]) if x),
                     "fotos": [foto_url(r["foto"])] if r["foto"] else [],
                     "uitleg": [x for x in (r["uitleg"] or "").splitlines() if x.strip()],
-                    "stretch": bool(r["stretch"]), "spier": f"c{r['categorie']}" if r["categorie"] else "overig",
+                    "stretch": bool(r["stretch"]), "spier": "klimmen" if r["categorie"] == 0 else f"c{r['categorie']}" if r["categorie"] else "overig",
                     "categorie": r["categorie"], "modus": r["modus"], "sets": r["sets"], "doel": r["doel"], "rust": r["rust"]})
     return uit
 
@@ -40,12 +41,14 @@ def extra(db_path):
 def klim(db_path):
     """De klimoefeningen, met de naam, tekst en het plaatje die de beheerder eventueel zelf koos.
     'sleutel' is de originele naam, 'aangepast' zegt of de beheerder er iets aan veranderde."""
-    eigen = {r["naam"]: r for r in _lees(db_path, "SELECT naam, nieuwe_naam, tekst, foto FROM oefening_aanpassingen")}
+    eigen = {r["naam"]: r for r in _lees(db_path, "SELECT naam, nieuwe_naam, tekst, foto, categorie FROM oefening_aanpassingen")}
+    bestaand = {f"c{c['id']}" for c in categorieen(db_path)} | {"overig"}
     uit = []
     for e in klimmen.OEFENINGEN:
         o = eigen.get(e["naam"])
         uit.append({**e, "sleutel": e["naam"], "aangepast": bool(o)} if not o else
                    {**e, "sleutel": e["naam"], "aangepast": True, "naam": o["nieuwe_naam"] or e["naam"],
+                    "spier": o["categorie"] if o["categorie"] in bestaand else "klimmen",
                     "uitleg": [x for x in o["tekst"].splitlines() if x.strip()] if o["tekst"] is not None else e["uitleg"],
                     "fotos": [foto_url(o["foto"])] if o["foto"] else e["fotos"]})
     return uit
@@ -60,22 +63,22 @@ def namen(db_path):
 
 
 def chips(db_path):
-    """Categorie-tabs; alleen als de beheerder iets heeft toegevoegd, anders is er alleen Fingers."""
+    """Categorie-tabs; alleen als de beheerder iets heeft toegevoegd of verplaatst, anders is er alleen Fingers."""
     cats = categorieen(db_path)
-    if not cats and not extra(db_path):
+    if not cats and not extra(db_path) and all(e["spier"] == "klimmen" for e in klim(db_path)):
         return []
     return [["", "Alles"], ["klimmen", FINGERS]] + [[f"c{c['id']}", c["naam"]] for c in cats]
 
 
 def groepen(db_path):
     """[(groepsnaam, [namen])] voor de keuzelijst van het trainingsformulier."""
-    uit = [(FINGERS, [e["naam"] for e in klimmen.OEFENINGEN])]
-    namen_per_cat = {c["id"]: (c["naam"], []) for c in categorieen(db_path)}
-    overig = []
-    for e in extra(db_path):
-        (namen_per_cat[e["categorie"]][1] if e["categorie"] in namen_per_cat else overig).append(e["naam"])
-    uit += [(n, sorted(items)) for n, items in namen_per_cat.values() if items]
-    return uit + ([("Overig", sorted(overig))] if overig else [])
+    per_spier = {}
+    for e in alle(db_path):
+        per_spier.setdefault(e["spier"], []).append(e["naam"])
+    uit = [(FINGERS, per_spier.get("klimmen", []))]
+    uit += [(c["naam"], sorted(per_spier.get(f"c{c['id']}", []))) for c in categorieen(db_path)]
+    uit = [(n, items) for n, items in uit if items]
+    return uit + ([("Overig", sorted(per_spier["overig"]))] if per_spier.get("overig") else [])
 
 
 def zoek(db_path, filter_, tekst, pagina, bewaard=None, per_pagina=30):

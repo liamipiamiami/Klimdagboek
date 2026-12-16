@@ -1046,10 +1046,12 @@ def foto_map():
 def oefening_beheer():
     """Alles wat het beheerformulier nodig heeft: de categorieën en elke oefening met haar huidige naam, tekst en plaatje."""
     items = [{"waarde": f"e:{e['id']}", "groep": "Toegevoegd", "naam": e["naam"], "tekst": "\n".join(e["uitleg"]),
-              "foto": e["fotos"][0] if e["fotos"] else "", "categorie": e["categorie"] or "", "aangepast": False}
+              "foto": e["fotos"][0] if e["fotos"] else "", "aangepast": False,
+              "categorie": "klimmen" if e["spier"] == "klimmen" else str(e["categorie"] or "")}
              for e in bibliotheek.extra(DB_PATH)]
     items += [{"waarde": "k:" + e["sleutel"], "groep": "Fingers", "naam": e["naam"], "tekst": "\n".join(e["uitleg"]),
-               "foto": e["fotos"][0] if e["fotos"] else "", "categorie": "", "aangepast": e["aangepast"]}
+               "foto": e["fotos"][0] if e["fotos"] else "", "aangepast": e["aangepast"],
+               "categorie": e["spier"][1:] if e["spier"].startswith("c") and e["spier"] != "overig" else "klimmen" if e["spier"] == "klimmen" else ""}
               for e in bibliotheek.klim(DB_PATH)]
     return {"categorieen": db().execute("SELECT id, naam FROM oefening_categorieen ORDER BY naam").fetchall(), "items": items}
 
@@ -1106,7 +1108,7 @@ def rename_saved(old, new):
 def add_exercise_category():
     admin_only()
     name = " ".join(request.form.get("naam", "").split())[:30]
-    if not name or name.lower() in ("alles", "fingers", "overig"):
+    if not name or name.lower() in ("alles", "fingers", "vingers", "overig"):
         session["melding"] = "Kies een andere naam voor de categorie."
     elif db().execute("SELECT 1 FROM oefening_categorieen WHERE naam=?", (name,)).fetchone():
         session["melding"] = "Die categorie bestaat al."
@@ -1121,6 +1123,8 @@ def add_exercise_category():
 def delete_exercise_category(cat_id):
     admin_only()
     db().execute("UPDATE oefeningen_extra SET categorie=NULL WHERE categorie=?", (cat_id,))
+    db().execute("UPDATE oefening_aanpassingen SET categorie=NULL WHERE categorie=?", (f"c{cat_id}",))
+    db().execute("DELETE FROM oefening_aanpassingen WHERE nieuwe_naam IS NULL AND tekst IS NULL AND foto IS NULL AND categorie IS NULL")
     db().execute("DELETE FROM oefening_categorieen WHERE id=?", (cat_id,))
     db().commit()
     session["melding"] = "Categorie verwijderd. De oefeningen erin staan nu bij Alles."
@@ -1177,20 +1181,22 @@ def save_exercise():
             session["melding"] = "Dat plaatje kon ik niet lezen. Kies een JPG, PNG of WEBP."
             return back
 
+    raw_cat = request.form.get("categorie", "")
+    cat_id = int(raw_cat) if raw_cat.isdigit() and conn.execute("SELECT 1 FROM oefening_categorieen WHERE id=?", (int(raw_cat),)).fetchone() else None
     if kind == "k":
+        # onderdeel van een ingebouwde oefening: None = standaard (Fingers)
+        built_cat = None if raw_cat == "klimmen" else f"c{cat_id}" if cat_id else "overig"
         default = "\n".join(next(e["uitleg"] for e in klimmen.OEFENINGEN if e["naam"] == key))
         text = None if "\n".join(lines) == default else "\n".join(lines)
         new_name = name if name != key else None
-        if new_name is None and text is None and photo is None:
+        if new_name is None and text is None and photo is None and built_cat is None:
             conn.execute("DELETE FROM oefening_aanpassingen WHERE naam=?", (key,))
         else:
-            conn.execute("INSERT OR REPLACE INTO oefening_aanpassingen (naam, nieuwe_naam, tekst, foto) VALUES (?,?,?,?)",
-                         (key, new_name, text, photo))
+            conn.execute("INSERT OR REPLACE INTO oefening_aanpassingen (naam, nieuwe_naam, tekst, foto, categorie) VALUES (?,?,?,?,?)",
+                         (key, new_name, text, photo, built_cat))
         rename_saved(shown, name)
     else:
-        cat = request.form.get("categorie", type=int)
-        if cat and not conn.execute("SELECT 1 FROM oefening_categorieen WHERE id=?", (cat,)).fetchone():
-            cat = None
+        cat = 0 if raw_cat == "klimmen" else cat_id  # 0 = Fingers, None = geen onderdeel
         if extra_row:
             conn.execute("UPDATE oefeningen_extra SET naam=?, uitleg=?, foto=?, categorie=? WHERE id=?",
                          (name, "\n".join(lines), photo, cat, extra_row["id"]))

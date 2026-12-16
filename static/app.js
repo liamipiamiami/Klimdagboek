@@ -25,8 +25,7 @@ if ($('#oef-form')) {
     const item = items.find(i => i.waarde === $('#oef-kies').value);
     $('#oef-naam').value = item ? item.naam : '';
     $('#oef-tekst').value = item ? item.tekst : '';
-    if ($('#oef-cat')) $('#oef-cat').value = item ? item.categorie : '';
-    if ($('#oef-cat-rij')) $('#oef-cat-rij').hidden = !!item && item.groep === 'Fingers';
+    $('#oef-cat').value = item ? item.categorie : 'klimmen';
     $('#oef-foto').value = '';
     $('#oef-img').src = item && item.foto ? item.foto : '';
     $('#oef-plaatje').hidden = !(item && item.foto);

@@ -213,6 +213,16 @@
     drawPlan();
     el('wo-start').click();
   };
+  // routines: tik om te starten
+  const startRoutine = r => {
+    plan = [{ naam: r.naam, fotos: [], stretch: false, modus: r.modus, sets: r.sets.length, doel: r.sets[0].doel, rust: r.sets[0].rust,
+      kg: null, perSet: r.sets.map(s => ({ doel: s.doel, kg: s.kg ?? null, rust: s.rust, foto: s.foto })) }];
+    ownKind = false;
+    openItem = null;
+    drawPlan();
+    el('wo-start').click();
+  };
+  if (window.KDRoutines && el('wo-routines')) window.KDRoutines.mount(el('wo-routines'), { onStart: startRoutine });
   const savedCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }),
@@ -489,8 +499,10 @@
     el('wo-stop').hidden = clockView && !state.paused;  // bij een timer kan annuleren pas in pauze
     el('wo-next').replaceChildren(...upcoming());
     el('wo-back').disabled = !state.done.length;
-    el('wo-pic').hidden = !it.fotos?.length;
-    moving(el('wo-pic'), it.fotos || []);
+    const setFoto = it.perSet?.[curSet()]?.foto;
+    const shown = setFoto ? [setFoto] : it.fotos || [];
+    el('wo-pic').hidden = !shown.length;
+    moving(el('wo-pic'), shown);
     el('wo-steppers').hidden = clockView;
     el('wo-done').hidden = clockView;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
@@ -585,7 +597,7 @@
       const c = { ...i, sets: Math.min(20, Math.max(1, Math.round(i.sets || 1))),
         doel: Math.max(1, Math.round(i.doel || 1)), rust: Math.min(900, Math.max(0, Math.round(i.rust || 0))) };
       if (i.perSet) {
-        c.perSet = i.perSet.map(s => ({ doel: Math.max(1, Math.round(s.doel || c.doel)), kg: s.kg ?? null,
+        c.perSet = i.perSet.map(s => ({ foto: s.foto || null, doel: Math.max(1, Math.round(s.doel || c.doel)), kg: s.kg ?? null,
           rust: Math.min(900, Math.max(0, Math.round(s.rust ?? c.rust))) }));
         fitSets(c);
       }

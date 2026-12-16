@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, workouts
+import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, routines, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -1074,8 +1074,8 @@ def verwijder_foto(name):
     """Het bestand weghalen als geen enkele oefening het nog gebruikt."""
     if not name or not FOTO_NAAM.fullmatch(name):
         return
-    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=?",
-                        (name, name)).fetchone()
+    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=? "
+                        "UNION SELECT 1 FROM routines WHERE sets LIKE ?", (name, name, f"%{name}%")).fetchone()
     if not used:
         try:
             os.remove(os.path.join(foto_map(), name))
@@ -1089,6 +1089,76 @@ def exercise_photo(name):
     if not FOTO_NAAM.fullmatch(name) or not os.path.exists(path):
         abort(404)
     return send_file(path, mimetype="image/jpeg", max_age=30 * 86400)
+
+
+def routine_rows():
+    return db().execute("SELECT * FROM routines WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+
+
+def routine_list():
+    to_url = lambda name: url_for("exercise_photo", name=name)
+    return {"routines": [routines.als_json(r, to_url) for r in routine_rows()]}
+
+
+@app.get("/routines/lijst")
+def routine_overview():
+    return routine_list()
+
+
+@app.post("/routines/opslaan")
+def routine_save():
+    """Een routine maken of aanpassen; nieuwe plaatjes komen mee als foto_0, foto_1, ..."""
+    name = " ".join(request.form.get("naam", "").split())[:60]
+    kind = request.form.get("modus", "reps")
+    rid = request.form.get("id", "")
+    try:
+        sets = routines.lees_sets(request.form.get("sets", ""), kind)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {"fout": "Controleer de sets: reps of tijd, gewicht en rust."}, 400
+    if not name:
+        return {"fout": "Geef de routine een naam."}, 400
+    old = None
+    if rid:
+        old = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=?", (rid, uid())).fetchone()
+        if not old:
+            return {"fout": "Die routine bestaat niet meer."}, 404
+    elif db().execute("SELECT COUNT(*) FROM routines WHERE gebruiker=?", (uid(),)).fetchone()[0] >= routines.MAX_ROUTINES:
+        return {"fout": "Je hebt al 50 routines."}, 400
+    if db().execute("SELECT 1 FROM routines WHERE gebruiker=? AND naam=? AND id IS NOT ?", (uid(), name, old["id"] if old else None)).fetchone():
+        return {"fout": "Je hebt al een routine met die naam."}, 400
+    old_photos = routines.fotos(old["sets"]) if old else set()
+    fresh = []
+    for i, one in enumerate(sets):
+        upload = request.files.get(f"foto_{i}")
+        if upload and upload.filename:
+            photo = bewaar_foto(upload)
+            if not photo:
+                for gone in fresh:
+                    verwijder_foto(gone)
+                return {"fout": f"Het plaatje van set {i + 1} kon ik niet lezen. Kies een JPG, PNG of WEBP."}, 400
+            one["foto"] = photo
+            fresh.append(photo)
+        elif one["foto"] not in old_photos:
+            one["foto"] = None  # alleen plaatjes van deze routine zelf mogen blijven staan
+    if old:
+        db().execute("UPDATE routines SET naam=?, modus=?, sets=? WHERE id=?", (name, kind, json.dumps(sets), old["id"]))
+    else:
+        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (?,?,?,?)", (uid(), name, kind, json.dumps(sets)))
+    db().commit()
+    for gone in old_photos - {one["foto"] for one in sets}:
+        verwijder_foto(gone)
+    return routine_list()
+
+
+@app.post("/routines/<int:routine_id>/verwijder")
+def routine_delete(routine_id):
+    row = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=?", (routine_id, uid())).fetchone()
+    if row:
+        db().execute("DELETE FROM routines WHERE id=?", (routine_id,))
+        db().commit()
+        for gone in routines.fotos(row["sets"]):
+            verwijder_foto(gone)
+    return routine_list()
 
 
 def rename_saved(old, new):

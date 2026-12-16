@@ -8,14 +8,15 @@
 
   {% if melding %}<p class="melding">{{ melding }}</p>{% endif %}
 
-  {% if g.user.beheerder %}
   <nav class="set-tabs" id="set-tabs" aria-label="Onderdelen">
     <button type="button" data-tab="uiterlijk" class="on">Uiterlijk</button>
+    <button type="button" data-tab="routines">Routines</button>
+    {% if g.user.beheerder %}
     <button type="button" data-tab="ai">AI</button>
     <button type="button" data-tab="onderzoek">Onderzoek</button>
     <button type="button" data-tab="website">Website</button>
+    {% endif %}
   </nav>
-  {% endif %}
 
   <section data-pane="uiterlijk">
   {% set th = theme() %}
@@ -49,6 +50,11 @@
     <button class="wide">Bewaar namen</button>
   </form>
 
+  </section>
+
+  <section data-pane="routines" hidden>
+    <p class="muted">Een routine is een reeks sets met per set eigen reps of seconden, gewicht, rust en een eigen plaatje. Je start hem op de Workouts-pagina.</p>
+    <div id="set-routines" data-csrf="{{ csrf_token() }}"></div>
   </section>
 
   {% if g.user.beheerder %}
@@ -212,3 +218,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ asset('routines.js') }}" defer></script><script src="{{ asset('routines-instellingen.js') }}" defer></script>{% endblock %}

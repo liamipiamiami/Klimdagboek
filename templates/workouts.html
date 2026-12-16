@@ -14,6 +14,9 @@
       <div class="rij"><button type="button" id="wo-go-on">Ga verder</button><button type="button" class="ghost" id="wo-drop">Sluiten</button></div>
     </div>
 
+    <h2 class="kop kop-titel">Routines</h2>
+    <div id="wo-routines" data-csrf="{{ csrf_token() }}"></div>
+
     <h2 class="kop kop-titel">Mijn oefeningen</h2>
     <div id="wo-saved-list"></div>
     <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
@@ -84,4 +87,4 @@
   <script type="application/json" id="wo-data">{}</script>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('workout.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('routines.js') }}" defer></script><script src="{{ asset('workout.js') }}" defer></script>{% endblock %}

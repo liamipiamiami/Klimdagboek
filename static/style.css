@@ -673,3 +673,36 @@ textarea{width:100%;font:inherit}
 .oef-plaatje img{max-width:100%;max-height:200px;border-radius:14px;object-fit:contain}
 .oef-acties{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:4px}
 .oef-acties button[hidden]{display:none}
+
+/* routines */
+.rt-kaart{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.rt-info{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;box-shadow:none;color:var(--text);text-align:left;padding:0;min-height:56px;font-weight:400}
+.rt-info b{display:block;overflow-wrap:anywhere}
+.rt-info small{display:block;color:var(--muted);margin-top:2px}
+.rt-icoon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border-radius:12px;background:var(--field);color:var(--accent-text);font-style:normal;font-size:1.4rem}
+.rt-edit{flex:none;min-height:36px;padding:0 12px;border-radius:999px;background:var(--field);box-shadow:none;color:var(--muted);font-size:.85rem;font-weight:500}
+.rt-form{padding:8px 12px;display:grid;gap:8px}
+.rt-sets{display:grid;gap:10px;margin:12px 0}
+.rt-set{padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.rt-kop{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rt-kop span{display:inline-flex;align-items:center;gap:6px}
+.rt-kop .tekstknop{margin:0}
+.rt-x{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:var(--field);box-shadow:none;color:var(--muted);font-size:1.2rem;line-height:1}
+.rt-foto{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:6px;min-height:68px;border-radius:14px;background:var(--field);box-shadow:none;color:var(--muted);font-weight:500;text-align:left}
+.rt-foto .rt-icoon{width:56px;height:56px;border:1px dashed var(--line)}
+#set-routines .rt-kaart{cursor:pointer}
+
+/* liquid glass: terug, pauze en vooruit als een zwevend iPhone-menu */
+.wo-bar .knoppen{gap:4px;padding:7px;border-radius:999px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--text) 20%,transparent),color-mix(in srgb,var(--text) 6%,transparent));
+  border:1px solid color-mix(in srgb,var(--text) 22%,transparent);
+  -webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 40%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--text) 8%,transparent),0 12px 32px rgba(0,0,0,.38)}
+.wo-bar button:not(.tekstknop){width:58px;height:58px;background:transparent;border:0;box-shadow:none;color:var(--text);
+  -webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .16s cubic-bezier(.3,1.4,.5,1),background .16s}
+.wo-bar button.side{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.wo-bar #wo-play{width:70px;height:70px;background:color-mix(in srgb,var(--text) 16%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 45%,transparent),0 2px 10px rgba(0,0,0,.22)}
+.wo-bar button:not(.tekstknop):active{transform:scale(.9);background:color-mix(in srgb,var(--text) 24%,transparent)}
+.wo-bar button svg{width:26px;height:26px}
+.rt-set .plan-fields{grid-template-columns:repeat(3,1fr)}

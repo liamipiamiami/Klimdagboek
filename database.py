@@ -49,6 +49,10 @@ def init(db_path):
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE, categorie INTEGER,
             info TEXT, uitleg TEXT, foto TEXT, modus TEXT NOT NULL DEFAULT 'reps', sets INTEGER NOT NULL DEFAULT 3,
             doel INTEGER NOT NULL DEFAULT 8, rust INTEGER NOT NULL DEFAULT 90, stretch INTEGER NOT NULL DEFAULT 0)""")
+        # routines: een eigen reeks sets (reps of seconden, kg, rust en een eigen plaatje per set), per gebruiker
+        conn.execute("""CREATE TABLE IF NOT EXISTS routines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, gebruiker INTEGER NOT NULL, naam TEXT NOT NULL COLLATE NOCASE,
+            modus TEXT NOT NULL DEFAULT 'reps', sets TEXT NOT NULL, UNIQUE (gebruiker, naam))""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_fotos (naam TEXT PRIMARY KEY, foto TEXT NOT NULL)""")
         # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (

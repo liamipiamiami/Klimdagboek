@@ -8,6 +8,10 @@ on:
       - ".github/workflows/iphone-app.yml"
   workflow_dispatch:
 
+concurrency:
+  group: iphone-app
+  cancel-in-progress: true
+
 jobs:
   bouwen:
     runs-on: macos-26
@@ -76,8 +80,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete iphone-latest --cleanup-tag --yes || true
-          gh release create iphone-latest ios/Klimdagboek.ipa \
-            --title "Klimdagboek iPhone-app (laatste build)" \
-            --notes "Gebouwd uit commit ${GITHUB_SHA::7} op branch ${GITHUB_REF_NAME}. Niet ondertekend: installeer met Sideloader." \
-            --target "$GITHUB_SHA" --prerelease
+          notes="Gebouwd uit commit ${GITHUB_SHA::7} op branch ${GITHUB_REF_NAME}. Niet ondertekend: installeer met Sideloader."
+          # de release blijft bestaan; alleen het bestand en de tekst worden vervangen
+          if ! gh release view iphone-latest >/dev/null 2>&1; then
+            gh release create iphone-latest --title "Klimdagboek iPhone-app (laatste build)" \
+              --notes "$notes" --target "$GITHUB_SHA" --prerelease
+          else
+            gh release edit iphone-latest --notes "$notes"
+          fi
+          gh release upload iphone-latest ios/Klimdagboek.ipa --clobber

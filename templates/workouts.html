@@ -45,13 +45,9 @@
       <p class="stage-set" id="wo-set"></p>
       <div class="foto groot" id="wo-pic" hidden></div>
       <div class="timer" id="wo-timer">
-      <div class="ring" id="wo-ring-box"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="54"/><circle class="fill" id="wo-ring" cx="60" cy="60" r="54"/></svg>
-        <div><b id="wo-time"></b><small id="wo-phase"></small></div></div>
-      <div class="knoppen">
-        <button type="button" class="side" id="wo-back" aria-label="Set terug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg></button>
-        <button type="button" id="wo-play" data-icon="play" aria-label="Start"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-        <button type="button" class="side" id="wo-fwd" aria-label="Vooruit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
-      </div>
+        <b class="klok" id="wo-time"></b>
+        <small class="klok-fase" id="wo-phase"></small>
+        <div class="balk" id="wo-balk" role="progressbar" aria-label="Voortgang van de timer" aria-valuemin="0" aria-valuemax="100"><i id="wo-balk-vul"></i></div>
       </div>
       <div class="steppers" id="wo-steppers">
         <div class="stepper"><small id="wo-doel-label">reps</small>
@@ -60,9 +56,17 @@
           <div><button type="button" data-step="kg" data-by="-2.5" aria-label="Lichter">−</button><input id="wo-in-kg" type="number" inputmode="decimal" step="any" placeholder="0" aria-label="Gewicht in kg"><button type="button" data-step="kg" data-by="2.5" aria-label="Zwaarder">+</button></div></div>
       </div>
       <div class="dots" id="wo-dots"></div>
+      <div class="straks" id="wo-next" aria-label="Komende sets"></div>
     </div>
     <button type="button" class="wide big" id="wo-done">Set klaar</button>
-    <button type="button" class="tekstknop error" id="wo-stop">Workout annuleren</button>
+    <div class="wo-bar" id="wo-bar">
+      <button type="button" class="tekstknop error" id="wo-stop">Workout annuleren</button>
+      <div class="knoppen">
+        <button type="button" class="side" id="wo-back" aria-label="Set terug"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6v12l-8.5-6zM21 6v12l-8.5-6z"/></svg></button>
+        <button type="button" id="wo-play" data-icon="play" aria-label="Start"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <button type="button" class="side" id="wo-fwd" aria-label="Vooruit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg></button>
+      </div>
+    </div>
   </section>
 
   <section id="wo-end" hidden>

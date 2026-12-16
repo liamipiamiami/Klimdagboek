@@ -1092,7 +1092,7 @@ def exercise_photo(name):
 
 
 def routine_rows():
-    return db().execute("SELECT * FROM routines WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+    return db().execute("SELECT * FROM routines WHERE gebruiker=0 ORDER BY naam").fetchall()
 
 
 def routine_list():
@@ -1110,7 +1110,9 @@ def routine_overview():
 
 @app.post("/routines/opslaan")
 def routine_save():
-    """Een routine maken of aanpassen: een reeks oefeningen met per oefening reps of tijd, sets, gewicht en rust."""
+    """Een beheerder maakt de gedeelde lijst routines: oefeningen met reps of tijd, sets, gewicht en rust."""
+    if not g.user["beheerder"]:
+        abort(403, "Alleen de beheerder kan routines aanpassen.")
     name = " ".join(request.form.get("naam", "").split())[:60]
     rid = request.form.get("id", "")
     try:
@@ -1121,18 +1123,18 @@ def routine_save():
         return {"fout": "Geef de routine een naam."}, 400
     old = None
     if rid:
-        old = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=?", (rid, uid())).fetchone()
+        old = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (rid,)).fetchone()
         if not old:
             return {"fout": "Die routine bestaat niet meer."}, 404
-    elif db().execute("SELECT COUNT(*) FROM routines WHERE gebruiker=?", (uid(),)).fetchone()[0] >= routines.MAX_ROUTINES:
+    elif db().execute("SELECT COUNT(*) FROM routines WHERE gebruiker=0").fetchone()[0] >= routines.MAX_ROUTINES:
         return {"fout": "Je hebt al 50 routines."}, 400
-    if db().execute("SELECT 1 FROM routines WHERE gebruiker=? AND naam=? AND id IS NOT ?", (uid(), name, old["id"] if old else None)).fetchone():
+    if db().execute("SELECT 1 FROM routines WHERE gebruiker=0 AND naam=? AND id IS NOT ?", (name, old["id"] if old else None)).fetchone():
         return {"fout": "Je hebt al een routine met die naam."}, 400
     old_photos = routines.fotos(old["sets"]) if old else set()
     if old:
-        db().execute("UPDATE routines SET naam=?, modus='reps', sets=? WHERE id=?", (name, json.dumps(items), old["id"]))
+        db().execute("UPDATE routines SET naam=?, modus='reps', sets=? WHERE id=? AND gebruiker=0", (name, json.dumps(items), old["id"]))
     else:
-        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (?,?,?,?)", (uid(), name, "reps", json.dumps(items)))
+        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (0,?,?,?)", (name, "reps", json.dumps(items)))
     db().commit()
     for gone in old_photos:  # plaatjes van een oude routine-opzet zijn niet meer nodig
         verwijder_foto(gone)
@@ -1141,7 +1143,9 @@ def routine_save():
 
 @app.post("/routines/<int:routine_id>/verwijder")
 def routine_delete(routine_id):
-    row = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=?", (routine_id, uid())).fetchone()
+    if not g.user["beheerder"]:
+        abort(403, "Alleen de beheerder kan routines aanpassen.")
+    row = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (routine_id,)).fetchone()
     if row:
         db().execute("DELETE FROM routines WHERE id=?", (routine_id,))
         db().commit()

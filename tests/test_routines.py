@@ -1,6 +1,10 @@
 import json
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
+import database
 import routines
 
 
@@ -27,6 +31,27 @@ class LeesSetsTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             routines.lees_sets(json.dumps(rows))
+
+
+class SharedRoutineMigrationTests(unittest.TestCase):
+    def test_migrates_first_admin_routines_but_not_personal_routines(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = str(Path(folder) / "test.db")
+            with sqlite3.connect(path) as conn:
+                conn.execute("CREATE TABLE gebruikers (id INTEGER PRIMARY KEY, beheerder INTEGER)")
+                conn.execute("INSERT INTO gebruikers VALUES (1, 1)")
+                conn.execute("INSERT INTO gebruikers VALUES (2, 0)")
+                conn.execute("""CREATE TABLE routines (
+                    id INTEGER PRIMARY KEY, gebruiker INTEGER NOT NULL, naam TEXT NOT NULL COLLATE NOCASE,
+                    modus TEXT NOT NULL DEFAULT 'reps', sets TEXT NOT NULL, UNIQUE (gebruiker, naam))""")
+                conn.execute("INSERT INTO routines VALUES (1, 1, 'Admin routine', 'reps', '[]')")
+                conn.execute("INSERT INTO routines VALUES (2, 2, 'Personal routine', 'reps', '[]')")
+
+            database.init(path)
+
+            with sqlite3.connect(path) as conn:
+                rows = conn.execute("SELECT naam, gebruiker FROM routines ORDER BY id").fetchall()
+            self.assertEqual(rows, [("Admin routine", 0), ("Personal routine", 2)])
 
 
 if __name__ == "__main__":

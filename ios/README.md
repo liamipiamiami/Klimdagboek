@@ -48,4 +48,4 @@ ondertekend, weet je pas na de eerste installatie.
 
 ## Liquid Glass
 
-De website heeft eigen glas in `static/glas.css`. De eigen schermen van de app (adres invoeren, foutscherm) gebruiken echt Liquid Glass zodra de app met Xcode 26 wordt gebouwd; de workflow gebruikt nu `macos-15` (Xcode 16), dus daar zie je de gewone stijl. Zet `runs-on` op `macos-26` (en kies Xcode 26) om native glas te krijgen. Dit stuk is niet in Xcode getest.
+De website heeft eigen glas in `static/glas.css`. De workflow bouwt de app met Xcode 26 (`macos-26`), dus op een iPhone met iOS 26 gebruiken de eigen schermen van de app (adres invoeren, foutscherm) en de systeemmeldingen het echte Apple Liquid Glass. Op oudere iOS-versies zie je de gewone stijl. Dit stuk is niet in Xcode getest; faalt de build, kopieer dan de foutmelding uit de mislukte stap.

@@ -10,11 +10,18 @@ on:
 
 jobs:
   bouwen:
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Xcode 26 kiezen (nodig voor Liquid Glass)
+        run: |
+          nieuwste=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$nieuwste" ]; then sudo xcode-select -s "$nieuwste/Contents/Developer"; fi
+          xcodebuild -version
+          swift --version
 
       - name: XcodeGen installeren
         run: brew install xcodegen

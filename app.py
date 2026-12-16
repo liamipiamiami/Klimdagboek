@@ -1044,12 +1044,14 @@ def foto_map():
 
 
 def oefening_beheer():
-    conn = db()
-    return {"categorieen": conn.execute("SELECT id, naam FROM oefening_categorieen ORDER BY naam").fetchall(),
-            "extra": conn.execute("SELECT e.id, e.naam, e.foto, c.naam AS cat FROM oefeningen_extra e "
-                                  "LEFT JOIN oefening_categorieen c ON c.id = e.categorie ORDER BY e.naam").fetchall(),
-            "klim": [e["naam"] for e in klimmen.OEFENINGEN],
-            "foto_klim": {r[0] for r in conn.execute("SELECT naam FROM oefening_fotos")}}
+    """Alles wat het beheerformulier nodig heeft: de categorieën en elke oefening met haar huidige naam, tekst en plaatje."""
+    items = [{"waarde": f"e:{e['id']}", "groep": "Toegevoegd", "naam": e["naam"], "tekst": "\n".join(e["uitleg"]),
+              "foto": e["fotos"][0] if e["fotos"] else "", "categorie": e["categorie"] or "", "aangepast": False}
+             for e in bibliotheek.extra(DB_PATH)]
+    items += [{"waarde": "k:" + e["sleutel"], "groep": "Fingers", "naam": e["naam"], "tekst": "\n".join(e["uitleg"]),
+               "foto": e["fotos"][0] if e["fotos"] else "", "categorie": "", "aangepast": e["aangepast"]}
+              for e in bibliotheek.klim(DB_PATH)]
+    return {"categorieen": db().execute("SELECT id, naam FROM oefening_categorieen ORDER BY naam").fetchall(), "items": items}
 
 
 def bewaar_foto(upload):
@@ -1070,7 +1072,7 @@ def verwijder_foto(name):
     """Het bestand weghalen als geen enkele oefening het nog gebruikt."""
     if not name or not FOTO_NAAM.fullmatch(name):
         return
-    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_fotos WHERE foto=?",
+    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=?",
                         (name, name)).fetchone()
     if not used:
         try:
@@ -1087,11 +1089,17 @@ def exercise_photo(name):
     return send_file(path, mimetype="image/jpeg", max_age=30 * 86400)
 
 
-def number(field, low, high, default):
-    try:
-        return min(high, max(low, int(request.form.get(field, default))))
-    except (TypeError, ValueError):
-        return default
+def rename_saved(old, new):
+    """Een oefening kreeg een andere naam: ieders bewaarde kaart gaat mee."""
+    if old == new:
+        return
+    conn = db()
+    conn.execute("UPDATE bewaard SET basis=? WHERE basis=? AND naam!=?", (new, old, old))
+    for rowid, user in conn.execute("SELECT rowid, gebruiker FROM bewaard WHERE naam=?", (old,)).fetchall():
+        if conn.execute("SELECT 1 FROM bewaard WHERE gebruiker=? AND naam=?", (user, new)).fetchone():
+            conn.execute("DELETE FROM bewaard WHERE rowid=?", (rowid,))
+        else:
+            conn.execute("UPDATE bewaard SET naam=?, basis=? WHERE rowid=?", (new, new, rowid))
 
 
 @app.post("/instellingen/categorie/toevoegen")
@@ -1119,80 +1127,82 @@ def delete_exercise_category(cat_id):
     return redirect(url_for("settings_page", tab="website"))
 
 
-@app.post("/instellingen/oefening/toevoegen")
-def add_exercise():
+@app.post("/instellingen/oefening/opslaan")
+def save_exercise():
+    """Een nieuwe oefening maken, of naam, tekst en plaatje van een bestaande aanpassen (ook de ingebouwde)."""
     admin_only()
-    name = " ".join(request.form.get("naam", "").split())[:80]
-    known = {n.lower() for n in bibliotheek.namen(DB_PATH)}
-    if not name or name.lower() in known:
-        session["melding"] = "Geef de oefening een nieuwe naam, die nog niet bestaat."
-        return redirect(url_for("settings_page", tab="website"))
-    cat = request.form.get("categorie", type=int)
-    if cat and not db().execute("SELECT 1 FROM oefening_categorieen WHERE id=?", (cat,)).fetchone():
-        cat = None
-    lines = [" ".join(x.split())[:600] for x in request.form.get("uitleg", "").splitlines() if x.strip()][:12]
-    photo = None
+    back = redirect(url_for("settings_page", tab="website"))
+    conn = db()
+    target, action = request.form.get("oefening", "nieuw"), request.form.get("actie", "opslaan")
+    kind, _, key = target.partition(":")
+    extra_row = built_in = None
+    if target == "nieuw":
+        kind = "nieuw"
+    elif kind == "e" and key.isdigit():
+        extra_row = conn.execute("SELECT * FROM oefeningen_extra WHERE id=?", (int(key),)).fetchone() or abort(400, "Onbekende oefening.")
+    elif kind == "k" and key in {e["naam"] for e in klimmen.OEFENINGEN}:
+        built_in = conn.execute("SELECT * FROM oefening_aanpassingen WHERE naam=?", (key,)).fetchone()
+    else:
+        abort(400, "Kies een oefening.")
+    shown = (extra_row["naam"] if extra_row else (built_in["nieuwe_naam"] if built_in and built_in["nieuwe_naam"] else key))
+    old_photo = extra_row["foto"] if extra_row else (built_in["foto"] if built_in else None)
+
+    if action == "verwijder" and extra_row:
+        conn.execute("DELETE FROM oefeningen_extra WHERE id=?", (extra_row["id"],))
+        conn.commit()
+        verwijder_foto(old_photo)
+        session["melding"] = "Oefening verwijderd. Waar iemand hem bewaarde, blijft hij als eigen oefening staan."
+        return back
+    if action == "terugzetten" and built_in is not None:
+        rename_saved(shown, key)
+        conn.execute("DELETE FROM oefening_aanpassingen WHERE naam=?", (key,))
+        conn.commit()
+        verwijder_foto(old_photo)
+        session["melding"] = "Standaardoefening teruggezet."
+        return back
+
+    name = " ".join(request.form.get("naam", shown).split())[:80]
+    lines = [" ".join(x.split())[:600] for x in request.form.get("tekst", "").splitlines() if x.strip()][:12]
+    taken = {n.lower() for n in bibliotheek.namen(DB_PATH)} - {shown.lower()} if kind != "nieuw" else {n.lower() for n in bibliotheek.namen(DB_PATH)}
+    if not name or name.lower() in taken:
+        session["melding"] = "Geef de oefening een naam die nog niet bestaat."
+        return back
+    photo = old_photo
     upload = request.files.get("foto")
-    if upload and upload.filename:
+    if action == "foto-wissen":
+        photo = None
+    elif upload and upload.filename:
         photo = bewaar_foto(upload)
         if not photo:
             session["melding"] = "Dat plaatje kon ik niet lezen. Kies een JPG, PNG of WEBP."
-            return redirect(url_for("settings_page", tab="website"))
-    stretch = 1 if request.form.get("stretch") else 0
-    mode = "tijd" if stretch or request.form.get("modus") == "tijd" else "reps"
-    db().execute("INSERT INTO oefeningen_extra (naam, categorie, info, uitleg, foto, modus, sets, doel, rust, stretch) "
-                 "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                 (name, cat, " ".join(request.form.get("info", "").split())[:120], "\n".join(lines), photo, mode,
-                  number("sets", 1, 20, 3), number("doel", 1, 999, 30 if mode == "tijd" else 8),
-                  number("rust", 0, 600, 90), stretch))
-    db().commit()
-    session["melding"] = f"{name} toegevoegd aan de oefeningen."
-    return redirect(url_for("settings_page", tab="website"))
+            return back
 
-
-@app.post("/instellingen/oefening/<int:exercise_id>/verwijderen")
-def delete_exercise(exercise_id):
-    admin_only()
-    row = db().execute("SELECT foto FROM oefeningen_extra WHERE id=?", (exercise_id,)).fetchone()
-    if row:
-        db().execute("DELETE FROM oefeningen_extra WHERE id=?", (exercise_id,))
-        db().commit()
-        verwijder_foto(row["foto"])
-    session["melding"] = "Oefening verwijderd. Waar iemand hem bewaarde, blijft hij als eigen oefening staan."
-    return redirect(url_for("settings_page", tab="website"))
-
-
-@app.post("/instellingen/oefening/foto")
-def set_exercise_photo():
-    admin_only()
-    target = request.form.get("oefening", "")
-    if target.startswith("k:"):
-        name = target[2:]
-        row = db().execute("SELECT foto FROM oefening_fotos WHERE naam=?", (name,)).fetchone() \
-            if name in {e["naam"] for e in klimmen.OEFENINGEN} else abort(400, "Onbekende oefening.")
-    elif target.startswith("e:") and target[2:].isdigit():
-        row = db().execute("SELECT foto FROM oefeningen_extra WHERE id=?", (int(target[2:]),)).fetchone() or abort(400, "Onbekende oefening.")
-    else:
-        abort(400, "Kies een oefening.")
-    old = row["foto"] if row else None
-    new = None
-    if not request.form.get("wissen"):
-        upload = request.files.get("foto")
-        new = bewaar_foto(upload) if upload and upload.filename else None
-        if not new:
-            session["melding"] = "Kies een JPG, PNG of WEBP om als plaatje te gebruiken."
-            return redirect(url_for("settings_page", tab="website"))
-    if target.startswith("k:"):
-        if new:
-            db().execute("INSERT OR REPLACE INTO oefening_fotos (naam, foto) VALUES (?,?)", (target[2:], new))
+    if kind == "k":
+        default = "\n".join(next(e["uitleg"] for e in klimmen.OEFENINGEN if e["naam"] == key))
+        text = None if "\n".join(lines) == default else "\n".join(lines)
+        new_name = name if name != key else None
+        if new_name is None and text is None and photo is None:
+            conn.execute("DELETE FROM oefening_aanpassingen WHERE naam=?", (key,))
         else:
-            db().execute("DELETE FROM oefening_fotos WHERE naam=?", (target[2:],))
+            conn.execute("INSERT OR REPLACE INTO oefening_aanpassingen (naam, nieuwe_naam, tekst, foto) VALUES (?,?,?,?)",
+                         (key, new_name, text, photo))
+        rename_saved(shown, name)
     else:
-        db().execute("UPDATE oefeningen_extra SET foto=? WHERE id=?", (new, int(target[2:])))
-    db().commit()
-    verwijder_foto(old)
-    session["melding"] = "Plaatje bijgewerkt." if new else "Plaatje gewist."
-    return redirect(url_for("settings_page", tab="website"))
+        cat = request.form.get("categorie", type=int)
+        if cat and not conn.execute("SELECT 1 FROM oefening_categorieen WHERE id=?", (cat,)).fetchone():
+            cat = None
+        if extra_row:
+            conn.execute("UPDATE oefeningen_extra SET naam=?, uitleg=?, foto=?, categorie=? WHERE id=?",
+                         (name, "\n".join(lines), photo, cat, extra_row["id"]))
+            rename_saved(shown, name)
+        else:
+            conn.execute("INSERT INTO oefeningen_extra (naam, categorie, uitleg, foto) VALUES (?,?,?,?)",
+                         (name, cat, "\n".join(lines), photo))
+    conn.commit()
+    if photo != old_photo:
+        verwijder_foto(old_photo)
+    session["melding"] = f"{name} bewaard."
+    return back
 
 
 @app.post("/instellingen/ai")

@@ -158,30 +158,41 @@
     <p class="muted">Er wordt eerst een kopie van de code en database gemaakt.</p>
   </form>
 
-  <h3 class="label">Oefening toevoegen</h3>
-  <form class="group" method="post" action="{{ url_for('add_exercise') }}" enctype="multipart/form-data">
+  <h3 class="label">Oefeningen</h3>
+  <form class="group" id="oef-form" method="post" action="{{ url_for('save_exercise') }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label>Naam <input type="text" name="naam" maxlength="80" required></label>
-    <label>Categorie
-      <select name="categorie">
+    <label>Oefening
+      <select name="oefening" id="oef-kies">
+        <option value="nieuw">+ Nieuwe oefening</option>
+        {% for groep in ['Toegevoegd', 'Fingers'] %}{% if oef['items']|selectattr('groep', 'equalto', groep)|list %}
+        <optgroup label="{{ groep }}">
+          {% for i in oef['items'] if i.groep == groep %}<option value="{{ i.waarde }}">{{ i.naam }}{% if i.aangepast %} ✓{% endif %}</option>{% endfor %}
+        </optgroup>{% endif %}{% endfor %}
+      </select>
+    </label>
+    <div class="oef-plaatje" id="oef-plaatje" hidden><img alt="" id="oef-img"></div>
+    <label>Naam <input type="text" name="naam" id="oef-naam" maxlength="80" required></label>
+    <label>Tekst <small class="muted">een stap per regel</small>
+      <textarea name="tekst" id="oef-tekst" rows="5" maxlength="4000"></textarea>
+    </label>
+    {% if oef.categorieen %}
+    <label id="oef-cat-rij">Categorie
+      <select name="categorie" id="oef-cat">
         <option value="">Geen (alleen bij Alles)</option>
         {% for c in oef.categorieen %}<option value="{{ c.id }}">{{ c.naam }}</option>{% endfor %}
       </select>
     </label>
-    <label>Korte omschrijving <input type="text" name="info" maxlength="120" placeholder="Bijvoorbeeld: Benen · barbell"></label>
-    <label>Uitleg <small class="muted">een stap per regel</small>
-      <textarea name="uitleg" rows="4" maxlength="4000"></textarea>
-    </label>
-    <div class="vier">
-      <label>Soort <select name="modus"><option value="reps">Reps</option><option value="tijd">Tijd</option></select></label>
-      <label>Sets <input type="number" name="sets" min="1" max="20" value="3" inputmode="numeric"></label>
-      <label>Doel <input type="number" name="doel" min="1" max="999" value="8" inputmode="numeric"></label>
-      <label>Rust (s) <input type="number" name="rust" min="0" max="600" value="90" inputmode="numeric"></label>
+    {% endif %}
+    <label>Plaatje <input type="file" name="foto" id="oef-foto" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="wide">Bewaar</button>
+    <div class="oef-acties">
+      <button class="link" name="actie" value="foto-wissen" id="oef-foto-wis" formnovalidate hidden>Plaatje wissen</button>
+      <button class="link" name="actie" value="terugzetten" id="oef-terug" formnovalidate hidden data-confirm="Deze oefening terugzetten naar de standaard?">Standaard terugzetten</button>
+      <button class="link error" name="actie" value="verwijder" id="oef-weg" formnovalidate hidden data-confirm="Deze oefening verwijderen?">Verwijderen</button>
     </div>
-    <label class="check"><input type="checkbox" name="stretch"> Stretch (tijd, telt als mobiliteit)</label>
-    <label>Plaatje <input type="file" name="foto" accept="image/jpeg,image/png,image/webp"></label>
-    <button class="wide">Oefening toevoegen</button>
+    <p class="muted">Sets, reps en rust kies je zelf bij het toevoegen aan Mijn oefeningen. ✓ = aangepast.</p>
   </form>
+  <script type="application/json" id="oef-data">{{ oef['items']|tojson }}</script>
 
   <h3 class="label">Categorieën</h3>
   <div class="group beheer">
@@ -198,38 +209,6 @@
       <button class="link">Toevoegen</button>
     </form>
   </div>
-
-  <h3 class="label">Plaatje aanpassen</h3>
-  <form class="group" method="post" action="{{ url_for('set_exercise_photo') }}" enctype="multipart/form-data">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label>Oefening
-      <select name="oefening" required>
-        {% if oef.extra %}<optgroup label="Toegevoegd">
-          {% for e in oef.extra %}<option value="e:{{ e.id }}">{{ e.naam }}{% if e.foto %} ✓{% endif %}</option>{% endfor %}
-        </optgroup>{% endif %}
-        <optgroup label="Fingers">
-          {% for n in oef.klim %}<option value="k:{{ n }}">{{ n }}{% if n in oef.foto_klim %} ✓{% endif %}</option>{% endfor %}
-        </optgroup>
-      </select>
-    </label>
-    <label>Nieuw plaatje <input type="file" name="foto" accept="image/jpeg,image/png,image/webp"></label>
-    <button class="wide">Plaatje bewaren</button>
-    <button class="wide ghost" name="wissen" value="1">Eigen plaatje wissen</button>
-    <p class="muted">✓ = heeft een eigen plaatje. Bij een ingebouwde oefening komt na het wissen het standaardplaatje terug.</p>
-  </form>
-
-  {% if oef.extra %}
-  <h3 class="label">Toegevoegde oefeningen</h3>
-  <div class="group beheer">
-    {% for e in oef.extra %}
-    <form class="line" method="post" action="{{ url_for('delete_exercise', exercise_id=e.id) }}">
-      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <span>{{ e.naam }}{% if e.cat %}<small class="muted"> · {{ e.cat }}</small>{% endif %}</span>
-      <button class="link error" data-confirm="{{ e.naam }} verwijderen?">Verwijderen</button>
-    </form>
-    {% endfor %}
-  </div>
-  {% endif %}
   </section>
   {% endif %}
 </div>

@@ -653,10 +653,12 @@ button.tekstknop.error{color:var(--err)}
 h2.kop-titel{font-size:1.35rem}
 .kop-titel{text-align:center;margin:18px 0 12px}
 h2.kop-titel{font-size:1.35rem}
-.vier{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.vier label{min-width:0}
 .beheer .line{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .beheer .line input{flex:1}
 label.check{display:flex;align-items:center;gap:10px}
 label.check input{width:auto}
 textarea{width:100%;font:inherit}
+.oef-plaatje{display:flex;justify-content:center}
+.oef-plaatje img{max-width:100%;max-height:200px;border-radius:14px;object-fit:contain}
+.oef-acties{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:4px}
+.oef-acties button[hidden]{display:none}

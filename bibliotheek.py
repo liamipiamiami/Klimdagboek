@@ -38,9 +38,17 @@ def extra(db_path):
 
 
 def klim(db_path):
-    """De klimoefeningen, met het plaatje dat de beheerder zelf koos."""
-    eigen = {r["naam"]: r["foto"] for r in _lees(db_path, "SELECT naam, foto FROM oefening_fotos")}
-    return [{**e, "fotos": [foto_url(eigen[e["naam"]])] if e["naam"] in eigen else e["fotos"]} for e in klimmen.OEFENINGEN]
+    """De klimoefeningen, met de naam, tekst en het plaatje die de beheerder eventueel zelf koos.
+    'sleutel' is de originele naam, 'aangepast' zegt of de beheerder er iets aan veranderde."""
+    eigen = {r["naam"]: r for r in _lees(db_path, "SELECT naam, nieuwe_naam, tekst, foto FROM oefening_aanpassingen")}
+    uit = []
+    for e in klimmen.OEFENINGEN:
+        o = eigen.get(e["naam"])
+        uit.append({**e, "sleutel": e["naam"], "aangepast": bool(o)} if not o else
+                   {**e, "sleutel": e["naam"], "aangepast": True, "naam": o["nieuwe_naam"] or e["naam"],
+                    "uitleg": [x for x in o["tekst"].splitlines() if x.strip()] if o["tekst"] is not None else e["uitleg"],
+                    "fotos": [foto_url(o["foto"])] if o["foto"] else e["fotos"]})
+    return uit
 
 
 def alle(db_path):
@@ -78,7 +86,7 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=None, per_pagina=30):
         bekend = {e["naam"]: e for e in lijst}
         lijst = [{**(bekend.get(r["basis"]) or {"info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}),
                   "naam": n, "basis": r["basis"]}
-                 for n, r in bewaard.items() if not klimmen.vervallen(r["basis"])]
+                 for n, r in bewaard.items() if r["basis"] in bekend or not klimmen.vervallen(r["basis"])]
     elif filter_ == "klimmen":
         lijst = [e for e in lijst if e["spier"] == "klimmen"]
     elif filter_:

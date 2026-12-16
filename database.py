@@ -50,6 +50,11 @@ def init(db_path):
             info TEXT, uitleg TEXT, foto TEXT, modus TEXT NOT NULL DEFAULT 'reps', sets INTEGER NOT NULL DEFAULT 3,
             doel INTEGER NOT NULL DEFAULT 8, rust INTEGER NOT NULL DEFAULT 90, stretch INTEGER NOT NULL DEFAULT 0)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_fotos (naam TEXT PRIMARY KEY, foto TEXT NOT NULL)""")
+        # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
+        conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (
+            naam TEXT PRIMARY KEY, nieuwe_naam TEXT, tekst TEXT, foto TEXT)""")
+        conn.execute("INSERT OR IGNORE INTO oefening_aanpassingen (naam, foto) SELECT naam, foto FROM oefening_fotos")
+        conn.execute("DELETE FROM oefening_fotos")
         # de keuze tussen een en twee armen bestaat niet meer: bewaarde grepen krijgen de naam zonder dat label
         arm_label = re.compile(r" · (2 armen|1 arm)$")
         for rij in conn.execute("SELECT rowid, gebruiker, naam, basis FROM bewaard").fetchall():

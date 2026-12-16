@@ -3,7 +3,6 @@
   const root = el('wo');
   if (!root) return;
   const KEY = 'kd-live-' + root.dataset.user;
-  const RING = 2 * Math.PI * 54;
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
   const forget = () => { try { localStorage.removeItem(KEY); } catch {} };
   const now = () => Date.now();
@@ -437,9 +436,34 @@
   const doneFor = i => state.done.filter(d => d.i === i).length;
   const curSet = () => Math.min(doneFor(state.pos), item().sets - 1);
   const val = (it, key, n = curSet()) => it.perSet?.[n]?.[key] ?? it[key];
-  const ring = part => {
-    el('wo-ring').setAttribute('stroke-dasharray', RING);
-    el('wo-ring').setAttribute('stroke-dashoffset', RING * (1 - Math.max(0, Math.min(1, part))));
+  // laadbalk: in de actieve fase groeit hij naar rechts, in de rust loopt hij rood terug naar links
+  const balk = (part, soort = '') => {
+    const p = Math.max(0, Math.min(1, part));
+    el('wo-balk').className = 'balk ' + soort;
+    el('wo-balk-vul').style.width = (100 * p).toFixed(1) + '%';
+    el('wo-balk').setAttribute('aria-valuenow', String(Math.round(100 * p)));
+  };
+  // de komende sets na de set die nu in beeld is, in de volgorde waarin je ze doet
+  const upcoming = (count = 2) => {
+    const counts = state.items.map((_, i) => doneFor(i));
+    let p = state.pos;
+    const out = [];
+    for (let k = 0; k < count; k++) {
+      if (counts[p] < state.items[p].sets) counts[p]++;  // de huidige set is dan klaar
+      if (counts[p] >= state.items[p].sets) {
+        const next = Array.from({ length: state.items.length }, (_, s) => (p + s + 1) % state.items.length)
+          .find(i => counts[i] < state.items[i].sets);
+        if (next === undefined) break;
+        p = next;
+      }
+      const it = state.items[p], at = counts[p];
+      const bits = [`${val(it, 'doel', at)} ${it.modus === 'tijd' ? 'sec' : 'reps'}`];
+      if (val(it, 'kg', at)) bits.push(`${val(it, 'kg', at)} kg`);
+      // dezelfde oefening: alleen het setnummer; een andere oefening: met naam
+      const titel = p === state.pos ? `Set ${at + 1} van ${it.sets}` : `${it.naam} · set ${at + 1} van ${it.sets}`;
+      out.push(make('div', { className: 'straks-rij' }, make('b', { textContent: titel }), make('span', { textContent: bits.join(' · ') })));
+    }
+    return out;
   };
   // volgende oefening na de huidige die nog niet vol is
   const nextOpen = () => {
@@ -461,6 +485,9 @@
     // bij een timer (tijd of rust) alleen de timer met terug, pauze/start en vooruit
     const clockView = resting || timed;
     el('wo-timer').hidden = !clockView;
+    el('wo-bar').classList.toggle('alleen-annuleren', !clockView);  // bij reps: alleen annuleren, geen timerknoppen
+    el('wo-stop').hidden = clockView && !state.paused;  // bij een timer kan annuleren pas in pauze
+    el('wo-next').replaceChildren(...upcoming());
     el('wo-back').disabled = !state.done.length;
     el('wo-pic').hidden = !it.fotos?.length;
     moving(el('wo-pic'), it.fotos || []);
@@ -512,7 +539,7 @@
       countBeep(left);
       el('wo-time').textContent = clock(Math.ceil(left));
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'rust';
-      return ring(left / state.rest.total);
+      return balk(left / state.rest.total, 'rust');
     }
     const it = item(), t = state.timer;
     el('wo-done').disabled = !!state.paused;
@@ -520,14 +547,14 @@
     if (!t) {
       el('wo-time').textContent = val(it, 'doel') || 0;
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'seconden';
-      return ring(1);
+      return balk(0);
     }
     const ready = (t.go - time()) / 1000;
     if (ready > 0) {
       countBeep(ready);
       el('wo-time').textContent = Math.ceil(ready);
       el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'klaar maken';
-      return ring(1);
+      return balk(1 - ready / 5, 'klaar');
     }
     if (!t.started) { t.started = true; goBeep(); }
     const left = t.doel + ready;
@@ -535,7 +562,7 @@
     countBeep(left);
     el('wo-time').textContent = Math.ceil(left);
     el('wo-phase').textContent = state.paused ? 'gepauzeerd' : 'vasthouden';
-    ring(left / t.doel);
+    balk(1 - left / t.doel);
   };
   const run = () => {
     view('live');

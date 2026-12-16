@@ -419,7 +419,9 @@
 
   // ---------- opslaan bij de dag ----------
   let saving = false, again = false, result = null, failed = '';
-  const payload = () => JSON.stringify(state.done.map(d => ({ naam: d.naam, reps: d.reps ?? null, sec: d.sec ?? null, kg: d.kg })));
+  // overgeslagen sets (met vooruit) staan wel in state.done, maar tellen niet als gedaan
+  const performed = () => state.done.filter(d => !d.skip);
+  const payload = () => JSON.stringify(performed().map(d => ({ naam: d.naam, reps: d.reps ?? null, sec: d.sec ?? null, kg: d.kg })));
   const status = text => { el('wo-saved').textContent = text; };
   const save = async () => {
     if (saving) { again = true; return; }
@@ -440,7 +442,7 @@
         if (res.redirected) throw new Error('Je sessie is verlopen. Log opnieuw in.');
         if (!res.ok) throw new Error('Opslaan lukte niet (fout ' + res.status + ').');
         result = await res.json();
-        status(state.done.length ? 'Opgeslagen ✓' : '');
+        status(performed().length ? 'Opgeslagen ✓' : '');
       } catch (error) {
         failed = error instanceof TypeError ? 'Geen verbinding.' : error.message;
         status('Niet opgeslagen');
@@ -519,14 +521,16 @@
     moving(el('wo-pic'), it.fotos || []);
     el('wo-steppers').hidden = clockView;
     el('wo-done').hidden = clockView;
+    // bolletjes: gedane sets zijn gevuld, de set waar je nu bent is iets lichter dan de rest
+    const current = n < it.sets ? n : -1;
     el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
-      make('i', { className: i < n ? 'on' : '' })));
+      make('i', { className: i < n ? 'on' : i === current ? 'on nu' : '' })));
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
   // alleen voor de allereerste set 5 seconden klaar maken; beeped: de starttoon klonk al
   const startTimer = (beeped = false) => {
-    state.timer = { go: now() + (state.done.length ? 0 : 5000), doel: Math.round(val(item(), 'doel')), started: beeped };
+    state.timer = { go: now() + (performed().length ? 0 : 5000), doel: Math.round(val(item(), 'doel')), started: beeped };
   };
   // midden in de timer: pauze tijdens rust of een set, anders start
   const playIcon = () => {
@@ -662,7 +666,23 @@
     keep();
     draw();
   });
-  // tijdens rust: rust overslaan; anders door naar de volgende oefening
+  // één set van de huidige oefening overslaan, niet de hele oefening, zonder rust ertussen
+  const skipSet = () => {
+    const left = state.items.reduce((sum, it, i) => sum + Math.max(0, it.sets - doneFor(i)), 0);
+    if (left <= 1 && !confirm('Dit was de laatste set. Workout afronden?')) return draw();
+    const it = item();
+    state.timer = null;
+    state.done.push({ i: state.pos, naam: it.naam, skip: true });  // telt voor de bolletjes, wordt niet opgeslagen
+    if (doneFor(state.pos) >= it.sets) {
+      const next = nextOpen();
+      if (next === -1) { keep(); return end(); }
+      state.pos = next;
+    }
+    if (item().modus === 'tijd' && val(item(), 'doel') >= 1) startTimer();
+    keep();
+    draw();
+  };
+  // tijdens rust: rust overslaan; anders één set overslaan
   const forward = () => {
     unlockAudio();
     resume();
@@ -673,15 +693,10 @@
     if (state.rest) {
       state.rest = null;
       if (item().modus === 'tijd' && val(item(), 'doel') >= 1) startTimer();
-    } else {
-      const next = nextOpen();
-      state.timer = null;
-      if (next === -1 || next === state.pos) {
-        if (confirm('Dit was de laatste oefening. Workout afronden?')) return end();
-      } else state.pos = next;
+      keep();
+      return draw();
     }
-    keep();
-    draw();
+    skipSet();
   };
   el('wo-fwd').addEventListener('click', forward);
   const back = () => {
@@ -709,7 +724,7 @@
   // ---------- einde ----------
   const drawEnd = () => {
     const rows = state.items.map((it, i) => {
-      const sets = state.done.filter(d => d.i === i);
+      const sets = state.done.filter(d => d.i === i && !d.skip);
       if (!sets.length) return null;
       const text = sets.map(d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '')).join(', ');
       return make('div', { className: 'sum' }, make('b', { textContent: it.naam }), make('small', { textContent: text }));
@@ -720,7 +735,7 @@
     const saved = !saving && !failed;
     el('wo-end-status').textContent = !rows.length ? 'Er is niets opgeslagen.'
       : saving ? 'Opslaan…' : failed ? failed + ' Je sets staan nog op dit apparaat.'
-      : `${state.done.length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
+      : `${performed().length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
     el('wo-retry').hidden = !failed;
     // zonder parameters opent de agenda het logscherm, dus altijd een maand meegeven
     el('wo-view').href = '/?maand=' + (result?.datum || new Date().toISOString()).slice(0, 7);

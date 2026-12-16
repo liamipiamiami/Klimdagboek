@@ -432,6 +432,7 @@ html:has(#wo-live:not([hidden])),body:has(#wo-live:not([hidden])){overflow:hidde
 .dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 14px}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--field)}
 .dots i.on{background:var(--accent)}
+.dots i.nu{background:color-mix(in srgb,var(--accent) 60%,#fff)}
 .sum{padding:10px 0}.sum+.sum{border-top:1px solid var(--line)}
 .sum small{display:block;color:var(--muted)}
 /* bladeren en timer hebben geen bovenbalk, dus ook geen vervaagde strook */

@@ -378,6 +378,8 @@
     restart();
   });
   el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); loadSaved(); });
+  el('wo-routine-open').addEventListener('click', () => view('routine-browse'));
+  el('wo-routine-done').addEventListener('click', () => { drawPlan(); view('pick'); });
 
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
@@ -442,8 +444,8 @@
 
   // ---------- live ----------
   const view = name => {
-    ['pick', 'browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
-    el('wo-top').hidden = name === 'live' || name === 'browse';
+    ['pick', 'browse', 'routine-browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
+    el('wo-top').hidden = name === 'live' || name === 'browse' || name === 'routine-browse';
     scrollTo(0, 0);
   };
   const item = () => state.items[state.pos];

@@ -15,7 +15,7 @@
     </div>
 
     <h2 class="kop kop-titel">Routines</h2>
-    <div id="wo-routines" data-csrf="{{ csrf_token() }}"></div>
+    <button type="button" class="tekstknop" id="wo-routine-open">Routines toevoegen</button>
 
     <h2 class="kop kop-titel">Mijn oefeningen</h2>
     <div id="wo-saved-list"></div>
@@ -27,6 +27,12 @@
       <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
       <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
     </div>
+  </section>
+
+  <section id="wo-routine-browse" hidden>
+    <h2 class="kop kop-titel">Routines toevoegen</h2>
+    <div id="wo-routines" data-csrf="{{ csrf_token() }}"></div>
+    <div class="dock"><button type="button" class="wide big" id="wo-routine-done">Klaar</button></div>
   </section>
 
   <section id="wo-browse" hidden>

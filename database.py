@@ -56,6 +56,10 @@ def init(db_path):
         admin = conn.execute("SELECT id FROM gebruikers WHERE beheerder=1 ORDER BY id LIMIT 1").fetchone()
         if admin:
             conn.execute("UPDATE OR IGNORE routines SET gebruiker=0 WHERE gebruiker=?", (admin[0],))
+        conn.execute("""CREATE TABLE IF NOT EXISTS routines_bewaard (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, gebruiker INTEGER NOT NULL, bron_id INTEGER NOT NULL,
+            naam TEXT NOT NULL COLLATE NOCASE, modus TEXT NOT NULL DEFAULT 'reps', sets TEXT NOT NULL,
+            UNIQUE (gebruiker, bron_id))""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_fotos (naam TEXT PRIMARY KEY, foto TEXT NOT NULL)""")
         # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (

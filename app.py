@@ -1095,17 +1095,45 @@ def routine_rows():
     return db().execute("SELECT * FROM routines WHERE gebruiker=0 ORDER BY naam").fetchall()
 
 
-def routine_list():
+def routine_list(rows=None):
     bekend = {e["naam"].lower(): e["fotos"] for e in bibliotheek.alle(DB_PATH)}
     basis = {n.lower(): r["basis"].lower() for n, r in saved_rows().items()}
     fotos_voor = lambda naam: bekend.get(naam.lower()) or bekend.get(basis.get(naam.lower(), "")) or []
     to_url = lambda name: url_for("exercise_photo", name=name)
-    return {"routines": [routines.als_json(r, fotos_voor, to_url) for r in routine_rows()]}
+    return {"routines": [routines.als_json(r, fotos_voor, to_url) for r in (routine_rows() if rows is None else rows)]}
 
 
 @app.get("/routines/lijst")
 def routine_overview():
     return routine_list()
+
+
+@app.get("/routines/catalogus")
+def routine_catalog():
+    data = routine_list()
+    gedownload = {r["bron_id"] for r in db().execute(
+        "SELECT bron_id FROM routines_bewaard WHERE gebruiker=?", (uid(),)).fetchall()}
+    for r in data["routines"]:
+        r["gedownload"] = r["id"] in gedownload
+    return data
+
+
+@app.get("/routines/mijn")
+def routine_mine():
+    rows = db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+    return routine_list(rows)
+
+
+@app.post("/routines/<int:routine_id>/download")
+def routine_download(routine_id):
+    source = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (routine_id,)).fetchone()
+    if not source:
+        return {"fout": "Die routine bestaat niet meer."}, 404
+    db().execute("INSERT OR IGNORE INTO routines_bewaard (gebruiker, bron_id, naam, modus, sets) "
+                 "VALUES (?,?,?,?,?)", (uid(), source["id"], source["naam"], source["modus"], source["sets"]))
+    db().commit()
+    rows = db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+    return routine_list(rows)
 
 
 @app.post("/routines/opslaan")
@@ -1136,8 +1164,10 @@ def routine_save():
     else:
         db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (0,?,?,?)", (name, "reps", json.dumps(items)))
     db().commit()
-    for gone in old_photos:  # plaatjes van een oude routine-opzet zijn niet meer nodig
-        verwijder_foto(gone)
+    if not old or not db().execute(
+            "SELECT 1 FROM routines_bewaard WHERE bron_id=? LIMIT 1", (old["id"],)).fetchone():
+        for gone in old_photos:  # gedownloade routines kunnen oude foto's nog gebruiken
+            verwijder_foto(gone)
     return routine_list()
 
 
@@ -1149,8 +1179,10 @@ def routine_delete(routine_id):
     if row:
         db().execute("DELETE FROM routines WHERE id=?", (routine_id,))
         db().commit()
-        for gone in routines.fotos(row["sets"]):
-            verwijder_foto(gone)
+        if not db().execute(
+                "SELECT 1 FROM routines_bewaard WHERE bron_id=? LIMIT 1", (routine_id,)).fetchone():
+            for gone in routines.fotos(row["sets"]):
+                verwijder_foto(gone)
     return routine_list()
 
 

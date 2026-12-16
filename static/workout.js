@@ -213,21 +213,27 @@
     drawPlan();
     el('wo-start').click();
   };
-  // routines: voeg de vaste routine toe aan de workout om die samen te stellen
-  const addRoutine = r => {
-    const added = [];
+  // routines: start een eerder gedownloade routine
+  const startRoutine = r => {
+    plan = [];
     r.oefeningen.forEach(e => {
       // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
-      if (e.pauze) { if (added.length) added[added.length - 1].pauzeNa = e.doel; return; }
-      added.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
+      if (e.pauze) { if (plan.length) plan[plan.length - 1].pauzeNa = e.doel; return; }
+      plan.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
     });
     ownKind = false;
     openItem = null;
-    plan.push(...added);
     drawPlan();
-    return added.length > 0;
+    el('wo-start').click();
   };
-  if (window.KDRoutines && el('wo-routines')) window.KDRoutines.mount(el('wo-routines'), { onAdd: addRoutine });
+  if (window.KDRoutines && el('wo-routines-mijn') && el('wo-routines')) {
+    const mine = window.KDRoutines.mount(el('wo-routines-mijn'), {
+      url: '/routines/mijn', onStart: startRoutine, emptyText: 'Je hebt nog geen routines gedownload.'
+    });
+    window.KDRoutines.mount(el('wo-routines'), {
+      url: '/routines/catalogus', downloadable: true, onDownloaded: () => mine.reload()
+    });
+  }
   const savedCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }),

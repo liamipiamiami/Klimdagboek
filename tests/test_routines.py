@@ -53,6 +53,27 @@ class SharedRoutineMigrationTests(unittest.TestCase):
                 rows = conn.execute("SELECT naam, gebruiker FROM routines ORDER BY id").fetchall()
             self.assertEqual(rows, [("Admin routine", 0), ("Personal routine", 2)])
 
+    def test_downloaded_routine_is_a_persistent_user_snapshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = str(Path(folder) / "test.db")
+            database.init(path)
+            source_sets = json.dumps([workout("Pull-up")])
+            with sqlite3.connect(path) as conn:
+                conn.execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (0, ?, 'reps', ?)",
+                             ("Shared routine", source_sets))
+                download = """INSERT OR IGNORE INTO routines_bewaard
+                    (gebruiker, bron_id, naam, modus, sets)
+                    SELECT ?, id, naam, modus, sets FROM routines WHERE id=? AND gebruiker=0"""
+                conn.execute(download, (7, 1))
+                conn.execute(download, (7, 1))
+                conn.execute("DELETE FROM routines WHERE id=1")
+
+            database.init(path)
+            with sqlite3.connect(path) as conn:
+                saved = conn.execute(
+                    "SELECT naam, sets FROM routines_bewaard WHERE gebruiker=7").fetchall()
+            self.assertEqual(saved, [("Shared routine", source_sets)])
+
 
 if __name__ == "__main__":
     unittest.main()

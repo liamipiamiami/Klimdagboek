@@ -14,21 +14,23 @@ window.KDRoutines = (() => {
     const csrf = box.dataset.csrf;
     let list = [];
     let status = 'Laden…';
+    let statusNode;
 
     const post = async (url, body) => {
       body.set('csrf', csrf);
       const res = await fetch(url, { method: 'POST', body });
       let data = {};
       try { data = await res.json(); } catch {}
+      if (res.redirected) throw new Error('Je sessie is verlopen. Log opnieuw in.');
       if (!res.ok) throw new Error(data.fout || 'Dat lukte niet. Probeer het nog eens.');
       return data;
     };
     const load = async () => {
       try {
-        const res = await fetch('/routines/lijst');
+        const res = await fetch(opts.url || '/routines/lijst');
         if (!res.ok) throw new Error();
         list = (await res.json()).routines;
-        status = list.length ? '' : 'Je hebt nog geen routines.';
+        status = list.length ? '' : opts.emptyText || 'Je hebt nog geen routines.';
       } catch { status = 'Routines laden lukte niet.'; }
       drawList();
     };
@@ -37,29 +39,41 @@ window.KDRoutines = (() => {
     const drawList = () => {
       const cards = list.map(r => {
         const thumb = real(r).find(e => e.fotos?.length)?.fotos[0];
-        const info = make(opts.onAdd ? 'div' : 'button', { className: 'rt-info', ...(opts.onAdd ? {} : { type: 'button' }) },
+        const downloadable = !!opts.downloadable;
+        const info = make(downloadable ? 'div' : 'button', { className: 'rt-info', ...(downloadable ? {} : { type: 'button' }) },
           thumb ? make('img', { className: 'thumb', src: thumb, alt: '', loading: 'lazy' }) : make('i', { className: 'rt-icoon', textContent: '↻' }),
           make('span', {}, make('b', { textContent: r.naam }), make('small', { textContent: summary(r) })));
-        if (!opts.onAdd) {
+        if (opts.onStart) {
+          info.setAttribute('aria-label', r.naam + ' starten');
+          info.addEventListener('click', () => opts.onStart(r));
+        } else if (!downloadable) {
           info.setAttribute('aria-label', r.naam + ' aanpassen');
           info.addEventListener('click', () => drawForm(r));
         }
         const card = make('div', { className: 'rt-kaart' }, info);
-        if (opts.onAdd) {
+        if (downloadable) {
           const add = make('button', { type: 'button', className: 'ex-star' });
           add.innerHTML = ADD_ICON;
-          add.setAttribute('aria-label', 'Routine toevoegen: ' + r.naam);
-          add.setAttribute('aria-pressed', 'false');
-          add.addEventListener('click', () => {
+          add.setAttribute('aria-label', 'Routine downloaden: ' + r.naam);
+          add.setAttribute('aria-pressed', String(!!r.gedownload));
+          add.classList.toggle('on', !!r.gedownload);
+          add.disabled = !!r.gedownload;
+          add.addEventListener('click', async () => {
             if (add.disabled) return;
-            if (opts.onAdd(r)) {
+            add.disabled = true;
+            try {
+              const saved = await post(`/routines/${r.id}/download`, new FormData());
+              r.gedownload = true;
               add.classList.add('on');
               add.setAttribute('aria-pressed', 'true');
-              add.disabled = true;
+              await opts.onDownloaded?.(saved.routines);
+            } catch (error) {
+              add.disabled = false;
+              statusNode.textContent = error.message;
             }
           });
           card.append(add);
-        } else {
+        } else if (!opts.onStart) {
           const edit = make('button', { type: 'button', className: 'rt-edit', textContent: 'Aanpassen' });
           edit.setAttribute('aria-label', r.naam + ' aanpassen');
           edit.addEventListener('click', () => drawForm(r));
@@ -67,8 +81,9 @@ window.KDRoutines = (() => {
         }
         return card;
       });
-      const children = [...cards, make('p', { className: 'muted center', textContent: status, role: 'status' })];
-      if (!opts.onAdd) {
+      statusNode = make('p', { className: 'muted center', textContent: status, role: 'status' });
+      const children = [...cards, statusNode];
+      if (!opts.onStart && !opts.downloadable) {
         const add = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Routine maken' });
         add.addEventListener('click', () => drawForm(null));
         children.push(add);

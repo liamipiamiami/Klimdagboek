@@ -20,7 +20,7 @@
 
 <a class="fab fab-work glass" href="{{ url_for('workout_page') }}" data-slide="links" aria-label="Workouts">{{ icon('dumbbell') }}</a>
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
-<a class="fab" href="{{ url_for('index', dag=today) }}" data-slide="rechts" aria-label="Training loggen">+</a>
+<a class="fab" href="{{ url_for('index', dag=today) }}" data-slide="rechts" aria-label="Sessie">+</a>
 <button type="button" id="sessie" class="sessie-knop" data-user="{{ g.user.id }}"><i class="stip"></i><span>Start sessie</span></button>
 <div id="paneel" class="paneel" hidden>
   <div class="kaart" role="dialog" aria-label="Sessie">
@@ -81,11 +81,11 @@
   </div>
 </div>
 {% endmacro %}
-<div class="sheet" role="dialog" aria-modal="true" aria-label="Training">
+<div class="sheet" role="dialog" aria-modal="true" aria-label="Sessie">
 <div class="panel">
   <div class="top">
     <a href="{{ close }}">Annuleer</a>
-    <h2>{{ 'Training' if edit else 'Nieuwe training' }}</h2>
+    <h2>{{ 'Sessie' if edit else 'Nieuwe sessie' }}</h2>
     <button form="log" class="link save">Bewaar</button>
   </div>
 
@@ -223,14 +223,14 @@
   </form>
 
   <button type="button" id="next" class="wide">Volgende</button>
-  <button form="log" class="wide" id="finish">Bewaar training</button>
+  <button form="log" class="wide" id="finish">Bewaar sessie</button>
 
   {% if edit %}
   <form id="del" method="post" action="{{ url_for('delete', entry_id=edit.id) }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="dag" value="{{ day }}">
     <input type="hidden" name="zeker" value="ja">
-    <button class="group remove">Training verwijderen</button>
+    <button class="group remove">Sessie verwijderen</button>
   </form>
   {% endif %}
 </div>

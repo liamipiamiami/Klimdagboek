@@ -762,16 +762,28 @@ textarea{width:100%;font:inherit}
 .wo-paneel.weg{max-height:0;overflow:hidden}
 
 /* ---------- pagina's schuiven in en uit ---------- */
-@keyframes in-links{from{transform:translateX(-100%);opacity:.5}to{transform:none;opacity:1}}
-@keyframes in-rechts{from{transform:translateX(100%);opacity:.5}to{transform:none;opacity:1}}
-@keyframes uit-links{to{transform:translateX(35%);opacity:0}}
-@keyframes uit-rechts{to{transform:translateX(-35%);opacity:0}}
+/* browser-overgang: oude en nieuwe pagina schuiven even ver en even snel, als één brede strook */
+@view-transition{navigation:auto}
+@keyframes cam-uit-rechts{to{transform:translate3d(100%,0,0)}}
+@keyframes cam-in-links{from{transform:translate3d(-100%,0,0)}}
+@keyframes cam-uit-links{to{transform:translate3d(-100%,0,0)}}
+@keyframes cam-in-rechts{from{transform:translate3d(100%,0,0)}}
+::view-transition-group(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1);animation-fill-mode:both;mix-blend-mode:normal;opacity:1}
+.cam-links::view-transition-old(root){animation-name:cam-uit-rechts}
+.cam-links::view-transition-new(root){animation-name:cam-in-links}
+.cam-rechts::view-transition-old(root){animation-name:cam-uit-links}
+.cam-rechts::view-transition-new(root){animation-name:cam-in-rechts}
+/* zonder die overgang: de nieuwe pagina schuift alleen zelf in */
+@keyframes in-links{from{transform:translate3d(-100%,0,0)}to{transform:none}}
+@keyframes in-rechts{from{transform:translate3d(100%,0,0)}to{transform:none}}
+@keyframes uit-links{to{transform:translate3d(100%,0,0)}}
+@keyframes uit-rechts{to{transform:translate3d(-100%,0,0)}}
 .in-links,.in-rechts,.uit-links,.uit-rechts{overflow-x:hidden}
-.in-links body{animation:in-links .38s cubic-bezier(.2,.85,.25,1)}
-.in-rechts body{animation:in-rechts .38s cubic-bezier(.2,.85,.25,1)}
+.in-links body{animation:in-links .4s cubic-bezier(.32,.72,0,1)}
+.in-rechts body{animation:in-rechts .4s cubic-bezier(.32,.72,0,1)}
 .uit-links body{animation:uit-links .18s ease-in forwards}
 .uit-rechts body{animation:uit-rechts .18s ease-in forwards}
-@media (prefers-reduced-motion:reduce){.in-links body,.in-rechts body{animation:none}}
 
 /* de knoppen op de agenda zitten vast aan de rand van het scherm */
 .fab-work{left:0;border-left:0;border-radius:0 999px 999px 0;width:60px;padding-right:4px;box-sizing:border-box}

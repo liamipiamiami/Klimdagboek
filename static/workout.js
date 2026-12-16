@@ -227,10 +227,12 @@
     el('wo-start').click();
   };
   if (window.KDRoutines && el('wo-routines-mijn') && el('wo-routines')) {
+    let catalog;
     const mine = window.KDRoutines.mount(el('wo-routines-mijn'), {
-      url: '/routines/mijn', onStart: startRoutine, emptyText: 'Je hebt nog geen routines gedownload.'
+      url: '/routines/mijn', onStart: startRoutine, emptyText: 'Je hebt nog geen routines gedownload.',
+      onChange: () => catalog.reload()  // verwijderd? dan kan hij in de catalogus opnieuw gedownload worden
     });
-    window.KDRoutines.mount(el('wo-routines'), {
+    catalog = window.KDRoutines.mount(el('wo-routines'), {
       url: '/routines/catalogus', downloadable: true, onDownloaded: () => mine.reload()
     });
   }

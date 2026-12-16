@@ -1075,7 +1075,8 @@ def verwijder_foto(name):
     if not name or not FOTO_NAAM.fullmatch(name):
         return
     used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=? "
-                        "UNION SELECT 1 FROM routines WHERE sets LIKE ?", (name, name, f"%{name}%")).fetchone()
+                        "UNION SELECT 1 FROM routines WHERE sets LIKE ? "
+                        "UNION SELECT 1 FROM routines_bewaard WHERE sets LIKE ?", (name, name, f"%{name}%", f"%{name}%")).fetchone()
     if not used:
         try:
             os.remove(os.path.join(foto_map(), name))
@@ -1134,6 +1135,46 @@ def routine_download(routine_id):
     db().commit()
     rows = db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
     return routine_list(rows)
+
+
+def routine_mine_rows():
+    return db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+
+
+@app.post("/routines/mijn/opslaan")
+def routine_mine_save():
+    """Een gebruiker past zijn eigen gedownloade routine aan; de gedeelde catalogus blijft zoals hij is."""
+    name = " ".join(request.form.get("naam", "").split())[:60]
+    try:
+        items = routines.lees_sets(request.form.get("oefeningen", ""))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {"fout": "Controleer de oefeningen: reps of tijd, sets, gewicht en rust."}, 400
+    if not name:
+        return {"fout": "Geef de routine een naam."}, 400
+    old = db().execute("SELECT * FROM routines_bewaard WHERE id=? AND gebruiker=?",
+                       (request.form.get("id", ""), uid())).fetchone()
+    if not old:
+        return {"fout": "Die routine bestaat niet meer."}, 404
+    if db().execute("SELECT 1 FROM routines_bewaard WHERE gebruiker=? AND naam=? AND id!=?", (uid(), name, old["id"])).fetchone():
+        return {"fout": "Je hebt al een routine met die naam."}, 400
+    db().execute("UPDATE routines_bewaard SET naam=?, sets=? WHERE id=? AND gebruiker=?",
+                 (name, json.dumps(items), old["id"], uid()))
+    db().commit()
+    for gone in routines.fotos(old["sets"]):
+        verwijder_foto(gone)
+    return routine_list(routine_mine_rows())
+
+
+@app.post("/routines/mijn/<int:routine_id>/verwijder")
+def routine_mine_delete(routine_id):
+    """Een gebruiker haalt een routine uit zijn eigen lijst; in de catalogus kan hij hem opnieuw downloaden."""
+    row = db().execute("SELECT * FROM routines_bewaard WHERE id=? AND gebruiker=?", (routine_id, uid())).fetchone()
+    if row:
+        db().execute("DELETE FROM routines_bewaard WHERE id=? AND gebruiker=?", (routine_id, uid()))
+        db().commit()
+        for gone in routines.fotos(row["sets"]):
+            verwijder_foto(gone)
+    return routine_list(routine_mine_rows())
 
 
 @app.post("/routines/opslaan")

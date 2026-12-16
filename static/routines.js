@@ -6,6 +6,14 @@ window.KDRoutines = (() => {
     return node;
   };
   const ADD_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0L7.5 10M12 14.5l4.5-4.5M4 15v1.5A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5V15"/></svg>';
+  const BURGER_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  // sluit open hamburgermenu's (behalve dat van de kaart die je net aantikte)
+  const closeMenus = keep => document.querySelectorAll('.rt-kaart > .ex-menu').forEach(m => {
+    if (m.parentElement === keep) return;
+    m.parentElement.classList.remove('menu-open');
+    m.remove();
+  });
+  document.addEventListener('click', e => closeMenus(e.target.closest('.rt-kaart')));
   const real = r => r.oefeningen.filter(e => !e.pauze);
   const summary = r => `${real(r).length} ${real(r).length === 1 ? 'oefening' : 'oefeningen'} · ${real(r).map(e => e.naam).join(', ')}`;
   const detail = e => `${e.sets > 1 ? e.sets + ' × ' : ''}${e.doel} ${e.modus === 'tijd' ? 'sec' : 'reps'}${e.kg ? ` · ${e.kg} kg` : ''} · rust ${e.rust} s`;
@@ -78,6 +86,35 @@ window.KDRoutines = (() => {
           edit.setAttribute('aria-label', r.naam + ' aanpassen');
           edit.addEventListener('click', () => drawForm(r));
           card.append(edit);
+        } else {
+          // eigen routines: hamburgermenu met Aanpassen en Verwijderen, net als bij Mijn oefeningen
+          const burger = make('button', { type: 'button', className: 'ex-burger' });
+          burger.setAttribute('aria-label', 'Menu voor ' + r.naam);
+          burger.setAttribute('aria-haspopup', 'true');
+          burger.innerHTML = BURGER_ICON;
+          burger.addEventListener('click', e => {
+            e.stopPropagation();
+            const open = card.querySelector('.ex-menu');
+            closeMenus();
+            if (open) return;
+            const edit = make('button', { type: 'button', textContent: 'Aanpassen' });
+            const remove = make('button', { type: 'button', className: 'error', textContent: 'Verwijderen uit mijn routines' });
+            const menu = make('div', { className: 'ex-menu', role: 'menu' }, edit, remove);
+            edit.addEventListener('click', () => { closeMenus(); drawForm(r); });
+            remove.addEventListener('click', async () => {
+              closeMenus();
+              if (!confirm(`${r.naam} verwijderen uit Mijn routines? Je aanpassingen gaan verloren.`)) return;
+              try {
+                list = (await post(`/routines/mijn/${r.id}/verwijder`, new FormData())).routines;
+                status = list.length ? '' : opts.emptyText || 'Je hebt nog geen routines.';
+                drawList();
+                opts.onChange?.(list);
+              } catch (error) { statusNode.textContent = error.message; }
+            });
+            card.classList.add('menu-open');  // het menu komt boven de kaarten eronder
+            card.append(menu);
+          });
+          card.append(burger);
         }
         return card;
       });
@@ -241,7 +278,8 @@ window.KDRoutines = (() => {
         body.set('oefeningen', JSON.stringify(draft.oefeningen.map(e => e.pauze ? { pauze: true, doel: e.doel } : ({ naam: e.naam, basis: e.basis || '', modus: e.modus, sets: e.sets ?? 1, doel: e.doel, kg: e.kg, rust: e.rust ?? 0 }))));
         save.disabled = true;
         try {
-          list = (await post('/routines/opslaan', body)).routines;
+          // een eigen routine (opts.onStart) wordt apart van de gedeelde catalogus opgeslagen
+          list = (await post(opts.onStart ? '/routines/mijn/opslaan' : '/routines/opslaan', body)).routines;
           status = '';
           drawList();
           opts.onChange?.(list);
@@ -259,8 +297,8 @@ window.KDRoutines = (() => {
         drop.addEventListener('click', async () => {
           if (!confirm(`${draft.naam} verwijderen?`)) return;
           try {
-            list = (await post(`/routines/${draft.id}/verwijder`, new FormData())).routines;
-            status = list.length ? '' : 'Je hebt nog geen routines.';
+            list = (await post(opts.onStart ? `/routines/mijn/${draft.id}/verwijder` : `/routines/${draft.id}/verwijder`, new FormData())).routines;
+            status = list.length ? '' : opts.emptyText || 'Je hebt nog geen routines.';
             drawList();
             opts.onChange?.(list);
           } catch (error) { message.textContent = error.message; message.hidden = false; }

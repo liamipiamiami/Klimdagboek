@@ -1,5 +1,8 @@
+import importlib
 import json
+import os
 import sqlite3
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -73,6 +76,72 @@ class SharedRoutineMigrationTests(unittest.TestCase):
                 saved = conn.execute(
                     "SELECT naam, sets FROM routines_bewaard WHERE gebruiker=7").fetchall()
             self.assertEqual(saved, [("Shared routine", source_sets)])
+
+
+class MyRoutineRouteTests(unittest.TestCase):
+    """Gebruikers passen hun eigen gedownloade routine aan of verwijderen hem, zonder de catalogus te raken."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory()
+        os.environ.update(KD_SECRET="test", KD_INSECURE="1", KD_DB=str(Path(cls.folder.name) / "test.db"))
+        sys.modules.pop("app", None)
+        cls.app_module = importlib.import_module("app")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def setUp(self):
+        mod = self.app_module
+        with sqlite3.connect(mod.DB_PATH) as conn:
+            conn.execute("DELETE FROM routines_bewaard")
+            conn.execute("DELETE FROM routines")
+            conn.execute("DELETE FROM gebruikers")
+            for uid_, naam in ((1, "anna"), (2, "bob")):
+                conn.execute("INSERT INTO gebruikers (id, naam, wachtwoord, beheerder) VALUES (?,?,?,0)",
+                             (uid_, naam, "hash"))
+            conn.execute("INSERT INTO routines (id, gebruiker, naam, modus, sets) VALUES (1, 0, 'Catalogus', 'reps', ?)",
+                         (json.dumps([workout("Pull-up")]),))
+            conn.execute("INSERT INTO routines_bewaard (id, gebruiker, bron_id, naam, modus, sets) VALUES (10, 1, 1, 'Catalogus', 'reps', ?)",
+                         (json.dumps([workout("Pull-up")]),))
+            conn.execute("INSERT INTO routines_bewaard (id, gebruiker, bron_id, naam, modus, sets) VALUES (20, 2, 1, 'Catalogus', 'reps', ?)",
+                         (json.dumps([workout("Pull-up")]),))
+        self.client = mod.app.test_client()
+        with self.client.session_transaction() as s:
+            s["uid"] = 1
+            s["v"] = mod.fingerprint("hash")
+            s["csrf"] = "tok"
+
+    def post(self, url, **data):
+        return self.client.post(url, data={"csrf": "tok", **data})
+
+    def test_user_edits_own_routine_only(self):
+        res = self.post("/routines/mijn/opslaan", id="10", naam="Mijn versie", oefeningen=json.dumps([workout("Push-up")]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.get_json()["routines"][0]["naam"], "Mijn versie")
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT naam FROM routines WHERE id=1").fetchone()[0], "Catalogus")
+            self.assertEqual(conn.execute("SELECT naam FROM routines_bewaard WHERE id=20").fetchone()[0], "Catalogus")
+
+    def test_user_cannot_edit_someone_elses_routine(self):
+        res = self.post("/routines/mijn/opslaan", id="20", naam="Gekaapt", oefeningen=json.dumps([workout("Push-up")]))
+        self.assertEqual(res.status_code, 404)
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT naam FROM routines_bewaard WHERE id=20").fetchone()[0], "Catalogus")
+
+    def test_user_deletes_own_routine_and_can_download_again(self):
+        res = self.post("/routines/mijn/10/verwijder")
+        self.assertEqual(res.get_json()["routines"], [])
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM routines_bewaard WHERE gebruiker=2").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM routines WHERE id=1").fetchone()[0], 1)
+        self.assertFalse(self.client.get("/routines/catalogus").get_json()["routines"][0]["gedownload"])
+
+    def test_user_cannot_delete_someone_elses_routine(self):
+        self.post("/routines/mijn/20/verwijder")
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM routines_bewaard WHERE id=20").fetchone()[0], 1)
 
 
 if __name__ == "__main__":

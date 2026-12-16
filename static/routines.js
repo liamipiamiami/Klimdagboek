@@ -41,14 +41,22 @@ window.KDRoutines = (() => {
           make('span', {}, make('b', { textContent: r.naam }), make('small', { textContent: summary(r) })));
         info.setAttribute('aria-label', r.naam + (opts.onStart ? ' starten' : ' aanpassen'));
         info.addEventListener('click', () => (opts.onStart ? opts.onStart(r) : drawForm(r)));
-        const edit = make('button', { type: 'button', className: 'rt-edit', textContent: 'Aanpassen' });
-        edit.setAttribute('aria-label', r.naam + ' aanpassen');
-        edit.addEventListener('click', () => drawForm(r));
-        return make('div', { className: 'rt-kaart' }, info, edit);
+        const card = make('div', { className: 'rt-kaart' }, info);
+        if (!opts.onStart) {
+          const edit = make('button', { type: 'button', className: 'rt-edit', textContent: 'Aanpassen' });
+          edit.setAttribute('aria-label', r.naam + ' aanpassen');
+          edit.addEventListener('click', () => drawForm(r));
+          card.append(edit);
+        }
+        return card;
       });
-      const add = make('button', { type: 'button', className: opts.onStart ? 'tekstknop' : 'wide ghost', textContent: '+ Routine maken' });
-      add.addEventListener('click', () => drawForm(null));
-      box.replaceChildren(...cards, make('p', { className: 'muted center', textContent: status, role: 'status' }), add);
+      const children = [...cards, make('p', { className: 'muted center', textContent: status, role: 'status' })];
+      if (!opts.onStart) {
+        const add = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Routine maken' });
+        add.addEventListener('click', () => drawForm(null));
+        children.push(add);
+      }
+      box.replaceChildren(...children);
     };
 
     // ---------- editor ----------

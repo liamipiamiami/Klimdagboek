@@ -10,7 +10,6 @@
 
   <nav class="set-tabs" id="set-tabs" aria-label="Onderdelen">
     <button type="button" data-tab="uiterlijk" class="on">Uiterlijk</button>
-    <button type="button" data-tab="routines">Routines</button>
     {% if g.user.beheerder %}
     <button type="button" data-tab="ai">AI</button>
     <button type="button" data-tab="onderzoek">Onderzoek</button>
@@ -50,11 +49,6 @@
     <button class="wide">Bewaar namen</button>
   </form>
 
-  </section>
-
-  <section data-pane="routines" hidden>
-    <p class="muted">Een routine is een reeks sets met per set eigen reps of seconden, gewicht, rust en een eigen plaatje. Je start hem op de Workouts-pagina.</p>
-    <div id="set-routines" data-csrf="{{ csrf_token() }}"></div>
   </section>
 
   {% if g.user.beheerder %}
@@ -214,6 +208,9 @@
       <button class="link">Toevoegen</button>
     </form>
   </div>
+
+  <div id="set-routines" data-csrf="{{ csrf_token() }}"></div>
+  <p class="muted">Een routine is een reeks sets met per set eigen reps of seconden, gewicht, rust en een eigen plaatje. Je start hem op de Workouts-pagina.</p>
   </section>
   {% endif %}
 </div>

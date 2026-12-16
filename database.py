@@ -1,10 +1,10 @@
 """Databaseschema, ook gebruikt door het accountscript. Oude gegevens gaan naar het eerste account."""
-import json, os, re, sqlite3
+import datetime, json, os, re, sqlite3
 
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
             ("plezier", "REAL"), ("boulders", "TEXT"), ("gewicht", "REAL"), ("gebruiker", "INTEGER"), ("supplementen", "TEXT"),
-            ("sets", "TEXT"), ("live_id", "TEXT"), ("concept", "INTEGER"))
+            ("sets", "TEXT"), ("live_id", "TEXT"), ("concept", "INTEGER"), ("routine", "TEXT"))
 
 
 def _columns(conn, table):
@@ -43,12 +43,36 @@ def init(db_path):
             gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
             PRIMARY KEY (gebruiker, week))""")
         conn.execute("UPDATE weekfases SET fase='volume' WHERE fase='power'")  # fase Power heet nu Volume
+        # fases per dag: bij de eerste keer worden de bestaande weken omgezet naar zeven dagen
+        nieuw = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dagfases'").fetchone() is None
+        conn.execute("""CREATE TABLE IF NOT EXISTS dagfases (
+            gebruiker INTEGER NOT NULL, dag TEXT NOT NULL, fase TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, dag))""")
+        if nieuw:
+            for gebruiker, week, fase in conn.execute("SELECT gebruiker, week, fase FROM weekfases").fetchall():
+                try:
+                    maandag = datetime.date.fromisoformat(week)
+                except ValueError:
+                    continue
+                conn.executemany("INSERT OR IGNORE INTO dagfases (gebruiker, dag, fase) VALUES (?,?,?)",
+                                 [(gebruiker, (maandag + datetime.timedelta(days=i)).isoformat(), fase) for i in range(7)])
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_categorieen (
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefeningen_extra (
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE, categorie INTEGER,
             info TEXT, uitleg TEXT, foto TEXT, modus TEXT NOT NULL DEFAULT 'reps', sets INTEGER NOT NULL DEFAULT 3,
             doel INTEGER NOT NULL DEFAULT 8, rust INTEGER NOT NULL DEFAULT 90, stretch INTEGER NOT NULL DEFAULT 0)""")
+        # Routines onder gebruiker 0 vormen de gedeelde lijst die beheerders beheren.
+        conn.execute("""CREATE TABLE IF NOT EXISTS routines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, gebruiker INTEGER NOT NULL, naam TEXT NOT NULL COLLATE NOCASE,
+            modus TEXT NOT NULL DEFAULT 'reps', sets TEXT NOT NULL, UNIQUE (gebruiker, naam))""")
+        admin = conn.execute("SELECT id FROM gebruikers WHERE beheerder=1 ORDER BY id LIMIT 1").fetchone()
+        if admin:
+            conn.execute("UPDATE OR IGNORE routines SET gebruiker=0 WHERE gebruiker=?", (admin[0],))
+        conn.execute("""CREATE TABLE IF NOT EXISTS routines_bewaard (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, gebruiker INTEGER NOT NULL, bron_id INTEGER NOT NULL,
+            naam TEXT NOT NULL COLLATE NOCASE, modus TEXT NOT NULL DEFAULT 'reps', sets TEXT NOT NULL,
+            UNIQUE (gebruiker, bron_id))""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_fotos (naam TEXT PRIMARY KEY, foto TEXT NOT NULL)""")
         # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (

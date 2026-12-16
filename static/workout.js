@@ -22,6 +22,21 @@
   };
   setInterval(showSession, 1000);
   showSession();
+  // routines en oefeningen naast elkaar: veeg naar links of rechts (of tik op een tab)
+  const pager = el('wo-pager'), tabs = [...root.querySelectorAll('#wo-tabs [role=tab]')], panels = [...pager.children];
+  let settle = 0;
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' })));
+  pager.addEventListener('scroll', () => {
+    const p = pager.scrollLeft / Math.max(1, pager.clientWidth);
+    el('wo-tabs').style.setProperty('--p', p.toFixed(3));
+    tabs.forEach((tab, i) => tab.setAttribute('aria-selected', String(Math.round(p) === i)));
+    panels.forEach(panel => panel.classList.remove('weg'));
+    clearTimeout(settle);
+    // het paneel dat uit beeld is, neemt geen hoogte meer in
+    settle = setTimeout(() => panels.forEach((panel, i) => panel.classList.toggle('weg', Math.round(p) !== i)), 150);
+  }, { passive: true });
+  panels.forEach((panel, i) => panel.classList.toggle('weg', i !== 0));
+  let nextRoutine = '';  // naam van de routine die net is gestart
   let plan = [];        // gekozen oefeningen voor de start
   let state = null;     // lopende workout
   let ticker = 0;
@@ -206,13 +221,84 @@
     m.remove();
   });
   document.addEventListener('click', e => closeMenus(e.target.closest('.ex')));
+  const savedItem = ex => ({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) });
+  // tik op een oefening of routine: nu doen of meteen loggen
+  const choose = (title, logLabel, doNow, log) => {
+    const close = () => layer.remove();
+    const button = (text, className, action) => {
+      const b = make('button', { type: 'button', className, textContent: text });
+      b.addEventListener('click', () => { close(); action?.(); });
+      return b;
+    };
+    const layer = make('div', { className: 'kies-laag' },
+      make('div', { className: 'kies', role: 'dialog', ariaLabel: title },
+        make('b', { textContent: title }),
+        button('Nu doen', 'kies-knop', doNow), button(logLabel, 'kies-knop licht', log), button('Annuleren', 'tekstknop')));
+    layer.addEventListener('click', e => { if (e.target === layer) close(); });
+    document.body.append(layer);
+  };
+  // een workout of routine loggen zonder hem te doen: alle sets zoals gepland, bij de dag (of in de lopende sessie)
+  const logItems = async (items, routine) => {
+    const done = [];
+    items.filter(i => !i.pauze).forEach(it => {
+      const sets = Math.min(20, Math.max(1, Math.round(it.sets || 1)));
+      for (let n = 0; n < sets; n++) {
+        const doel = Math.max(1, Math.round(it.perSet?.[n]?.doel ?? it.doel ?? 1)), kg = it.perSet?.[n]?.kg ?? it.kg ?? null;
+        done.push({ naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: doel, kg });
+      }
+    });
+    const body = new FormData();
+    const stamp = Math.floor(Date.now() / 1000);
+    body.set('csrf', el('csrf').value);
+    body.set('live_id', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
+    body.set('soort', items.every(i => i.stretch) ? 'Mobiliteit' : 'Kracht');
+    body.set('start', stamp);
+    body.set('eind', stamp);
+    body.set('sets', JSON.stringify(done));
+    body.set('routine', routine || '');
+    try { const run = JSON.parse(localStorage.getItem(sessionKey)); if (run?.id > 0) body.set('concept', run.id); } catch {}
+    try {
+      const res = await fetch('/workouts/opslaan', { method: 'POST', body });
+      if (res.redirected || !res.ok) throw new Error();
+      const saved = await res.json();
+      location.href = '/?maand=' + (saved.datum || new Date().toISOString()).slice(0, 7);
+    } catch { alert('Loggen lukte niet. Controleer je verbinding en probeer het opnieuw.'); }
+  };
   const startSaved = ex => {
-    plan = [{ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) }];
+    plan = [savedItem(ex)];
     ownKind = false;
     openItem = null;
     drawPlan();
     el('wo-start').click();
   };
+  // routines: start een eerder gedownloade routine
+  const routineItems = r => {
+    const items = [];
+    r.oefeningen.forEach(e => {
+      // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
+      if (e.pauze) { if (items.length) items[items.length - 1].pauzeNa = e.doel; return; }
+      items.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
+    });
+    return items;
+  };
+  const startRoutine = r => {
+    nextRoutine = r.naam || '';
+    plan = routineItems(r);
+    ownKind = false;
+    openItem = null;
+    drawPlan();
+    el('wo-start').click();
+  };
+  if (window.KDRoutines && el('wo-routines-mijn') && el('wo-routines')) {
+    let catalog;
+    const mine = window.KDRoutines.mount(el('wo-routines-mijn'), {
+      url: '/routines/mijn', onStart: r => choose(r.naam, 'Routine loggen', () => startRoutine(r), () => logItems(routineItems(r), r.naam)), emptyText: 'Je hebt nog geen routines gedownload.',
+      onChange: () => catalog.reload()  // verwijderd? dan kan hij in de catalogus opnieuw gedownload worden
+    });
+    catalog = window.KDRoutines.mount(el('wo-routines'), {
+      url: '/routines/catalogus', downloadable: true, onDownloaded: () => mine.reload()
+    });
+  }
   const savedCard = ex => {
     const info = make('button', { type: 'button', className: 'ex-info' },
       picture(ex.fotos), make('span', {}, make('b', { textContent: ex.naam }),
@@ -224,7 +310,7 @@
     burger.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, burger));
     card.dataset.naam = ex.naam;
-    info.addEventListener('click', () => startSaved(ex));
+    info.addEventListener('click', () => choose(ex.naam, 'Workout loggen', () => startSaved(ex), () => logItems([savedItem(ex)], '')));
     burger.addEventListener('click', e => {
       e.stopPropagation();
       const open = card.querySelector('.ex-menu');
@@ -364,6 +450,8 @@
     restart();
   });
   el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); loadSaved(); });
+  el('wo-routine-open').addEventListener('click', () => view('routine-browse'));
+  el('wo-routine-done').addEventListener('click', () => { drawPlan(); view('pick'); });
 
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
@@ -394,7 +482,9 @@
 
   // ---------- opslaan bij de dag ----------
   let saving = false, again = false, result = null, failed = '';
-  const payload = () => JSON.stringify(state.done.map(d => ({ naam: d.naam, reps: d.reps ?? null, sec: d.sec ?? null, kg: d.kg })));
+  // overgeslagen sets (met vooruit) staan wel in state.done, maar tellen niet als gedaan
+  const performed = () => state.done.filter(d => !d.skip);
+  const payload = () => JSON.stringify(performed().map(d => ({ naam: d.naam, reps: d.reps ?? null, sec: d.sec ?? null, kg: d.kg })));
   const status = text => { el('wo-saved').textContent = text; };
   const save = async () => {
     if (saving) { again = true; return; }
@@ -409,13 +499,16 @@
       body.set('start', Math.floor(state.start / 1000));
       body.set('eind', Math.floor((state.last || state.start) / 1000));
       body.set('sets', payload());
+      body.set('routine', state.routine || '');
+      // loopt de sessietimer en is zijn training aangemaakt, dan gaan de sets daarin
+      try { const run = JSON.parse(localStorage.getItem(sessionKey)); if (run?.id > 0) body.set('concept', run.id); } catch {}
       status('Opslaan…');
       try {
         const res = await fetch('/workouts/opslaan', { method: 'POST', body });
         if (res.redirected) throw new Error('Je sessie is verlopen. Log opnieuw in.');
         if (!res.ok) throw new Error('Opslaan lukte niet (fout ' + res.status + ').');
         result = await res.json();
-        status(state.done.length ? 'Opgeslagen ✓' : '');
+        status(performed().length ? 'Opgeslagen ✓' : '');
       } catch (error) {
         failed = error instanceof TypeError ? 'Geen verbinding.' : error.message;
         status('Niet opgeslagen');
@@ -428,8 +521,8 @@
 
   // ---------- live ----------
   const view = name => {
-    ['pick', 'browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
-    el('wo-top').hidden = name === 'live' || name === 'browse';
+    ['pick', 'browse', 'routine-browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
+    el('wo-top').hidden = name === 'live' || name === 'browse' || name === 'routine-browse' || name === 'end';
     scrollTo(0, 0);
   };
   const item = () => state.items[state.pos];
@@ -474,11 +567,19 @@
     return -1;
   };
   const time = () => state.paused || now();
+  // alle sets gedaan: geen reps of kg meer kiezen, maar naar het eindscherm met de log-knop
+  const allDone = () => state.items.every((it, i) => doneFor(i) >= it.sets);
   const draw = () => {
-    const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
-    el('wo-name').textContent = it.naam;
-    el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
-    if (timed && val(it, 'kg')) el('wo-set').textContent += ` · ${val(it, 'kg')} kg`;
+    if (allDone()) return end();
+    const it = item(), timed = it.modus === 'tijd', resting = !!state.rest;
+    // tijdens de rust blijft de set die je net deed in beeld; pas als de nieuwe set begint gaat alles door
+    const last = state.done[state.done.length - 1];
+    const shown = resting && last ? last.i : state.pos;
+    const sit = state.items[shown], n = doneFor(shown), at = resting && last ? n - 1 : n;
+    el('wo-name').textContent = sit.naam;
+    el('wo-set').textContent = state.items.length > 1 ? `Set ${shown + 1}/${state.items.length}`
+      : n >= sit.sets && !resting ? `${n} van ${sit.sets} sets gedaan` : `Set ${at + 1} van ${sit.sets}`;
+    if (sit.modus === 'tijd' && val(sit, 'kg', Math.min(at, sit.sets - 1))) el('wo-set').textContent += ` · ${val(sit, 'kg', Math.min(at, sit.sets - 1))} kg`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = val(it, 'doel') ?? '';
     el('wo-in-kg').value = val(it, 'kg') ?? '';
@@ -489,18 +590,21 @@
     el('wo-stop').hidden = clockView && !state.paused;  // bij een timer kan annuleren pas in pauze
     el('wo-next').replaceChildren(...upcoming());
     el('wo-back').disabled = !state.done.length;
-    el('wo-pic').hidden = !it.fotos?.length;
-    moving(el('wo-pic'), it.fotos || []);
+    el('wo-pic').hidden = !sit.fotos?.length;
+    moving(el('wo-pic'), sit.fotos || []);
     el('wo-steppers').hidden = clockView;
     el('wo-done').hidden = clockView;
-    el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
-      make('i', { className: i < n ? 'on' : '' })));
+    // bolletjes: gedane sets zijn gevuld, de set waar je nu bent is iets lichter dan de rest
+    // tijdens de rust blijft het bolletje van de set die je net deed lichter
+    const current = resting && last ? n - 1 : n < sit.sets ? n : -1;
+    el('wo-dots').replaceChildren(...Array.from({ length: Math.max(sit.sets, n) }, (_, i) =>
+      make('i', { className: i < n ? 'on' : i === current ? 'on nu' : '' })));
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
   };
   // alleen voor de allereerste set 5 seconden klaar maken; beeped: de starttoon klonk al
   const startTimer = (beeped = false) => {
-    state.timer = { go: now() + (state.done.length ? 0 : 5000), doel: Math.round(val(item(), 'doel')), started: beeped };
+    state.timer = { go: now() + (performed().length ? 0 : 5000), doel: Math.round(val(item(), 'doel')), started: beeped };
   };
   // midden in de timer: pauze tijdens rust of een set, anders start
   const playIcon = () => {
@@ -509,7 +613,9 @@
     el('wo-play').setAttribute('aria-label', playing ? 'Pauze' : state.paused ? 'Verder' : 'Start');
   };
   const finishSet = value => {
-    const it = item(), at = curSet(), kg = val(it, 'kg', at), rust = val(it, 'rust', at);
+    const it = item(), at = curSet(), kg = val(it, 'kg', at);
+    let rust = val(it, 'rust', at);
+    if (it.pauzeNa && doneFor(state.pos) + 1 >= it.sets) rust = it.pauzeNa;  // pauze na de laatste set van deze oefening
     state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg });
     state.last = now();
     state.timer = null;
@@ -592,7 +698,8 @@
       return c;
     });
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-    state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null };
+    state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null, routine: nextRoutine };
+    nextRoutine = '';
     result = null;
     unlockAudio();
     keep();
@@ -634,7 +741,23 @@
     keep();
     draw();
   });
-  // tijdens rust: rust overslaan; anders door naar de volgende oefening
+  // één set van de huidige oefening overslaan, niet de hele oefening, zonder rust ertussen
+  const skipSet = () => {
+    const left = state.items.reduce((sum, it, i) => sum + Math.max(0, it.sets - doneFor(i)), 0);
+    if (left <= 1 && !confirm(state.routine ? 'Dit was de laatste set. Routine afronden?' : 'Dit was de laatste set. Workout afronden?')) return draw();
+    const it = item();
+    state.timer = null;
+    state.done.push({ i: state.pos, naam: it.naam, skip: true });  // telt voor de bolletjes, wordt niet opgeslagen
+    if (doneFor(state.pos) >= it.sets) {
+      const next = nextOpen();
+      if (next === -1) { keep(); return end(); }
+      state.pos = next;
+    }
+    if (item().modus === 'tijd' && val(item(), 'doel') >= 1) startTimer();
+    keep();
+    draw();
+  };
+  // tijdens rust: rust overslaan; anders één set overslaan
   const forward = () => {
     unlockAudio();
     resume();
@@ -645,15 +768,10 @@
     if (state.rest) {
       state.rest = null;
       if (item().modus === 'tijd' && val(item(), 'doel') >= 1) startTimer();
-    } else {
-      const next = nextOpen();
-      state.timer = null;
-      if (next === -1 || next === state.pos) {
-        if (confirm('Dit was de laatste oefening. Workout afronden?')) return end();
-      } else state.pos = next;
+      keep();
+      return draw();
     }
-    keep();
-    draw();
+    skipSet();
   };
   el('wo-fwd').addEventListener('click', forward);
   const back = () => {
@@ -681,20 +799,26 @@
   // ---------- einde ----------
   const drawEnd = () => {
     const rows = state.items.map((it, i) => {
-      const sets = state.done.filter(d => d.i === i);
+      const sets = state.done.filter(d => d.i === i && !d.skip);
       if (!sets.length) return null;
-      const text = sets.map(d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '')).join(', ');
+      // gelijke sets achter elkaar samenvoegen: "3 × 8 reps · 20 kg"
+      const label = d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '');
+      const groups = [];
+      sets.forEach(d => { const g = groups[groups.length - 1]; if (g && g.text === label(d)) g.n++; else groups.push({ text: label(d), n: 1 }); });
+      const text = groups.map(g => `${g.n} × ${g.text}`).join(', ');
       return make('div', { className: 'sum' }, make('b', { textContent: it.naam }), make('small', { textContent: text }));
     }).filter(Boolean);
     el('wo-summary').replaceChildren(...rows);
     el('wo-summary').hidden = !rows.length;
-    el('wo-end-title').textContent = rows.length ? 'Klaar!' : 'Geen sets gedaan';
+    el('wo-end-title').textContent = rows.length ? (state.routine ? 'Routine afgerond!' : 'Klaar!') : 'Geen sets gedaan';
     const saved = !saving && !failed;
     el('wo-end-status').textContent = !rows.length ? 'Er is niets opgeslagen.'
       : saving ? 'Opslaan…' : failed ? failed + ' Je sets staan nog op dit apparaat.'
-      : `${state.done.length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
+      : `${performed().length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
     el('wo-retry').hidden = !failed;
     // zonder parameters opent de agenda het logscherm, dus altijd een maand meegeven
+    el('wo-view').textContent = state.routine ? 'Routine loggen' : 'Workout loggen';
+    // de sets zijn al bij je dag gezet: de knop brengt je naar de agenda
     el('wo-view').href = '/?maand=' + (result?.datum || new Date().toISOString()).slice(0, 7);
     if (saved) forget();
   };
@@ -713,10 +837,8 @@
     el('wo-resume').hidden = true;
     view('pick');
   };
-  el('wo-new').addEventListener('click', () => {
-    if (failed && !confirm('Deze workout is niet opgeslagen. Toch weggooien?')) return;
-    forget();
-    location.reload();
+  el('wo-view').addEventListener('click', e => {
+    if (failed && !confirm('Deze workout is niet opgeslagen. Toch weggooien?')) e.preventDefault();
   });
 
   // ---------- verdergaan na afsluiten ----------

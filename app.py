@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, workouts
+import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, routines, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -18,7 +18,7 @@ DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "
 FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
           "gevoel", "slaap_uren", "pijn", "notities",
           "start_tijd", "eind_tijd", "slaap_van", "slaap_tot", "blokken",
-          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets"]
+          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets", "routine"]
 BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
            ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
 
@@ -269,6 +269,16 @@ def workout_list():
     return json.dumps(out) if out else None
 
 
+def routine_name(has_sets):
+    """Naam van de routine waar de sets uit komen; alleen als er sets zijn."""
+    names = []
+    for n in request.form.getlist("routine"):
+        n = n.strip()[:80]
+        if n and n not in names:
+            names.append(n)
+    return " + ".join(names)[:160] if names and has_sets else None
+
+
 def form_values(old=None):
     d = parse_date(request.form.get("datum"))
     kind = request.form.get("type")
@@ -295,12 +305,13 @@ def form_values(old=None):
     elif old and not old["slaap_van"]:
         sleep = old["slaap_uren"]
 
+    sets = workout_list()
     exercises = "\n".join(x.strip() for x in request.form.getlist("oefening") if x.strip())[:4000] or None
     return [d.isoformat(), kind, duration, (old["intensiteit"] if old else None), (old["niveau"] if old else None), exercises,
             stars("gevoel"), sleep, text("pijn"), text("notities"),
             start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,
             text("cafeine"), text("eten_voor"), text("eten_na"), stars("plezier"), boulder_list(),
-            number("gewicht", 20, 250, float), text("supplementen"), workout_list()]
+            number("gewicht", 20, 250, float), text("supplementen"), sets, routine_name(bool(sets))]
 
 
 def month_data(year, month, per_day, fasen=None):
@@ -313,7 +324,7 @@ def month_data(year, month, per_day, fasen=None):
         trained = any(r["type"] != "Rust" for r in rows)
         level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 1 if trained else 0
         days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes,
-                     "fase": fasen.get(fases.maandag(d).isoformat())})
+                     "fase": fasen.get(d.isoformat())})
     return [days[i:i + 7] for i in range(0, len(days), 7)]
 
 
@@ -360,7 +371,7 @@ def parse_session(raw, day, entries):
         return None, None, []
     merge = []
     for r in entries:
-        if not (r["live_id"] and r["sets"] and r["start_tijd"]) or any(r[f] for f in LOS_BLIJFT):
+        if r["concept"] or not (r["live_id"] and r["sets"] and r["start_tijd"]) or any(r[f] for f in LOS_BLIJFT):
             continue
         began = datetime.combine(date.fromisoformat(r["datum"]), datetime.strptime(r["start_tijd"], "%H:%M").time(), TZ)
         if start - 120 <= began.timestamp() <= end + 120:
@@ -454,7 +465,8 @@ def questionnaire():
         "vragenlijst.html", concept=concept, day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
         van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
         minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
-        sets=[s for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
+        sets=[{**s, "routine": r["routine"]} for r in ([draft_row(concept)] if concept else []) + merge
+              if r and r["sets"] for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
 
 
 @app.get("/workouts")
@@ -521,6 +533,7 @@ def workout_save():
     try:
         start, end = int(request.form["start"]), int(request.form["eind"])
         done = workouts.lees_sets(request.form["sets"])
+        routine = request.form.get("routine", "").strip()[:80] or None
     except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
         abort(400, "Ongeldige workout.")
     now = time.time()
@@ -528,9 +541,16 @@ def workout_save():
             or not now - 2 * 86400 <= start <= now + 300 or not start <= end <= min(start + 12 * 3600, now + 300)):
         abort(400, "Ongeldige workout.")
     old = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND live_id=?", (uid(), live_id)).fetchone()
+    # loopt de sessietimer, dan horen de sets bij de training van die sessie en komt er geen nieuwe bij
+    draft = None if old else draft_row(request.form.get("concept", type=int) or 0)
+    if draft:
+        db().execute("UPDATE trainingen SET live_id=? WHERE id=?", (live_id, draft["id"]))
+        old = draft
     if not done:
         if old:
-            if any(old[f] for f in LOS_BLIJFT):
+            if old["concept"]:
+                db().execute("UPDATE trainingen SET sets=NULL, routine=NULL, live_id=NULL WHERE id=?", (old["id"],))
+            elif any(old[f] for f in LOS_BLIJFT):
                 db().execute("UPDATE trainingen SET sets=NULL WHERE id=?", (old["id"],))
             else:
                 db().execute("DELETE FROM trainingen WHERE id=?", (old["id"],))
@@ -539,14 +559,18 @@ def workout_save():
     began = datetime.fromtimestamp(start, TZ)
     minutes = max(1, round((end - start) / 60))
     values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(done))
-    if old:
-        db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, gewijzigd=CURRENT_TIMESTAMP "
-                     "WHERE id=?", values + (old["id"],))
+    if old and (old["concept"] or any(old[f] for f in LOS_BLIJFT)):  # de tijden van de sessie blijven staan
+        db().execute("UPDATE trainingen SET sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                     (values[3], routine, old["id"]))
+        entry, day = old["id"], old["datum"]
+    elif old:
+        db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP "
+                     "WHERE id=?", values + (routine, old["id"]))
         entry, day = old["id"], old["datum"]
     else:
         day = began.date().isoformat()
-        entry = db().execute("INSERT INTO trainingen (duur_min, start_tijd, eind_tijd, sets, datum, type, gebruiker, live_id) "
-                             "VALUES (?,?,?,?,?,?,?,?)", values + (day, kind, uid(), live_id)).lastrowid
+        entry = db().execute("INSERT INTO trainingen (duur_min, start_tijd, eind_tijd, sets, routine, datum, type, gebruiker, live_id) "
+                             "VALUES (?,?,?,?,?,?,?,?,?)", values + (routine,) + (day, kind, uid(), live_id)).lastrowid
     db().commit()
     return {"id": entry, "datum": day}
 
@@ -560,31 +584,19 @@ def fases_page():
     if request.method == "POST":
         action = request.form.get("actie", "")
         if request.form.get("wis") == "1":
-            db().execute("DELETE FROM weekfases WHERE gebruiker=?", (uid(),))
+            db().execute("DELETE FROM dagfases WHERE gebruiker=?", (uid(),))
         elif action in ("nieuw", "weg"):
             first, last = parse_date(request.form.get("van")), parse_date(request.form.get("tot"))
             phase = request.form.get("fase") if action == "nieuw" else None
             if not first or not last or last < first or (last - first).days > 7 * fases.MAX_WEKEN \
                     or (action == "nieuw" and phase not in fases.FASEN):
                 return redirect(url_for("fases_page", fout=1))
-            weeks, w = {}, fases.maandag(first)
-            while w <= last:
-                weeks[w.isoformat()] = phase
-                w += timedelta(weeks=1)
-            fases.zetten(db(), uid(), weeks)
+            fases.dagen_zetten(db(), uid(), first, last, phase)  # precies de gekozen dagen
         db().commit()
         return redirect(url_for("fases_page", ok=1))
-    # opeenvolgende weken met dezelfde fase tonen als één periode
-    known = db().execute("SELECT week, fase FROM weekfases WHERE gebruiker=? ORDER BY week", (uid(),)).fetchall()
-    periods = []
-    for r in known:
-        if r["fase"] not in fases.FASEN:
-            continue
-        start = date.fromisoformat(r["week"])
-        if periods and periods[-1]["fase"] == r["fase"] and periods[-1]["eind"] + timedelta(days=1) == start:
-            periods[-1]["eind"] = start + timedelta(days=6)
-        else:
-            periods.append({"fase": r["fase"], "start": start, "eind": start + timedelta(days=6)})
+    # opeenvolgende dagen met dezelfde fase tonen als één periode
+    known = db().execute("SELECT dag, fase FROM dagfases WHERE gebruiker=?", (uid(),)).fetchall()
+    periods = fases.perioden({r["dag"]: r["fase"] for r in known if r["fase"] in fases.FASEN})
     for p in periods:
         p["label"] = f"{p['start'].day} {MAANDEN[p['start'].month - 1][:3]} – {p['eind'].day} {MAANDEN[p['eind'].month - 1][:3]} {p['eind'].year}"
         p["nu"] = p["start"] <= today <= p["eind"]
@@ -617,7 +629,7 @@ def merge_live(day):
     for entry_id in ids:
         row = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND datum=? AND live_id IS NOT NULL",
                            (entry_id, uid(), day)).fetchone()
-        if row and not any(row[f] for f in LOS_BLIJFT):
+        if row and not row["concept"] and not any(row[f] for f in LOS_BLIJFT):
             db().execute("DELETE FROM trainingen WHERE id=?", (entry_id,))
 
 
@@ -1074,8 +1086,9 @@ def verwijder_foto(name):
     """Het bestand weghalen als geen enkele oefening het nog gebruikt."""
     if not name or not FOTO_NAAM.fullmatch(name):
         return
-    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=?",
-                        (name, name)).fetchone()
+    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_aanpassingen WHERE foto=? "
+                        "UNION SELECT 1 FROM routines WHERE sets LIKE ? "
+                        "UNION SELECT 1 FROM routines_bewaard WHERE sets LIKE ?", (name, name, f"%{name}%", f"%{name}%")).fetchone()
     if not used:
         try:
             os.remove(os.path.join(foto_map(), name))
@@ -1089,6 +1102,141 @@ def exercise_photo(name):
     if not FOTO_NAAM.fullmatch(name) or not os.path.exists(path):
         abort(404)
     return send_file(path, mimetype="image/jpeg", max_age=30 * 86400)
+
+
+def routine_rows():
+    return db().execute("SELECT * FROM routines WHERE gebruiker=0 ORDER BY naam").fetchall()
+
+
+def routine_list(rows=None):
+    bekend = {e["naam"].lower(): e["fotos"] for e in bibliotheek.alle(DB_PATH)}
+    basis = {n.lower(): r["basis"].lower() for n, r in saved_rows().items()}
+    fotos_voor = lambda naam: bekend.get(naam.lower()) or bekend.get(basis.get(naam.lower(), "")) or []
+    to_url = lambda name: url_for("exercise_photo", name=name)
+    return {"routines": [routines.als_json(r, fotos_voor, to_url) for r in (routine_rows() if rows is None else rows)]}
+
+
+@app.get("/routines/lijst")
+def routine_overview():
+    return routine_list()
+
+
+@app.get("/routines/catalogus")
+def routine_catalog():
+    data = routine_list()
+    gedownload = {r["bron_id"] for r in db().execute(
+        "SELECT bron_id FROM routines_bewaard WHERE gebruiker=?", (uid(),)).fetchall()}
+    for r in data["routines"]:
+        r["gedownload"] = r["id"] in gedownload
+    return data
+
+
+@app.get("/routines/mijn")
+def routine_mine():
+    rows = db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+    return routine_list(rows)
+
+
+@app.post("/routines/<int:routine_id>/download")
+def routine_download(routine_id):
+    source = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (routine_id,)).fetchone()
+    if not source:
+        return {"fout": "Die routine bestaat niet meer."}, 404
+    db().execute("INSERT OR IGNORE INTO routines_bewaard (gebruiker, bron_id, naam, modus, sets) "
+                 "VALUES (?,?,?,?,?)", (uid(), source["id"], source["naam"], source["modus"], source["sets"]))
+    db().commit()
+    rows = db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+    return routine_list(rows)
+
+
+def routine_mine_rows():
+    return db().execute("SELECT * FROM routines_bewaard WHERE gebruiker=? ORDER BY naam", (uid(),)).fetchall()
+
+
+@app.post("/routines/mijn/opslaan")
+def routine_mine_save():
+    """Een gebruiker past zijn eigen gedownloade routine aan; de gedeelde catalogus blijft zoals hij is."""
+    name = " ".join(request.form.get("naam", "").split())[:60]
+    try:
+        items = routines.lees_sets(request.form.get("oefeningen", ""))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {"fout": "Controleer de oefeningen: reps of tijd, sets, gewicht en rust."}, 400
+    if not name:
+        return {"fout": "Geef de routine een naam."}, 400
+    old = db().execute("SELECT * FROM routines_bewaard WHERE id=? AND gebruiker=?",
+                       (request.form.get("id", ""), uid())).fetchone()
+    if not old:
+        return {"fout": "Die routine bestaat niet meer."}, 404
+    if db().execute("SELECT 1 FROM routines_bewaard WHERE gebruiker=? AND naam=? AND id!=?", (uid(), name, old["id"])).fetchone():
+        return {"fout": "Je hebt al een routine met die naam."}, 400
+    db().execute("UPDATE routines_bewaard SET naam=?, sets=? WHERE id=? AND gebruiker=?",
+                 (name, json.dumps(items), old["id"], uid()))
+    db().commit()
+    for gone in routines.fotos(old["sets"]):
+        verwijder_foto(gone)
+    return routine_list(routine_mine_rows())
+
+
+@app.post("/routines/mijn/<int:routine_id>/verwijder")
+def routine_mine_delete(routine_id):
+    """Een gebruiker haalt een routine uit zijn eigen lijst; in de catalogus kan hij hem opnieuw downloaden."""
+    row = db().execute("SELECT * FROM routines_bewaard WHERE id=? AND gebruiker=?", (routine_id, uid())).fetchone()
+    if row:
+        db().execute("DELETE FROM routines_bewaard WHERE id=? AND gebruiker=?", (routine_id, uid()))
+        db().commit()
+        for gone in routines.fotos(row["sets"]):
+            verwijder_foto(gone)
+    return routine_list(routine_mine_rows())
+
+
+@app.post("/routines/opslaan")
+def routine_save():
+    """Een beheerder maakt de gedeelde lijst routines: oefeningen met reps of tijd, sets, gewicht en rust."""
+    if not g.user["beheerder"]:
+        abort(403, "Alleen de beheerder kan routines aanpassen.")
+    name = " ".join(request.form.get("naam", "").split())[:60]
+    rid = request.form.get("id", "")
+    try:
+        items = routines.lees_sets(request.form.get("oefeningen", ""))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {"fout": "Controleer de oefeningen: reps of tijd, sets, gewicht en rust."}, 400
+    if not name:
+        return {"fout": "Geef de routine een naam."}, 400
+    old = None
+    if rid:
+        old = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (rid,)).fetchone()
+        if not old:
+            return {"fout": "Die routine bestaat niet meer."}, 404
+    elif db().execute("SELECT COUNT(*) FROM routines WHERE gebruiker=0").fetchone()[0] >= routines.MAX_ROUTINES:
+        return {"fout": "Je hebt al 50 routines."}, 400
+    if db().execute("SELECT 1 FROM routines WHERE gebruiker=0 AND naam=? AND id IS NOT ?", (name, old["id"] if old else None)).fetchone():
+        return {"fout": "Je hebt al een routine met die naam."}, 400
+    old_photos = routines.fotos(old["sets"]) if old else set()
+    if old:
+        db().execute("UPDATE routines SET naam=?, modus='reps', sets=? WHERE id=? AND gebruiker=0", (name, json.dumps(items), old["id"]))
+    else:
+        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (0,?,?,?)", (name, "reps", json.dumps(items)))
+    db().commit()
+    if not old or not db().execute(
+            "SELECT 1 FROM routines_bewaard WHERE bron_id=? LIMIT 1", (old["id"],)).fetchone():
+        for gone in old_photos:  # gedownloade routines kunnen oude foto's nog gebruiken
+            verwijder_foto(gone)
+    return routine_list()
+
+
+@app.post("/routines/<int:routine_id>/verwijder")
+def routine_delete(routine_id):
+    if not g.user["beheerder"]:
+        abort(403, "Alleen de beheerder kan routines aanpassen.")
+    row = db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (routine_id,)).fetchone()
+    if row:
+        db().execute("DELETE FROM routines WHERE id=?", (routine_id,))
+        db().commit()
+        if not db().execute(
+                "SELECT 1 FROM routines_bewaard WHERE bron_id=? LIMIT 1", (routine_id,)).fetchone():
+            for gone in routines.fotos(row["sets"]):
+                verwijder_foto(gone)
+    return routine_list()
 
 
 def rename_saved(old, new):

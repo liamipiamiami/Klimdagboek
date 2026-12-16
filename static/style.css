@@ -376,7 +376,11 @@ button.ex-add.on{background:var(--accent);color:#fff}
 .soort{display:flex;align-items:center;justify-content:center;gap:10px}
 .soort select{width:auto;border-radius:999px}
 #wo-search{border-radius:999px;padding:0 18px;margin-top:calc(env(safe-area-inset-top) + 12px)}
-.dock{position:sticky;bottom:0;padding:8px 0 env(safe-area-inset-bottom);background:linear-gradient(transparent,var(--bg) 40%)}
+/* geen effen kleurverloop: dat gaf op de iPhone een zwarte streep onder de knop (de pagina heeft een gloeiende achtergrond) */
+.dock{position:sticky;bottom:0;padding:16px 0 calc(8px + env(safe-area-inset-bottom));background:none}
+.dock::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:-12px;right:-12px;top:0;bottom:0;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  -webkit-mask-image:linear-gradient(transparent,#000 55%);mask-image:linear-gradient(transparent,#000 55%)}
 .dock .wide{margin:0}
 .rij{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
 .wide.big{min-height:58px;font-size:1.1rem}
@@ -406,7 +410,7 @@ html:has(#wo-live:not([hidden])),body:has(#wo-live:not([hidden])){overflow:hidde
 .straks-rij b{font-weight:600;overflow-wrap:anywhere}
 .straks-rij span{font-size:.82rem;text-align:right;flex:none}
 /* pauze, terug en vooruit onderaan het scherm; annuleren verschijnt alleen in pauze */
-.wo-bar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 14px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 42%)}
+.wo-bar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 10px calc(10px + env(safe-area-inset-bottom));background:none}
 .wo-bar[hidden]{display:none}
 .wo-bar .tekstknop{margin:0}
 .wo-bar .knoppen{display:flex;align-items:center;justify-content:center;gap:28px}
@@ -417,7 +421,7 @@ html:has(#wo-live:not([hidden])),body:has(#wo-live:not([hidden])){overflow:hidde
 .wo-bar button:disabled{opacity:.35}
 .wo-bar #wo-play{width:78px;height:78px}
 #wo-play[data-icon=play] .i-pause,#wo-play[data-icon=pause] .i-play{display:none}
-#wo-live:has(#wo-bar:not([hidden])){padding-bottom:170px}
+#wo-live:has(#wo-bar:not([hidden])){padding-bottom:130px}
 .steppers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .stepper{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:8px 6px}
 .stepper small{color:var(--muted)}
@@ -428,6 +432,7 @@ html:has(#wo-live:not([hidden])),body:has(#wo-live:not([hidden])){overflow:hidde
 .dots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 14px}
 .dots i{width:10px;height:10px;border-radius:50%;background:var(--field)}
 .dots i.on{background:var(--accent)}
+.dots i.nu{background:color-mix(in srgb,var(--accent) 60%,#fff)}
 .sum{padding:10px 0}.sum+.sum{border-top:1px solid var(--line)}
 .sum small{display:block;color:var(--muted)}
 /* bladeren en timer hebben geen bovenbalk, dus ook geen vervaagde strook */
@@ -660,6 +665,10 @@ button.tekstknop{display:block;margin:14px auto 0;min-height:36px;padding:0 12px
 button.tekstknop.error{color:var(--err)}
 #paneel-annuleer{margin-top:8px}
 .ex.menu-open{z-index:30}
+/* routines: zelfde hamburgermenu als bij Mijn oefeningen */
+.rt-kaart{position:relative}
+.rt-kaart.menu-open{z-index:30}
+.rt-kaart .ex-menu{top:52px}
 .kop-titel{text-align:center;margin:18px 0 12px}
 h2.kop-titel{font-size:1.35rem}
 .kop-titel{text-align:center;margin:18px 0 12px}
@@ -673,3 +682,133 @@ textarea{width:100%;font:inherit}
 .oef-plaatje img{max-width:100%;max-height:200px;border-radius:14px;object-fit:contain}
 .oef-acties{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:4px}
 .oef-acties button[hidden]{display:none}
+
+/* routines */
+.rt-kaart{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.rt-info{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;box-shadow:none;color:var(--text);text-align:left;padding:0;min-height:56px;font-weight:400}
+.rt-info b{display:block;overflow-wrap:anywhere}
+.rt-info small{display:block;color:var(--muted);margin-top:2px}
+.rt-icoon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border-radius:12px;background:var(--field);color:var(--accent-text);font-style:normal;font-size:1.4rem}
+.rt-edit{flex:none;min-height:36px;padding:0 12px;border-radius:999px;background:var(--field);box-shadow:none;color:var(--muted);font-size:.85rem;font-weight:500}
+.rt-form{padding:8px 12px;display:grid;gap:8px}
+.rt-sets{display:grid;gap:10px;margin:12px 0}
+.rt-set{padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.rt-kop{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rt-kop span{display:inline-flex;align-items:center;gap:6px}
+.rt-kop .tekstknop{margin:0}
+.rt-x{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:var(--field);box-shadow:none;color:var(--muted);font-size:1.2rem;line-height:1}
+.rt-foto{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:6px;min-height:68px;border-radius:14px;background:var(--field);box-shadow:none;color:var(--muted);font-weight:500;text-align:left}
+.rt-foto .rt-icoon{width:56px;height:56px;border:1px dashed var(--line)}
+#set-routines .rt-kaart{cursor:pointer}
+
+/* liquid glass in de themakleur: loggen-knop en keuzemenu */
+#wo-view,.kies-knop{display:flex;justify-content:center;align-items:center;text-decoration:none;color:#fff;font-weight:600;border-radius:999px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 80%,#fff 20%),color-mix(in srgb,var(--accent) 45%,transparent));
+  border:1px solid color-mix(in srgb,var(--accent) 55%,#fff 45%);
+  -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 10px 28px var(--glow)}
+#wo-view:active,.kies-knop:active{transform:scale(.97)}
+.kies-laag{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) 16px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.kies{width:100%;max-width:420px;display:grid;gap:10px;padding:18px;border-radius:26px;text-align:center;background:var(--glass);border:1px solid var(--edge);
+  -webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
+.kies b{overflow-wrap:anywhere;margin-bottom:2px}
+.kies-knop{min-height:52px;font-size:1.05rem}
+.kies-knop.licht{background:linear-gradient(145deg,color-mix(in srgb,var(--text) 18%,transparent),color-mix(in srgb,var(--text) 6%,transparent));color:var(--text);border-color:var(--edge);box-shadow:inset 0 1px 0 var(--edge)}
+
+/* liquid glass: terug, pauze en vooruit als een zwevend iPhone-menu */
+/* dun en langwerpig, over de hele breedte van het scherm */
+.wo-bar .knoppen{width:100%;box-sizing:border-box;justify-content:space-between;gap:0;padding:5px 8px;border-radius:999px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--text) 20%,transparent),color-mix(in srgb,var(--text) 6%,transparent));
+  border:1px solid color-mix(in srgb,var(--text) 22%,transparent);
+  -webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 40%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--text) 8%,transparent),0 12px 32px rgba(0,0,0,.38)}
+.wo-bar button:not(.tekstknop){flex:1;width:auto;height:46px;border-radius:999px;background:transparent;border:0;box-shadow:none;color:var(--text);
+  -webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .16s cubic-bezier(.3,1.4,.5,1),background .16s}
+.wo-bar button.side{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.wo-bar #wo-play{flex:none;width:104px;height:46px;background:color-mix(in srgb,var(--text) 16%,transparent);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 45%,transparent),0 2px 10px rgba(0,0,0,.22)}
+.wo-bar button:not(.tekstknop):active{transform:scale(.9);background:color-mix(in srgb,var(--text) 24%,transparent)}
+.wo-bar button svg{width:24px;height:24px}
+.wo-bar .tekstknop{text-shadow:0 1px 10px var(--bg),0 0 4px var(--bg)}
+.rt-set .plan-fields{grid-template-columns:repeat(3,1fr)}
+
+/* routine: oefeningen achter elkaar */
+.rt-set .plan-fields{grid-template-columns:repeat(2,1fr)}
+.rt-set .rt-kop>span:first-child{display:flex;align-items:center;gap:10px;min-width:0}
+.rt-set .rt-kop b{overflow-wrap:anywhere}
+.rt-set .thumb,.rt-set .rt-icoon{width:44px;height:44px;font-size:1.05rem}
+.rt-x:disabled{opacity:.3}
+.rt-kies{min-height:48px}
+
+.rt-pauze{display:flex;align-items:center;gap:10px;justify-content:space-between;border-style:dashed}
+.rt-pauze .rt-sec{display:flex;align-items:center;gap:6px;margin:0;flex:1;justify-content:center}
+.rt-pauze .rt-sec input{width:80px;text-align:center}
+.rt-set .rt-naam{min-width:0;flex:1;font-weight:700;background:transparent;border-color:transparent;padding:0 6px}
+.rt-set .rt-naam:focus{background:var(--field)}
+.paneel .kop{display:flex;justify-content:center;text-align:center}
+.paneel .kop span{width:100%;text-align:center}
+
+/* ---------- tabs die je kunt wegvegen ---------- */
+.wo-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:14px auto 6px;max-width:340px;padding:4px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
+.wo-tabs button{position:relative;z-index:1;min-height:38px;background:none;box-shadow:none;color:var(--muted);font-weight:600;font-size:.95rem;transition:color .2s}
+.wo-tabs button[aria-selected=true]{color:#fff}
+.wo-streep{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;transform:translateX(calc(var(--p,0) * 100%));
+  background:linear-gradient(160deg,rgba(255,255,255,.3),transparent 55%),var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px var(--glow)}
+.wo-pager{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -12px}
+.wo-pager::-webkit-scrollbar{display:none}
+.wo-paneel{flex:0 0 100%;box-sizing:border-box;padding:0 12px;scroll-snap-align:start;scroll-snap-stop:always}
+.wo-paneel.weg{max-height:0;overflow:hidden}
+
+/* ---------- pagina's schuiven in en uit ---------- */
+/* browser-overgang: oude en nieuwe pagina schuiven even ver en even snel, als één brede strook */
+@view-transition{navigation:auto}
+@keyframes cam-uit-rechts{to{transform:translate3d(100%,0,0)}}
+@keyframes cam-in-links{from{transform:translate3d(-100%,0,0)}}
+@keyframes cam-uit-links{to{transform:translate3d(-100%,0,0)}}
+@keyframes cam-in-rechts{from{transform:translate3d(100%,0,0)}}
+::view-transition-group(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1);animation-fill-mode:both;mix-blend-mode:normal;opacity:1}
+.cam-links::view-transition-old(root){animation-name:cam-uit-rechts}
+.cam-links::view-transition-new(root){animation-name:cam-in-links}
+.cam-rechts::view-transition-old(root){animation-name:cam-uit-links}
+.cam-rechts::view-transition-new(root){animation-name:cam-in-rechts}
+/* zonder die overgang: de nieuwe pagina schuift alleen zelf in */
+@keyframes in-links{from{transform:translate3d(-100%,0,0)}to{transform:none}}
+@keyframes in-rechts{from{transform:translate3d(100%,0,0)}to{transform:none}}
+@keyframes uit-links{to{transform:translate3d(100%,0,0)}}
+@keyframes uit-rechts{to{transform:translate3d(-100%,0,0)}}
+.in-links,.in-rechts,.uit-links,.uit-rechts{overflow-x:hidden}
+.in-links body{animation:in-links .4s cubic-bezier(.32,.72,0,1)}
+.in-rechts body{animation:in-rechts .4s cubic-bezier(.32,.72,0,1)}
+.uit-links body{animation:uit-links .18s ease-in forwards}
+.uit-rechts body{animation:uit-rechts .18s ease-in forwards}
+
+/* de knoppen op de agenda zitten vast aan de rand van het scherm */
+.fab-work{left:0;border-left:0;border-radius:0 999px 999px 0;width:60px;padding-right:4px;box-sizing:border-box}
+.fab:not(.fab-work){right:0;border-right:0;border-radius:999px 0 0 999px;width:60px;padding-left:4px;box-sizing:border-box}
+
+/* workouts: de agendaknop staat rechts, een lopende sessie links */
+#wo-top h2{grid-column:2}
+#wo-top #wo-sessie{grid-column:1;justify-self:start}
+#wo-top .naar-agenda{grid-column:3;justify-self:end}
+
+/* ---------- één doorlopende achtergrond: workouts | agenda | sessie liggen naast elkaar ---------- */
+:root{--canvas:
+  radial-gradient(70vw 38% at 0vw 0%,var(--glow),transparent 70%),
+  radial-gradient(70vw 40% at 40vw 100%,var(--glow),transparent 70%),
+  radial-gradient(70vw 36% at 100vw 55%,var(--glow),transparent 72%),
+  radial-gradient(70vw 38% at 200vw 0%,var(--glow),transparent 70%),
+  radial-gradient(80vw 40% at 200vw 100%,var(--glow),transparent 70%),
+  radial-gradient(70vw 36% at 280vw 50%,var(--glow),transparent 72%),
+  radial-gradient(70vw 38% at 300vw 100%,var(--glow),transparent 70%)}
+:root[data-slot="0"]{--slot:0}
+:root[data-slot="1"]{--slot:1}
+:root[data-slot="2"]{--slot:2}
+body,.sheet{background-image:var(--canvas);background-color:var(--bg);background-size:300vw 100%;background-repeat:no-repeat;
+  background-attachment:fixed;background-position:calc(var(--slot,1) * -100vw) 0}
+
+/* knoppen op de agenda lager */
+.fab,.sessie-knop{bottom:calc(6px + env(safe-area-inset-bottom))}
+.paneel{padding-bottom:calc(72px + env(safe-area-inset-bottom))}

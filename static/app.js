@@ -176,7 +176,8 @@ if (form) {
       + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
     $('#n-boulders').textContent = boulders || '';
     $('#n-workouts').textContent = (filled(form.querySelectorAll('[name=oefening]'))
-      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length) || '';
+      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length
+      + form.querySelectorAll('#exercises .routine-rij').length) || '';
     form.querySelectorAll('output').forEach(out => {
       const value = form[out.dataset.for].value;
       out.textContent = value ? value.replace('.', ',') : '';
@@ -213,7 +214,7 @@ if (form) {
   });
   $('#exercises').addEventListener('click', e => {
     if (!e.target.classList.contains('weg')) return;
-    e.target.closest('.workout').remove();
+    e.target.closest('.workout, .routine-rij').remove();
     count();
   });
   $('#add-boulder').addEventListener('click', () => {
@@ -329,6 +330,9 @@ if ($('#sessie')) {
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
       const done = totals(run);
+      // de tijd die je nu aan een onderdeel geeft: sinds de vorige afvinking (of de start)
+      const since = run.marks?.length ? run.marks[run.marks.length - 1][1] : run.start;
+      $('#paneel-tijden').textContent = `${Math.max(0, Math.round((Date.now() - since) / 60000))} min te verdelen`;
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);

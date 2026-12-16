@@ -17,16 +17,16 @@
     <h2 class="kop kop-titel">Routines</h2>
     <button type="button" class="tekstknop" id="wo-routine-open">Routines toevoegen</button>
 
-    <h2 class="kop kop-titel">Mijn oefeningen</h2>
-    <div id="wo-saved-list"></div>
-    <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
-
     <div id="wo-compose">
       <div id="wo-list"></div>
       <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
       <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
-      <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
     </div>
+
+    <h2 class="kop kop-titel">Mijn oefeningen</h2>
+    <div id="wo-saved-list"></div>
+    <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
+    <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
   </section>
 
   <section id="wo-routine-browse" hidden>

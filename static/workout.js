@@ -225,6 +225,7 @@
     openItem = null;
     plan.push(...added);
     drawPlan();
+    return added.length > 0;
   };
   if (window.KDRoutines && el('wo-routines')) window.KDRoutines.mount(el('wo-routines'), { onAdd: addRoutine });
   const savedCard = ex => {

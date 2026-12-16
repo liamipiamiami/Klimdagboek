@@ -5,6 +5,7 @@ window.KDRoutines = (() => {
     node.append(...children);
     return node;
   };
+  const ADD_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11m0 0L7.5 10M12 14.5l4.5-4.5M4 15v1.5A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5V15"/></svg>';
   const real = r => r.oefeningen.filter(e => !e.pauze);
   const summary = r => `${real(r).length} ${real(r).length === 1 ? 'oefening' : 'oefeningen'} · ${real(r).map(e => e.naam).join(', ')}`;
   const detail = e => `${e.sets > 1 ? e.sets + ' × ' : ''}${e.doel} ${e.modus === 'tijd' ? 'sec' : 'reps'}${e.kg ? ` · ${e.kg} kg` : ''} · rust ${e.rust} s`;
@@ -45,9 +46,18 @@ window.KDRoutines = (() => {
         }
         const card = make('div', { className: 'rt-kaart' }, info);
         if (opts.onAdd) {
-          const add = make('button', { type: 'button', className: 'rt-edit', textContent: 'Routine toevoegen' });
-          add.setAttribute('aria-label', r.naam + ' aan workout toevoegen');
-          add.addEventListener('click', () => opts.onAdd(r));
+          const add = make('button', { type: 'button', className: 'ex-star' });
+          add.innerHTML = ADD_ICON;
+          add.setAttribute('aria-label', 'Routine toevoegen: ' + r.naam);
+          add.setAttribute('aria-pressed', 'false');
+          add.addEventListener('click', () => {
+            if (add.disabled) return;
+            if (opts.onAdd(r)) {
+              add.classList.add('on');
+              add.setAttribute('aria-pressed', 'true');
+              add.disabled = true;
+            }
+          });
           card.append(add);
         } else {
           const edit = make('button', { type: 'button', className: 'rt-edit', textContent: 'Aanpassen' });

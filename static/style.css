@@ -745,3 +745,5 @@ textarea{width:100%;font:inherit}
 .rt-pauze .rt-sec input{width:80px;text-align:center}
 .rt-set .rt-naam{min-width:0;flex:1;font-weight:700;background:transparent;border-color:transparent;padding:0 6px}
 .rt-set .rt-naam:focus{background:var(--field)}
+.paneel .kop{display:flex;justify-content:center;text-align:center}
+.paneel .kop span{width:100%;text-align:center}

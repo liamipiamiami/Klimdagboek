@@ -127,7 +127,7 @@
   };
 
   // ---------- oefeningen bladeren ----------
-  let arm = '2', muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
+  let arm = '2', muscle = 'klimmen', query = '', page = 0, more = true, loading = false, round = 0;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -232,12 +232,12 @@
       closeMenus();
       if (open) return;
       const edit = make('button', { type: 'button', textContent: 'Aanpassen' });
-      const remove = make('button', { type: 'button', className: 'error', textContent: 'Verwijderen uit bewaard' });
+      const remove = make('button', { type: 'button', className: 'error', textContent: 'Verwijderen uit mijn oefeningen' });
       const menu = make('div', { className: 'ex-menu', role: 'menu' }, edit, remove);
       edit.addEventListener('click', () => { closeMenus(); showDetail(card, ex); });
       remove.addEventListener('click', async () => {
         closeMenus();
-        if (ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
+        if (ex.eigen && !confirm('Verwijderen uit Mijn oefeningen? Je aanpassingen gaan verloren.')) return;
         try {
           await bookmark(ex.naam, false);
           loadSaved();
@@ -261,7 +261,7 @@
     star(keepIt, ex.bewaard);
     const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, keepIt));
     keepIt.addEventListener('click', async () => {
-      if (ex.bewaard && ex.eigen && !confirm('Verwijderen uit Bewaard? Je aanpassingen gaan verloren.')) return;
+      if (ex.bewaard && ex.eigen && !confirm('Verwijderen uit Mijn oefeningen? Je aanpassingen gaan verloren.')) return;
       try {
         await bookmark(ex.naam, !ex.bewaard);
         ex.bewaard = !ex.bewaard;
@@ -291,9 +291,9 @@
       }
       if (mine !== savedRound) return;
       el('wo-saved-list').replaceChildren(...items.map(savedCard));
-      el('wo-saved-status').textContent = items.length ? '' : 'Nog niets bewaard. Voeg oefeningen toe en tik op het bewaar-icoon.';
+      el('wo-saved-status').textContent = items.length ? '' : 'Nog geen oefeningen. Voeg oefeningen toe en tik op het bewaar-icoon.';
     } catch {
-      if (mine === savedRound) el('wo-saved-status').textContent = 'Bewaarde oefeningen laden lukte niet.';
+      if (mine === savedRound) el('wo-saved-status').textContent = 'Je oefeningen laden lukte niet.';
     }
   };
   const fetchPage = async () => {
@@ -310,19 +310,6 @@
       if (d.melding) throw new Error(d.melding);
       page++;
       more = d.meer;
-      if (!chipsDrawn && d.spieren) {
-        chipsDrawn = true;
-        el('wo-muscles').replaceChildren(...d.spieren.map(([id, name]) => {
-          const chip = make('button', { type: 'button', textContent: name, className: id === muscle ? 'on' : '' });
-          chip.addEventListener('click', () => {
-            muscle = id;
-            el('wo-muscles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
-            el('wo-arms').hidden = muscle !== 'klimmen';
-            restart();
-          });
-          return chip;
-        }));
-      }
       el('wo-results').append(...d.items.map(ex => resultCard(ex)));
       el('wo-arms').hidden = muscle !== 'klimmen';
       el('wo-status').textContent = el('wo-results').childElementCount ? ''

@@ -651,3 +651,7 @@ button.tekstknop{display:block;margin:14px auto 0;min-height:36px;padding:0 12px
 button.tekstknop.error{color:var(--err)}
 #paneel-annuleer{margin-top:8px}
 .ex.menu-open{z-index:30}
+.kop-titel{text-align:center;margin:18px 0 12px}
+h2.kop-titel{font-size:1.35rem}
+.kop-titel{text-align:center;margin:18px 0 12px}
+h2.kop-titel{font-size:1.35rem}

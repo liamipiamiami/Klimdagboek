@@ -45,3 +45,5 @@
 - De AI-provider krijgt de studietitel, link en eventuele samenvatting; ga er niet van uit dat de provider de link zelf kan openen.
 - Draai bij wijzigingen minimaal Python-compilatie, JavaScript-syntaxiscontrole en gerichte Flask-tests voor admin- en bronbeheer.
 - Houd de webapp `NoNewPrivileges`-beperkt; trigger updates via het root-beheerde systemd path-unit en valideer het branchverzoek opnieuw in de root-laag.
+
+23. Branch `agenda_AI`: de online oefeningenbibliotheek (free-exercise-db) is verwijderd: geen netwerk meer voor oefeningen en geen GitHub-foto's (CSP zonder `img-src` voor GitHub). `bibliotheek.py` kent alleen nog de klimoefeningen (`klimmen.py`), in de bladertab onder de kop Fingers; andere oefeningen en stretches maak je zelf aan ("Eigen oefening") of de AI-coach bewaart ze als eigen oefening. De workouts-tab heet Mijn oefeningen.

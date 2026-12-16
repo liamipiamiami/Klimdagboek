@@ -24,11 +24,11 @@ Regels: de fases (id's) zijn basis, kracht, volume, piek en herstel ("geen" laat
 Gebruik in het JSON-blok altijd de id's, en noem in je antwoord de namen van de klimmer. start is een maandag; de fases volgen \
 elkaar op, samen hooguit 52 weken. Bij workouts is modus "reps" of "tijd" (doel = aantal reps of seconden), rust in seconden, \
 kg mag null zijn, hooguit 12 oefeningen. Een training, workout of stretchroutine die de klimmer vraagt bewaar je hier: elke oefening of stretch \
-wordt een bewaarde kaart onder Workouts → Bewaard (stretches: modus "tijd", doel 30 tot 60 seconden per kant, rust 10 tot 20). Voor pull-ups en hangboardgrepen gebruik je exact een naam uit deze lijst: {klim}. \
-Voor stretches kies je bij voorkeur een naam uit deze lijst: {stretch}. Andere oefeningen noem je met hun gewone Engelse naam, zoals "Plank". De klimmer ziet de blokken niet: zeg in je antwoord \
+wordt een bewaarde kaart onder Workouts → Mijn oefeningen (stretches: modus "tijd", doel 30 tot 60 seconden per kant, rust 10 tot 20). Voor pull-ups en hangboardgrepen (Fingers) gebruik je exact een naam uit deze lijst: {klim}. \
+Andere oefeningen en stretches noem je met een duidelijke gewone naam, zoals \"Plank\" of \"Hamstring stretch\"; ze krijgen geen foto. De klimmer ziet de blokken niet: zeg in je antwoord \
 kort welke weken en fases je hebt ingesteld en welke workouts je hebt bewaard. Vraagt de klimmer hier niet om, gebruik de \
 blokken dan niet.
-Vandaag is {vandaag} ({dag}). Fases die al in de agenda staan: {fases}. Al bewaarde oefeningen: {bewaard}."""
+Vandaag is {vandaag} ({dag}). Fases die al in de agenda staan: {fases}. Al aanwezige oefeningen in Mijn oefeningen: {bewaard}."""
 
 
 NAAM_MAX = 24
@@ -86,12 +86,12 @@ def zetten(conn, user, weken):
             conn.execute("DELETE FROM weekfases WHERE gebruiker=? AND week=?", (user, week))
 
 
-def prompt(conn, user, vandaag, dagnamen, klimnamen, bewaard, stretches=()):
+def prompt(conn, user, vandaag, dagnamen, klimnamen, bewaard):
     huidig = maandag(vandaag)
     bekend = laden(conn, user, huidig - timedelta(weeks=2), huidig + timedelta(weeks=MAX_WEKEN))
     mijn = namen(conn, user)
     fases = ", ".join(f"{w}: {f}" for w, f in sorted(bekend.items())[:40]) or "geen"
-    return PLANNER.format(namen=", ".join(f"{id} = {n[0]}" for id, n in mijn.items()), klim=", ".join(klimnamen), stretch=", ".join(stretches) or "geen lijst beschikbaar", vandaag=vandaag.isoformat(), dag=dagnamen[vandaag.weekday()],
+    return PLANNER.format(namen=", ".join(f"{id} = {n[0]}" for id, n in mijn.items()), klim=", ".join(klimnamen), vandaag=vandaag.isoformat(), dag=dagnamen[vandaag.weekday()],
                           fases=fases, bewaard=", ".join(bewaard[:30]) or "geen")
 
 

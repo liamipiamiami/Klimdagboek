@@ -504,7 +504,10 @@
     return -1;
   };
   const time = () => state.paused || now();
+  // alle sets gedaan: geen reps of kg meer kiezen, maar naar het eindscherm met de log-knop
+  const allDone = () => state.items.every((it, i) => doneFor(i) >= it.sets);
   const draw = () => {
+    if (allDone()) return end();
     const it = item(), timed = it.modus === 'tijd', resting = !!state.rest;
     // tijdens de rust blijft de set die je net deed in beeld; pas als de nieuwe set begint gaat alles door
     const last = state.done[state.done.length - 1];
@@ -735,7 +738,11 @@
     const rows = state.items.map((it, i) => {
       const sets = state.done.filter(d => d.i === i && !d.skip);
       if (!sets.length) return null;
-      const text = sets.map(d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '')).join(', ');
+      // gelijke sets achter elkaar samenvoegen: "3 × 8 reps · 20 kg"
+      const label = d => (d.sec ? d.sec + ' s' : d.reps + ' reps') + (d.kg ? ` · ${d.kg} kg` : '');
+      const groups = [];
+      sets.forEach(d => { const g = groups[groups.length - 1]; if (g && g.text === label(d)) g.n++; else groups.push({ text: label(d), n: 1 }); });
+      const text = groups.map(g => `${g.n} × ${g.text}`).join(', ');
       return make('div', { className: 'sum' }, make('b', { textContent: it.naam }), make('small', { textContent: text }));
     }).filter(Boolean);
     el('wo-summary').replaceChildren(...rows);
@@ -747,7 +754,8 @@
       : `${performed().length} sets in ${clock(((state.last || state.start) - state.start) / 1000)}, bij je dag gezet.`;
     el('wo-retry').hidden = !failed;
     // zonder parameters opent de agenda het logscherm, dus altijd een maand meegeven
-    el('wo-view').href = '/?maand=' + (result?.datum || new Date().toISOString()).slice(0, 7);
+    el('wo-view').textContent = state.routine ? 'Routine loggen' : 'Workout loggen';
+    el('wo-view').href = result?.id ? `/?dag=${result.datum}&bewerk=${result.id}` : '/?maand=' + new Date().toISOString().slice(0, 7);
     if (saved) forget();
   };
   const end = () => {
@@ -765,10 +773,8 @@
     el('wo-resume').hidden = true;
     view('pick');
   };
-  el('wo-new').addEventListener('click', () => {
-    if (failed && !confirm('Deze workout is niet opgeslagen. Toch weggooien?')) return;
-    forget();
-    location.reload();
+  el('wo-view').addEventListener('click', e => {
+    if (failed && !confirm('Deze workout is niet opgeslagen. Toch weggooien?')) e.preventDefault();
   });
 
   // ---------- verdergaan na afsluiten ----------

@@ -207,22 +207,69 @@
     m.remove();
   });
   document.addEventListener('click', e => closeMenus(e.target.closest('.ex')));
+  const savedItem = ex => ({ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) });
+  // tik op een oefening of routine: nu doen of meteen loggen
+  const choose = (title, logLabel, doNow, log) => {
+    const close = () => layer.remove();
+    const button = (text, className, action) => {
+      const b = make('button', { type: 'button', className, textContent: text });
+      b.addEventListener('click', () => { close(); action?.(); });
+      return b;
+    };
+    const layer = make('div', { className: 'kies-laag' },
+      make('div', { className: 'kies', role: 'dialog', ariaLabel: title },
+        make('b', { textContent: title }),
+        button('Nu doen', 'kies-knop', doNow), button(logLabel, 'kies-knop licht', log), button('Annuleren', 'tekstknop')));
+    layer.addEventListener('click', e => { if (e.target === layer) close(); });
+    document.body.append(layer);
+  };
+  // een workout of routine loggen zonder hem te doen: alle sets zoals gepland, bij de dag (of in de lopende sessie)
+  const logItems = async (items, routine) => {
+    const done = [];
+    items.filter(i => !i.pauze).forEach(it => {
+      const sets = Math.min(20, Math.max(1, Math.round(it.sets || 1)));
+      for (let n = 0; n < sets; n++) {
+        const doel = Math.max(1, Math.round(it.perSet?.[n]?.doel ?? it.doel ?? 1)), kg = it.perSet?.[n]?.kg ?? it.kg ?? null;
+        done.push({ naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: doel, kg });
+      }
+    });
+    const body = new FormData();
+    const stamp = Math.floor(Date.now() / 1000);
+    body.set('csrf', el('csrf').value);
+    body.set('live_id', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
+    body.set('soort', items.every(i => i.stretch) ? 'Mobiliteit' : 'Kracht');
+    body.set('start', stamp);
+    body.set('eind', stamp);
+    body.set('sets', JSON.stringify(done));
+    body.set('routine', routine || '');
+    try { const run = JSON.parse(localStorage.getItem(sessionKey)); if (run?.id > 0) body.set('concept', run.id); } catch {}
+    try {
+      const res = await fetch('/workouts/opslaan', { method: 'POST', body });
+      if (res.redirected || !res.ok) throw new Error();
+      const saved = await res.json();
+      location.href = '/?maand=' + (saved.datum || new Date().toISOString()).slice(0, 7);
+    } catch { alert('Loggen lukte niet. Controleer je verbinding en probeer het opnieuw.'); }
+  };
   const startSaved = ex => {
-    plan = [{ naam: ex.naam, fotos: ex.fotos || [], stretch: !!ex.stretch, kg: null, ...baseFor(ex), ...(ex.eigen ? copy(ex.eigen) : {}) }];
+    plan = [savedItem(ex)];
     ownKind = false;
     openItem = null;
     drawPlan();
     el('wo-start').click();
   };
   // routines: start een eerder gedownloade routine
-  const startRoutine = r => {
-    nextRoutine = r.naam || '';
-    plan = [];
+  const routineItems = r => {
+    const items = [];
     r.oefeningen.forEach(e => {
       // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
-      if (e.pauze) { if (plan.length) plan[plan.length - 1].pauzeNa = e.doel; return; }
-      plan.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
+      if (e.pauze) { if (items.length) items[items.length - 1].pauzeNa = e.doel; return; }
+      items.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
     });
+    return items;
+  };
+  const startRoutine = r => {
+    nextRoutine = r.naam || '';
+    plan = routineItems(r);
     ownKind = false;
     openItem = null;
     drawPlan();
@@ -231,7 +278,7 @@
   if (window.KDRoutines && el('wo-routines-mijn') && el('wo-routines')) {
     let catalog;
     const mine = window.KDRoutines.mount(el('wo-routines-mijn'), {
-      url: '/routines/mijn', onStart: startRoutine, emptyText: 'Je hebt nog geen routines gedownload.',
+      url: '/routines/mijn', onStart: r => choose(r.naam, 'Routine loggen', () => startRoutine(r), () => logItems(routineItems(r), r.naam)), emptyText: 'Je hebt nog geen routines gedownload.',
       onChange: () => catalog.reload()  // verwijderd? dan kan hij in de catalogus opnieuw gedownload worden
     });
     catalog = window.KDRoutines.mount(el('wo-routines'), {
@@ -249,7 +296,7 @@
     burger.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     const card = make('div', { className: 'ex' }, make('div', { className: 'ex-row' }, info, burger));
     card.dataset.naam = ex.naam;
-    info.addEventListener('click', () => startSaved(ex));
+    info.addEventListener('click', () => choose(ex.naam, 'Workout loggen', () => startSaved(ex), () => logItems([savedItem(ex)], '')));
     burger.addEventListener('click', e => {
       e.stopPropagation();
       const open = card.querySelector('.ex-menu');
@@ -757,7 +804,8 @@
     el('wo-retry').hidden = !failed;
     // zonder parameters opent de agenda het logscherm, dus altijd een maand meegeven
     el('wo-view').textContent = state.routine ? 'Routine loggen' : 'Workout loggen';
-    el('wo-view').href = result?.id ? `/?dag=${result.datum}&bewerk=${result.id}` : '/?maand=' + new Date().toISOString().slice(0, 7);
+    // de sets zijn al bij je dag gezet: de knop brengt je naar de agenda
+    el('wo-view').href = '/?maand=' + (result?.datum || new Date().toISOString()).slice(0, 7);
     if (saved) forget();
   };
   const end = () => {

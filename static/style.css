@@ -701,6 +701,20 @@ textarea{width:100%;font:inherit}
 .rt-foto .rt-icoon{width:56px;height:56px;border:1px dashed var(--line)}
 #set-routines .rt-kaart{cursor:pointer}
 
+/* liquid glass in de themakleur: loggen-knop en keuzemenu */
+#wo-view,.kies-knop{display:flex;justify-content:center;align-items:center;text-decoration:none;color:#fff;font-weight:600;border-radius:999px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 80%,#fff 20%),color-mix(in srgb,var(--accent) 45%,transparent));
+  border:1px solid color-mix(in srgb,var(--accent) 55%,#fff 45%);
+  -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 10px 28px var(--glow)}
+#wo-view:active,.kies-knop:active{transform:scale(.97)}
+.kies-laag{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) 16px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.kies{width:100%;max-width:420px;display:grid;gap:10px;padding:18px;border-radius:26px;text-align:center;background:var(--glass);border:1px solid var(--edge);
+  -webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
+.kies b{overflow-wrap:anywhere;margin-bottom:2px}
+.kies-knop{min-height:52px;font-size:1.05rem}
+.kies-knop.licht{background:linear-gradient(145deg,color-mix(in srgb,var(--text) 18%,transparent),color-mix(in srgb,var(--text) 6%,transparent));color:var(--text);border-color:var(--edge);box-shadow:inset 0 1px 0 var(--edge)}
+
 /* liquid glass: terug, pauze en vooruit als een zwevend iPhone-menu */
 /* dun en langwerpig, over de hele breedte van het scherm */
 .wo-bar .knoppen{width:100%;box-sizing:border-box;justify-content:space-between;gap:0;padding:5px 8px;border-radius:999px;

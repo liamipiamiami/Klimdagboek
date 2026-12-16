@@ -215,8 +215,12 @@
   };
   // routines: tik om te starten
   const startRoutine = r => {
-    plan = r.oefeningen.map(e => ({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel,
-      rust: e.rust, kg: e.kg ?? null }));
+    plan = [];
+    r.oefeningen.forEach(e => {
+      // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
+      if (e.pauze) { if (plan.length) plan[plan.length - 1].pauzeNa = e.doel; return; }
+      plan.push({ naam: e.naam, fotos: e.fotos || [], stretch: false, modus: e.modus, sets: e.sets, doel: e.doel, rust: e.rust, kg: e.kg ?? null });
+    });
     ownKind = false;
     openItem = null;
     drawPlan();
@@ -487,7 +491,8 @@
   const draw = () => {
     const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
     el('wo-name').textContent = it.naam;
-    el('wo-set').textContent = n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
+    el('wo-set').textContent = state.items.length > 1 ? `Set ${state.pos + 1}/${state.items.length}`
+      : n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
     if (timed && val(it, 'kg')) el('wo-set').textContent += ` · ${val(it, 'kg')} kg`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = val(it, 'doel') ?? '';
@@ -519,7 +524,9 @@
     el('wo-play').setAttribute('aria-label', playing ? 'Pauze' : state.paused ? 'Verder' : 'Start');
   };
   const finishSet = value => {
-    const it = item(), at = curSet(), kg = val(it, 'kg', at), rust = val(it, 'rust', at);
+    const it = item(), at = curSet(), kg = val(it, 'kg', at);
+    let rust = val(it, 'rust', at);
+    if (it.pauzeNa && doneFor(state.pos) + 1 >= it.sets) rust = it.pauzeNa;  // pauze na de laatste set van deze oefening
     state.done.push({ i: state.pos, naam: it.naam, [it.modus === 'tijd' ? 'sec' : 'reps']: value, kg });
     state.last = now();
     state.timer = null;

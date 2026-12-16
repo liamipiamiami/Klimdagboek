@@ -714,3 +714,9 @@ textarea{width:100%;font:inherit}
 .rt-set .thumb,.rt-set .rt-icoon{width:44px;height:44px;font-size:1.05rem}
 .rt-x:disabled{opacity:.3}
 .rt-kies{min-height:48px}
+
+.rt-pauze{display:flex;align-items:center;gap:10px;justify-content:space-between;border-style:dashed}
+.rt-pauze .rt-sec{display:flex;align-items:center;gap:6px;margin:0;flex:1;justify-content:center}
+.rt-pauze .rt-sec input{width:80px;text-align:center}
+.rt-set .rt-naam{min-width:0;flex:1;font-weight:700;background:transparent;border-color:transparent;padding:0 6px}
+.rt-set .rt-naam:focus{background:var(--field)}

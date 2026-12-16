@@ -5,7 +5,8 @@ window.KDRoutines = (() => {
     node.append(...children);
     return node;
   };
-  const summary = r => `${r.oefeningen.length} ${r.oefeningen.length === 1 ? 'oefening' : 'oefeningen'} · ${r.oefeningen.map(e => e.naam).join(', ')}`;
+  const real = r => r.oefeningen.filter(e => !e.pauze);
+  const summary = r => `${real(r).length} ${real(r).length === 1 ? 'oefening' : 'oefeningen'} · ${real(r).map(e => e.naam).join(', ')}`;
   const detail = e => `${e.sets > 1 ? e.sets + ' × ' : ''}${e.doel} ${e.modus === 'tijd' ? 'sec' : 'reps'}${e.kg ? ` · ${e.kg} kg` : ''} · rust ${e.rust} s`;
 
   const mount = (box, opts = {}) => {
@@ -34,7 +35,7 @@ window.KDRoutines = (() => {
     // ---------- lijst ----------
     const drawList = () => {
       const cards = list.map(r => {
-        const thumb = r.oefeningen.find(e => e.fotos?.length)?.fotos[0];
+        const thumb = real(r).find(e => e.fotos?.length)?.fotos[0];
         const info = make('button', { type: 'button', className: 'rt-info' },
           thumb ? make('img', { className: 'thumb', src: thumb, alt: '', loading: 'lazy' }) : make('i', { className: 'rt-icoon', textContent: '↻' }),
           make('span', {}, make('b', { textContent: r.naam }), make('small', { textContent: summary(r) })));
@@ -53,7 +54,7 @@ window.KDRoutines = (() => {
     // ---------- editor ----------
     const drawForm = routine => {
       const draft = routine
-        ? { id: routine.id, naam: routine.naam, oefeningen: routine.oefeningen.map(e => ({ ...e })) }
+        ? { id: routine.id, naam: routine.naam, oefeningen: routine.oefeningen.map(e => ({ ...e, basis: e.basis || e.naam })) }
         : { id: '', naam: '', oefeningen: [] };
       const message = make('p', { className: 'melding error', role: 'alert', hidden: true });
       const name = make('input', { type: 'text', maxLength: 60, value: draft.naam, placeholder: 'Naam van de routine' });
@@ -73,6 +74,24 @@ window.KDRoutines = (() => {
           return;
         }
         rows.replaceChildren(...draft.oefeningen.map((item, i) => {
+          if (item.pauze) {
+            const row = make('div', { className: 'rt-set rt-pauze' });
+            const label = make('b', { textContent: 'Pauze' });
+            const secs = make('input', { type: 'number', min: 1, max: 900, value: item.doel, inputMode: 'numeric' });
+            secs.setAttribute('aria-label', 'Seconden pauze');
+            secs.addEventListener('input', () => { item.doel = secs.value === '' ? null : +secs.value; });
+            const drop = make('button', { type: 'button', className: 'rt-x', textContent: '×' });
+            drop.setAttribute('aria-label', 'Pauze verwijderen');
+            drop.addEventListener('click', () => { draft.oefeningen.splice(i, 1); drawRows(); });
+            const up = make('button', { type: 'button', className: 'rt-x', textContent: '↑', disabled: i === 0 });
+            up.setAttribute('aria-label', 'Omhoog');
+            up.addEventListener('click', () => { draft.oefeningen.splice(i - 1, 0, draft.oefeningen.splice(i, 1)[0]); drawRows(); });
+            const down = make('button', { type: 'button', className: 'rt-x', textContent: '↓', disabled: i === draft.oefeningen.length - 1 });
+            down.setAttribute('aria-label', 'Omlaag');
+            down.addEventListener('click', () => { draft.oefeningen.splice(i + 1, 0, draft.oefeningen.splice(i, 1)[0]); drawRows(); });
+            row.append(label, make('label', { className: 'rt-sec' }, secs, make('small', { textContent: 'sec' })), make('span', {}, up, down, drop));
+            return row;
+          }
           const mode = make('select', {}, new Option('Reps', 'reps'), new Option('Tijd (sec)', 'tijd'));
           mode.value = item.modus;
           mode.setAttribute('aria-label', 'Reps of tijd');
@@ -90,7 +109,12 @@ window.KDRoutines = (() => {
           tools.append(move('Omhoog', '↑', -1), move('Omlaag', '↓', 1), drop);
           const head = make('div', { className: 'rt-kop' },
             make('span', {}, item.fotos?.length ? make('img', { className: 'thumb', src: item.fotos[0], alt: '' }) : make('i', { className: 'rt-icoon', textContent: String(i + 1) }),
-              make('b', { textContent: item.naam })), tools);
+              (() => {
+                const own = make('input', { type: 'text', className: 'rt-naam', maxLength: 80, value: item.naam });
+                own.setAttribute('aria-label', 'Naam van de oefening');
+                own.addEventListener('input', () => { item.naam = own.value; });
+                return own;
+              })()), tools);
           return make('div', { className: 'rt-set' }, head,
             make('div', { className: 'plan-fields' }, make('label', {}, make('small', { textContent: 'Soort' }), mode),
               num(item, 'doel', item.modus === 'tijd' ? 'Seconden' : 'Reps', 1, item.modus === 'tijd' ? 7200 : 1000),
@@ -113,7 +137,7 @@ window.KDRoutines = (() => {
           tabs.append(chip);
         });
         const add = (naam, fotos, stretch) => {
-          draft.oefeningen.push({ naam, fotos: fotos || [], modus: stretch ? 'tijd' : 'reps', sets: stretch ? 2 : 3, doel: stretch ? 30 : 8, kg: null, rust: stretch ? 10 : 90 });
+          draft.oefeningen.push({ naam, basis: naam, fotos: fotos || [], modus: stretch ? 'tijd' : 'reps', sets: stretch ? 2 : 3, doel: stretch ? 30 : 8, kg: null, rust: stretch ? 10 : 90 });
           back();
         };
         const find = async () => {
@@ -151,13 +175,15 @@ window.KDRoutines = (() => {
 
       const more = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Oefening toevoegen' });
       more.addEventListener('click', pick);
+      const pause = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Pauze toevoegen' });
+      pause.addEventListener('click', () => { draft.oefeningen.push({ pauze: true, doel: 60 }); drawRows(); });
       const save = make('button', { type: 'button', className: 'wide big', textContent: 'Bewaar routine' });
       save.addEventListener('click', async () => {
         message.hidden = true;
         const body = new FormData();
         body.set('id', draft.id);
         body.set('naam', draft.naam.trim());
-        body.set('oefeningen', JSON.stringify(draft.oefeningen.map(e => ({ naam: e.naam, modus: e.modus, sets: e.sets ?? 1, doel: e.doel, kg: e.kg, rust: e.rust ?? 0 }))));
+        body.set('oefeningen', JSON.stringify(draft.oefeningen.map(e => e.pauze ? { pauze: true, doel: e.doel } : ({ naam: e.naam, basis: e.basis || '', modus: e.modus, sets: e.sets ?? 1, doel: e.doel, kg: e.kg, rust: e.rust ?? 0 }))));
         save.disabled = true;
         try {
           list = (await post('/routines/opslaan', body)).routines;
@@ -188,7 +214,7 @@ window.KDRoutines = (() => {
       }
       const back = () => {
         drawRows();
-        box.replaceChildren(make('div', { className: 'group rt-form' }, name), rows, more, message, save, cancel, ...extra);
+        box.replaceChildren(make('div', { className: 'group rt-form' }, name), rows, more, pause, message, save, cancel, ...extra);
       };
       back();
       if (!draft.id) name.focus();

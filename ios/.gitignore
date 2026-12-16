@@ -1,0 +1,7 @@
+*.xcodeproj
+build/
+Payload/
+*.ipa
+App/Info.plist
+Widgets/Info.plist
+!Contents.json

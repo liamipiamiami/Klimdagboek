@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="{{ asset('style.css') }}">
 <script src="{{ asset('slide.js') }}"></script>
 <script src="{{ asset('app.js') }}" defer></script>
+{% if g.user %}<script src="{{ asset('native.js') }}" defer></script>{% endif %}
 {% block scripts %}{% endblock %}
 </head>
 <body {% block attrs %}{% endblock %}><main>{% block body %}{% endblock %}</main>{% block sheet %}{% endblock %}</body>

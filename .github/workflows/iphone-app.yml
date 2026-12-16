@@ -1,0 +1,52 @@
+name: iPhone-app bouwen
+
+on:
+  push:
+    branches: [Iphone_app, main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/iphone-app.yml"
+  workflow_dispatch:
+
+jobs:
+  bouwen:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: XcodeGen installeren
+        run: brew install xcodegen
+
+      - name: Xcode-project maken
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Bouwen (zonder ondertekening)
+        working-directory: ios
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          xcodebuild \
+            -project Klimdagboek.xcodeproj \
+            -scheme Klimdagboek \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SERVER_URL="$SERVER_URL" \
+            build
+
+      - name: IPA maken
+        working-directory: ios
+        run: |
+          rm -rf Payload Klimdagboek.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Klimdagboek.app Payload/
+          zip -qr Klimdagboek.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Klimdagboek-ipa
+          path: ios/Klimdagboek.ipa
+          retention-days: 90

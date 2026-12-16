@@ -45,3 +45,7 @@ ondertekend, weet je pas na de eerste installatie.
 - Bundel-ID's staan in `project.yml` (`com.klimdagboek.app` en `.widgets`). Sideloader past ze zo nodig aan.
 - Het uiterlijk van de Live Activity staat in `Widgets/TimerLiveActivity.swift`.
 - Welke gegevens de site doorgeeft staat in `static/native.js`.
+
+## Liquid Glass
+
+De website heeft eigen glas in `static/glas.css`. De eigen schermen van de app (adres invoeren, foutscherm) gebruiken echt Liquid Glass zodra de app met Xcode 26 wordt gebouwd; de workflow gebruikt nu `macos-15` (Xcode 16), dus daar zie je de gewone stijl. Zet `runs-on` op `macos-26` (en kies Xcode 26) om native glas te krijgen. Dit stuk is niet in Xcode getest.

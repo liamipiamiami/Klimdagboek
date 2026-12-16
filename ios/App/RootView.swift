@@ -68,12 +68,12 @@ struct AdresScherm: View {
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
                 .padding(14)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                .modifier(GlasVeld())
                 .foregroundStyle(Color.white)
             Button("Verbinden") {
                 opslaan(tekst.trimmingCharacters(in: .whitespacesAndNewlines))
             }
-            .buttonStyle(.borderedProminent)
+            .modifier(GlasKnop())
             .disabled(Config.url(from: tekst) == nil)
         }
         .padding(28)
@@ -100,11 +100,43 @@ struct FoutScherm: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Color.white.opacity(0.7))
                 Button("Opnieuw proberen", action: opnieuw)
-                    .buttonStyle(.borderedProminent)
+                    .modifier(GlasKnop())
                 Button("Adres wijzigen", action: wijzig)
                     .foregroundStyle(Color.white.opacity(0.8))
             }
             .padding(28)
         }
+    }
+}
+
+// Liquid Glass (iOS 26) voor de eigen schermen van de app. Zonder iOS 26, of als de app met een oudere Xcode
+// wordt gebouwd, valt alles terug op de gewone stijl. De website zelf heeft zijn glas in static/glas.css.
+struct GlasKnop: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content.buttonStyle(.glassProminent)
+        } else {
+            content.buttonStyle(.borderedProminent)
+        }
+        #else
+        content.buttonStyle(.borderedProminent)
+        #endif
+    }
+}
+
+struct GlasVeld: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content.padding(2).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
+        } else {
+            content.background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        }
+        #else
+        content.background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        #endif
     }
 }

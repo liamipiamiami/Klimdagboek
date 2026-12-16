@@ -77,8 +77,8 @@
 
   // knoppen onderaan: de app tekent ze als echt Liquid Glass, een tik klikt hier op de verborgen webknop
   const knopDefs = [
-    { id: 'ai', sel: '.fab-ai', icoon: 'sparkles', label: () => 'AI' },
-    { id: 'werk', sel: '.fab-work', icoon: 'dumbbell.fill', label: () => '' },
+    { id: 'ai', sel: '.fab-ai', icoon: () => 'sparkles', label: () => 'AI' },
+    { id: 'werk', sel: '.fab-work', icoon: () => 'dumbbell.fill', label: () => '' },
     { id: 'sessie', sel: '#sessie', icoon: el => (el.classList.contains('aan') ? 'timer' : 'play.fill'),
       label: el => el.querySelector('span')?.textContent.trim() || '', actief: el => el.classList.contains('aan') },
     { id: 'plus', sel: '.fab:not(.fab-work):not(.fab-ai)', icoon: () => 'plus', label: () => '' },

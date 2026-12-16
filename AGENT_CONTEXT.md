@@ -59,3 +59,7 @@
 
 - iPhone-app (`ios/`, branch Iphone_app): SwiftUI-app met WKWebView die de site laadt, plus een widget-extensie voor Live Activities. Project wordt met XcodeGen gegenereerd (`ios/project.yml`) en gebouwd door `.github/workflows/iphone-app.yml` (macOS-runner, niet ondertekend). De brug is `static/native.js`: leest `kd-sessie-<id>` en `kd-live-<id>` uit localStorage en stuurt ze via `webkit.messageHandlers.kd` naar `LiveActivityManager`. Alleen actief in de app (`window.webkit` bestaat dan).
 - Liquid Glass: `static/glas.css` (na style.css geladen in base.html) geeft alle knoppen (getint of helder glas) en pop-ups (sessiepaneel, profielmenu, keuzevenster) hetzelfde glazen uiterlijk. In de iPhone-app gebruikt `ios/App/RootView.swift` echt Liquid Glass (`GlasKnop`, `GlasVeld`) als de app met Xcode 26 voor iOS 26 is gebouwd, anders de gewone stijl (de workflow draait op `macos-26` met Xcode 26). Alerts/confirm van de site zijn native `UIAlertController` en worden op iOS 26 vanzelf glas.
+
+## iPhone-app: native Liquid Glass-knoppen (branch iphone_app_experimental)
+- `static/native.js` meldt de zichtbare knoppen (AI, Workouts, sessie, +) via de `kd`-brug (`kind:'ui'`) en zet `html.native`; `static/glas.css` verbergt dan de webknoppen (blijven klikbaar via JS).
+- `ios/App/GlasBalk.swift` tekent ze native (`GlassEffectContainer` + `.glassEffect`, iOS 26; anders material). Tik -> `window.kdNativeTap(id)` klikt de webknop.

@@ -54,3 +54,6 @@ button.ex-star,.rt-info,.wo-bar button.side,.wo-bar button:not(.tekstknop){
   background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .steps button.on,.segment button.on{background:var(--lg-sheen),var(--lg-tint);color:#fff}
 .wo-bar #wo-play{background:var(--lg-sheen),var(--lg-fill);box-shadow:var(--lg-hi)}
+
+/* in de iPhone-app tekent de app deze knoppen zelf als echt Liquid Glass; de webknop blijft verborgen klikbaar */
+html.native .fab,html.native .sessie-knop{opacity:0!important;pointer-events:none!important}

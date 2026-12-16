@@ -35,6 +35,10 @@ struct WebView: UIViewRepresentable {
         if #available(iOS 16.4, *) {
             web.isInspectable = true
         }
+        NativeBalk.shared.tik = { [weak web] id in
+            let veilig = id.filter { $0.isLetter || $0.isNumber }
+            web?.evaluateJavaScript("window.kdNativeTap && window.kdNativeTap('\(veilig)')", completionHandler: nil)
+        }
         web.load(URLRequest(url: url))
         return web
     }
@@ -54,6 +58,10 @@ struct WebView: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
+            if body["kind"] as? String == "ui" {
+                NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
+                return
+            }
             LiveActivityManager.shared.handle(body)
         }
 

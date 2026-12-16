@@ -19,6 +19,7 @@ struct RootView: View {
                 WebView(url: adres, fout: $fout)
                     .id(versie)
                     .ignoresSafeArea()
+                GlasBalk()
                 if let tekst = fout {
                     FoutScherm(
                         tekst: tekst,

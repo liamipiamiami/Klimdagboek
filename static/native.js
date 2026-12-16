@@ -7,6 +7,7 @@
   const stilleBron = document.currentScript?.src ? new URL('stil.wav', document.currentScript.src).href : '/static/stil.wav';
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const sent = {};
+  document.documentElement.classList.add('native');  // de knoppen onderaan zijn dan native (zie ios/App/GlasBalk.swift)
   const post = (kind, body) => {
     const sig = body ? JSON.stringify(body) : '';
     if (sent[kind] === sig) return;  // alleen versturen als er iets veranderd is
@@ -74,7 +75,35 @@
     post('workout', body);
   };
 
-  const alles = () => { sessie(); workout(); };
+  // knoppen onderaan: de app tekent ze als echt Liquid Glass, een tik klikt hier op de verborgen webknop
+  const knopDefs = [
+    { id: 'ai', sel: '.fab-ai', icoon: 'sparkles', label: () => 'AI' },
+    { id: 'werk', sel: '.fab-work', icoon: 'dumbbell.fill', label: () => '' },
+    { id: 'sessie', sel: '#sessie', icoon: el => (el.classList.contains('aan') ? 'timer' : 'play.fill'),
+      label: el => el.querySelector('span')?.textContent.trim() || '', actief: el => el.classList.contains('aan') },
+    { id: 'plus', sel: '.fab:not(.fab-work):not(.fab-ai)', icoon: () => 'plus', label: () => '' },
+  ];
+  const zichtbaar = el => el && el.getClientRects().length > 0;
+  window.kdNativeTap = id => {
+    const d = knopDefs.find(x => x.id === id);
+    const el = d && document.querySelector(d.sel);
+    if (el) el.click();
+  };
+  let uiSig = null;
+  const ui = () => {
+    const knoppen = [];
+    for (const d of knopDefs) {
+      const el = document.querySelector(d.sel);
+      if (!zichtbaar(el)) continue;
+      knoppen.push({ id: d.id, icoon: d.icoon(el), label: d.label(el), actief: !!(d.actief && d.actief(el)) });
+    }
+    const sig = JSON.stringify(knoppen);
+    if (sig === uiSig) return;
+    uiSig = sig;
+    bridge.postMessage({ kind: 'ui', knoppen });
+  };
+
+  const alles = () => { sessie(); workout(); ui(); };
   setInterval(alles, 1000);
   addEventListener('storage', alles);
   addEventListener('pageshow', alles);

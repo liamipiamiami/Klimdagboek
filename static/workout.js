@@ -439,6 +439,8 @@
       body.set('eind', Math.floor((state.last || state.start) / 1000));
       body.set('sets', payload());
       body.set('routine', state.routine || '');
+      // loopt de sessietimer en is zijn training aangemaakt, dan gaan de sets daarin
+      try { const run = JSON.parse(localStorage.getItem(sessionKey)); if (run?.id > 0) body.set('concept', run.id); } catch {}
       status('Opslaan…');
       try {
         const res = await fetch('/workouts/opslaan', { method: 'POST', body });

@@ -371,7 +371,7 @@ def parse_session(raw, day, entries):
         return None, None, []
     merge = []
     for r in entries:
-        if not (r["live_id"] and r["sets"] and r["start_tijd"]) or any(r[f] for f in LOS_BLIJFT):
+        if r["concept"] or not (r["live_id"] and r["sets"] and r["start_tijd"]) or any(r[f] for f in LOS_BLIJFT):
             continue
         began = datetime.combine(date.fromisoformat(r["datum"]), datetime.strptime(r["start_tijd"], "%H:%M").time(), TZ)
         if start - 120 <= began.timestamp() <= end + 120:
@@ -465,7 +465,8 @@ def questionnaire():
         "vragenlijst.html", concept=concept, day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
         van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
         minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
-        sets=[{**s, "routine": r["routine"]} for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
+        sets=[{**s, "routine": r["routine"]} for r in ([draft_row(concept)] if concept else []) + merge
+              if r and r["sets"] for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
 
 
 @app.get("/workouts")
@@ -540,9 +541,16 @@ def workout_save():
             or not now - 2 * 86400 <= start <= now + 300 or not start <= end <= min(start + 12 * 3600, now + 300)):
         abort(400, "Ongeldige workout.")
     old = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND live_id=?", (uid(), live_id)).fetchone()
+    # loopt de sessietimer, dan horen de sets bij de training van die sessie en komt er geen nieuwe bij
+    draft = None if old else draft_row(request.form.get("concept", type=int) or 0)
+    if draft:
+        db().execute("UPDATE trainingen SET live_id=? WHERE id=?", (live_id, draft["id"]))
+        old = draft
     if not done:
         if old:
-            if any(old[f] for f in LOS_BLIJFT):
+            if old["concept"]:
+                db().execute("UPDATE trainingen SET sets=NULL, routine=NULL, live_id=NULL WHERE id=?", (old["id"],))
+            elif any(old[f] for f in LOS_BLIJFT):
                 db().execute("UPDATE trainingen SET sets=NULL WHERE id=?", (old["id"],))
             else:
                 db().execute("DELETE FROM trainingen WHERE id=?", (old["id"],))
@@ -551,7 +559,11 @@ def workout_save():
     began = datetime.fromtimestamp(start, TZ)
     minutes = max(1, round((end - start) / 60))
     values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(done))
-    if old:
+    if old and (old["concept"] or any(old[f] for f in LOS_BLIJFT)):  # de tijden van de sessie blijven staan
+        db().execute("UPDATE trainingen SET sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                     (values[3], routine, old["id"]))
+        entry, day = old["id"], old["datum"]
+    elif old:
         db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP "
                      "WHERE id=?", values + (routine, old["id"]))
         entry, day = old["id"], old["datum"]
@@ -629,7 +641,7 @@ def merge_live(day):
     for entry_id in ids:
         row = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND datum=? AND live_id IS NOT NULL",
                            (entry_id, uid(), day)).fetchone()
-        if row and not any(row[f] for f in LOS_BLIJFT):
+        if row and not row["concept"] and not any(row[f] for f in LOS_BLIJFT):
             db().execute("DELETE FROM trainingen WHERE id=?", (entry_id,))
 
 

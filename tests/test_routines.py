@@ -151,6 +151,11 @@ if __name__ == "__main__":
 class RoutineInAgendaTests(MyRoutineRouteTests):
     """Een routine staat in de agenda als één regel met de naam van de routine."""
 
+    def setUp(self):
+        super().setUp()
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            conn.execute("DELETE FROM trainingen")
+
     def live(self, routine):
         import time
         now = int(time.time()) - 600
@@ -188,3 +193,19 @@ class RoutineInAgendaTests(MyRoutineRouteTests):
         self.post("/opslaan/%d" % entry, **form)
         with sqlite3.connect(self.app_module.DB_PATH) as conn:
             self.assertIsNone(conn.execute("SELECT routine FROM trainingen WHERE id=?", (entry,)).fetchone()[0])
+
+    def test_sets_gaan_in_de_training_van_de_sessietimer(self):
+        import time
+        now = int(time.time())
+        res = self.post("/sessie/bijwerken", start=str((now - 600) * 1000))
+        draft = res.get_json()["id"]
+        sets = json.dumps([{"naam": "Pull-up", "reps": 8, "kg": None}])
+        live = dict(live_id="b" * 32, soort="Kracht", start=str(now - 300), eind=str(now), routine="Mijn routine", sets=sets, concept=str(draft))
+        self.assertEqual(self.post("/workouts/opslaan", **live).get_json()["id"], draft)
+        live["sets"] = json.dumps([{"naam": "Pull-up", "reps": 8, "kg": None}, {"naam": "Push-up", "reps": 10, "kg": None}])
+        self.assertEqual(self.post("/workouts/opslaan", **live).get_json()["id"], draft)
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            rows = conn.execute("SELECT id, concept, routine, start_tijd FROM trainingen").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0][1:3], (1, "Mijn routine"))
+            self.assertEqual(len(json.loads(conn.execute("SELECT sets FROM trainingen").fetchone()[0])), 2)

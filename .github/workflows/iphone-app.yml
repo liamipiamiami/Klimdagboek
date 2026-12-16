@@ -11,6 +11,8 @@ on:
 jobs:
   bouwen:
     runs-on: macos-15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -62,3 +64,13 @@ jobs:
           name: Klimdagboek-ipa
           path: ios/Klimdagboek.ipa
           retention-days: 90
+
+      - name: Als download neerzetten (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete iphone-latest --cleanup-tag --yes || true
+          gh release create iphone-latest ios/Klimdagboek.ipa \
+            --title "Klimdagboek iPhone-app (laatste build)" \
+            --notes "Gebouwd uit commit ${GITHUB_SHA::7} op branch ${GITHUB_REF_NAME}. Niet ondertekend: installeer met Sideloader." \
+            --target "$GITHUB_SHA" --prerelease

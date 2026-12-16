@@ -21,7 +21,7 @@ de sessietimer en de workout (set, rust) op het toegangsscherm en in het Dynamic
    dan vraagt de app er bij de eerste start naar.
 2. De workflow `iPhone-app bouwen` draait bij elke push naar `Iphone_app` of `main` die iets in `ios/` verandert,
    en je kunt hem handmatig starten via **Actions → iPhone-app bouwen → Run workflow**.
-3. Download na afloop het artifact **Klimdagboek-ipa** (een zip met `Klimdagboek.ipa` erin).
+3. Download na afloop `Klimdagboek.ipa` via **Releases → Klimdagboek iPhone-app (laatste build)** (vaste link: `https://github.com/<jouw-naam>/Klimdagboek/releases/tag/iphone-latest`). Het zit ook als zip in het artifact **Klimdagboek-ipa** onderaan de run-pagina.
 
 De build is **niet ondertekend**. Dat doe je bij het installeren.
 

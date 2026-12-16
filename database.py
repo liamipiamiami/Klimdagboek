@@ -4,7 +4,7 @@ import json, os, re, sqlite3
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
             ("plezier", "REAL"), ("boulders", "TEXT"), ("gewicht", "REAL"), ("gebruiker", "INTEGER"), ("supplementen", "TEXT"),
-            ("sets", "TEXT"), ("live_id", "TEXT"), ("concept", "INTEGER"))
+            ("sets", "TEXT"), ("live_id", "TEXT"), ("concept", "INTEGER"), ("routine", "TEXT"))
 
 
 def _columns(conn, table):

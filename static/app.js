@@ -176,7 +176,8 @@ if (form) {
       + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
     $('#n-boulders').textContent = boulders || '';
     $('#n-workouts').textContent = (filled(form.querySelectorAll('[name=oefening]'))
-      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length) || '';
+      + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length
+      + form.querySelectorAll('#exercises .routine-rij').length) || '';
     form.querySelectorAll('output').forEach(out => {
       const value = form[out.dataset.for].value;
       out.textContent = value ? value.replace('.', ',') : '';
@@ -213,7 +214,7 @@ if (form) {
   });
   $('#exercises').addEventListener('click', e => {
     if (!e.target.classList.contains('weg')) return;
-    e.target.closest('.workout').remove();
+    e.target.closest('.workout, .routine-rij').remove();
     count();
   });
   $('#add-boulder').addEventListener('click', () => {

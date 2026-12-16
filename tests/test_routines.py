@@ -146,3 +146,45 @@ class MyRoutineRouteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RoutineInAgendaTests(MyRoutineRouteTests):
+    """Een routine staat in de agenda als één regel met de naam van de routine."""
+
+    def live(self, routine):
+        import time
+        now = int(time.time()) - 600
+        return self.post("/workouts/opslaan", live_id="a" * 32, soort="Kracht", start=str(now), eind=str(now + 300),
+                         routine=routine, sets=json.dumps([{"naam": "Pull-up", "reps": 8, "kg": None},
+                                                           {"naam": "Pull-up", "reps": 8, "kg": None},
+                                                           {"naam": "Push-up", "reps": 10, "kg": None}]))
+
+    def test_routine_is_one_row_in_the_log(self):
+        res = self.live("Mijn routine")
+        self.assertEqual(res.status_code, 200)
+        day = res.get_json()["datum"]
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT routine FROM trainingen").fetchone()[0], "Mijn routine")
+        page = self.client.get("/?maand=" + day[:7] + "&dag=" + day).get_data(as_text=True)
+        self.assertEqual(page.count('class="werk-kaart routine-rij"'), 1)
+        self.assertIn("Mijn routine", page)
+
+    def test_losse_workout_heeft_geen_routine(self):
+        self.live("")
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertIsNone(conn.execute("SELECT routine FROM trainingen").fetchone()[0])
+
+    def test_routine_blijft_bij_opslaan_van_het_formulier(self):
+        day = self.live("Mijn routine").get_json()["datum"]
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            entry = conn.execute("SELECT id FROM trainingen").fetchone()[0]
+        form = {"datum": day, "type": "Kracht", "routine": "Mijn routine",
+                "set_oefening": ["__eigen", "__eigen"], "set_eigen": ["Pull-up", "Push-up"], "set_modus": ["reps", "reps"],
+                "set_sets": ["2", "1"], "set_reps": ["8", "10"], "set_sec": ["", ""], "set_kg": ["", ""]}
+        self.assertEqual(self.post("/opslaan/%d" % entry, **form).status_code, 302)
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT routine FROM trainingen WHERE id=?", (entry,)).fetchone()[0], "Mijn routine")
+        del form["routine"]
+        self.post("/opslaan/%d" % entry, **form)
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertIsNone(conn.execute("SELECT routine FROM trainingen WHERE id=?", (entry,)).fetchone()[0])

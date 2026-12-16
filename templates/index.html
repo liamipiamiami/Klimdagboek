@@ -148,7 +148,21 @@
         <summary>Workouts <span id="n-workouts"></span></summary>
         <div id="exercises">
           {% for line in lines %}<input name="oefening" value="{{ line }}" aria-label="Workout">{% endfor %}
+          {% if edit and edit.routine and sets %}
+          <div class="werk-kaart routine-rij">
+            <div><b>{{ edit.routine }}</b><small>{{ sets|length }} oefening{{ 'en' if sets|length != 1 }} · {{ sets|sum(attribute='sets') }} sets</small></div>
+            <button type="button" class="x weg" aria-label="Routine verwijderen">×</button>
+            <input type="hidden" name="routine" value="{{ edit.routine }}">
+            {% for s in sets %}
+            <input type="hidden" name="set_oefening" value="__eigen"><input type="hidden" name="set_eigen" value="{{ s.naam }}">
+            <input type="hidden" name="set_modus" value="{{ 'tijd' if s.sec else 'reps' }}"><input type="hidden" name="set_sets" value="{{ s.sets or '' }}">
+            <input type="hidden" name="set_reps" value="{{ '' if s.sec else (s.reps or '') }}"><input type="hidden" name="set_sec" value="{{ s.sec or '' }}">
+            <input type="hidden" name="set_kg" value="{{ '%g' % s.kg if s.kg is number else '' }}">
+            {% endfor %}
+          </div>
+          {% else %}
           {% for s in sets %}{{ workout(s) }}{% endfor %}
+          {% endif %}
         </div>
         <template id="workout-leeg">{{ workout({}) }}</template>
         <button type="button" id="add" class="add"><i class="dot"></i> Workout toevoegen</button>

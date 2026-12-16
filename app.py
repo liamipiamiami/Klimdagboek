@@ -18,7 +18,7 @@ DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "
 FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
           "gevoel", "slaap_uren", "pijn", "notities",
           "start_tijd", "eind_tijd", "slaap_van", "slaap_tot", "blokken",
-          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets"]
+          "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets", "routine"]
 BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
            ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
 
@@ -269,6 +269,16 @@ def workout_list():
     return json.dumps(out) if out else None
 
 
+def routine_name(has_sets):
+    """Naam van de routine waar de sets uit komen; alleen als er sets zijn."""
+    names = []
+    for n in request.form.getlist("routine"):
+        n = n.strip()[:80]
+        if n and n not in names:
+            names.append(n)
+    return " + ".join(names)[:160] if names and has_sets else None
+
+
 def form_values(old=None):
     d = parse_date(request.form.get("datum"))
     kind = request.form.get("type")
@@ -295,12 +305,13 @@ def form_values(old=None):
     elif old and not old["slaap_van"]:
         sleep = old["slaap_uren"]
 
+    sets = workout_list()
     exercises = "\n".join(x.strip() for x in request.form.getlist("oefening") if x.strip())[:4000] or None
     return [d.isoformat(), kind, duration, (old["intensiteit"] if old else None), (old["niveau"] if old else None), exercises,
             stars("gevoel"), sleep, text("pijn"), text("notities"),
             start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,
             text("cafeine"), text("eten_voor"), text("eten_na"), stars("plezier"), boulder_list(),
-            number("gewicht", 20, 250, float), text("supplementen"), workout_list()]
+            number("gewicht", 20, 250, float), text("supplementen"), sets, routine_name(bool(sets))]
 
 
 def month_data(year, month, per_day, fasen=None):
@@ -454,7 +465,7 @@ def questionnaire():
         "vragenlijst.html", concept=concept, day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
         van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
         minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
-        sets=[s for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
+        sets=[{**s, "routine": r["routine"]} for r in merge for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
 
 
 @app.get("/workouts")
@@ -521,6 +532,7 @@ def workout_save():
     try:
         start, end = int(request.form["start"]), int(request.form["eind"])
         done = workouts.lees_sets(request.form["sets"])
+        routine = request.form.get("routine", "").strip()[:80] or None
     except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
         abort(400, "Ongeldige workout.")
     now = time.time()
@@ -540,13 +552,13 @@ def workout_save():
     minutes = max(1, round((end - start) / 60))
     values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(done))
     if old:
-        db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, gewijzigd=CURRENT_TIMESTAMP "
-                     "WHERE id=?", values + (old["id"],))
+        db().execute("UPDATE trainingen SET duur_min=?, start_tijd=?, eind_tijd=?, sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP "
+                     "WHERE id=?", values + (routine, old["id"]))
         entry, day = old["id"], old["datum"]
     else:
         day = began.date().isoformat()
-        entry = db().execute("INSERT INTO trainingen (duur_min, start_tijd, eind_tijd, sets, datum, type, gebruiker, live_id) "
-                             "VALUES (?,?,?,?,?,?,?,?)", values + (day, kind, uid(), live_id)).lastrowid
+        entry = db().execute("INSERT INTO trainingen (duur_min, start_tijd, eind_tijd, sets, routine, datum, type, gebruiker, live_id) "
+                             "VALUES (?,?,?,?,?,?,?,?,?)", values + (routine,) + (day, kind, uid(), live_id)).lastrowid
     db().commit()
     return {"id": entry, "datum": day}
 

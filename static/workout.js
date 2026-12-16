@@ -22,6 +22,7 @@
   };
   setInterval(showSession, 1000);
   showSession();
+  let nextRoutine = '';  // naam van de routine die net is gestart
   let plan = [];        // gekozen oefeningen voor de start
   let state = null;     // lopende workout
   let ticker = 0;
@@ -215,6 +216,7 @@
   };
   // routines: start een eerder gedownloade routine
   const startRoutine = r => {
+    nextRoutine = r.naam || '';
     plan = [];
     r.oefeningen.forEach(e => {
       // een pauze hoort bij de oefening ervoor: zij vervangt de rust na de laatste set
@@ -436,6 +438,7 @@
       body.set('start', Math.floor(state.start / 1000));
       body.set('eind', Math.floor((state.last || state.start) / 1000));
       body.set('sets', payload());
+      body.set('routine', state.routine || '');
       status('Opslaan…');
       try {
         const res = await fetch('/workouts/opslaan', { method: 'POST', body });
@@ -502,11 +505,15 @@
   };
   const time = () => state.paused || now();
   const draw = () => {
-    const it = item(), n = doneFor(state.pos), timed = it.modus === 'tijd', resting = !!state.rest;
-    el('wo-name').textContent = it.naam;
-    el('wo-set').textContent = state.items.length > 1 ? `Set ${state.pos + 1}/${state.items.length}`
-      : n >= it.sets ? `${n} van ${it.sets} sets gedaan` : `Set ${n + 1} van ${it.sets}`;
-    if (timed && val(it, 'kg')) el('wo-set').textContent += ` · ${val(it, 'kg')} kg`;
+    const it = item(), timed = it.modus === 'tijd', resting = !!state.rest;
+    // tijdens de rust blijft de set die je net deed in beeld; pas als de nieuwe set begint gaat alles door
+    const last = state.done[state.done.length - 1];
+    const shown = resting && last ? last.i : state.pos;
+    const sit = state.items[shown], n = doneFor(shown), at = resting && last ? n - 1 : n;
+    el('wo-name').textContent = sit.naam;
+    el('wo-set').textContent = state.items.length > 1 ? `Set ${shown + 1}/${state.items.length}`
+      : n >= sit.sets && !resting ? `${n} van ${sit.sets} sets gedaan` : `Set ${at + 1} van ${sit.sets}`;
+    if (sit.modus === 'tijd' && val(sit, 'kg', Math.min(at, sit.sets - 1))) el('wo-set').textContent += ` · ${val(sit, 'kg', Math.min(at, sit.sets - 1))} kg`;
     el('wo-doel-label').textContent = timed ? 'seconden' : 'reps';
     el('wo-in-doel').value = val(it, 'doel') ?? '';
     el('wo-in-kg').value = val(it, 'kg') ?? '';
@@ -517,13 +524,14 @@
     el('wo-stop').hidden = clockView && !state.paused;  // bij een timer kan annuleren pas in pauze
     el('wo-next').replaceChildren(...upcoming());
     el('wo-back').disabled = !state.done.length;
-    el('wo-pic').hidden = !it.fotos?.length;
-    moving(el('wo-pic'), it.fotos || []);
+    el('wo-pic').hidden = !sit.fotos?.length;
+    moving(el('wo-pic'), sit.fotos || []);
     el('wo-steppers').hidden = clockView;
     el('wo-done').hidden = clockView;
     // bolletjes: gedane sets zijn gevuld, de set waar je nu bent is iets lichter dan de rest
-    const current = n < it.sets ? n : -1;
-    el('wo-dots').replaceChildren(...Array.from({ length: Math.max(it.sets, n) }, (_, i) =>
+    // tijdens de rust blijft het bolletje van de set die je net deed lichter
+    const current = resting && last ? n - 1 : n < sit.sets ? n : -1;
+    el('wo-dots').replaceChildren(...Array.from({ length: Math.max(sit.sets, n) }, (_, i) =>
       make('i', { className: i < n ? 'on' : i === current ? 'on nu' : '' })));
     el('wo-live').classList.toggle('paused', !!state.paused);
     tick();
@@ -624,7 +632,8 @@
       return c;
     });
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
-    state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null };
+    state = { id, soort: el('wo-soort').value, start: now(), last: 0, items, pos: 0, done: [], rest: null, timer: null, routine: nextRoutine };
+    nextRoutine = '';
     result = null;
     unlockAudio();
     keep();
@@ -669,7 +678,7 @@
   // één set van de huidige oefening overslaan, niet de hele oefening, zonder rust ertussen
   const skipSet = () => {
     const left = state.items.reduce((sum, it, i) => sum + Math.max(0, it.sets - doneFor(i)), 0);
-    if (left <= 1 && !confirm('Dit was de laatste set. Workout afronden?')) return draw();
+    if (left <= 1 && !confirm(state.routine ? 'Dit was de laatste set. Routine afronden?' : 'Dit was de laatste set. Workout afronden?')) return draw();
     const it = item();
     state.timer = null;
     state.done.push({ i: state.pos, naam: it.naam, skip: true });  // telt voor de bolletjes, wordt niet opgeslagen
@@ -731,7 +740,7 @@
     }).filter(Boolean);
     el('wo-summary').replaceChildren(...rows);
     el('wo-summary').hidden = !rows.length;
-    el('wo-end-title').textContent = rows.length ? 'Klaar!' : 'Geen sets gedaan';
+    el('wo-end-title').textContent = rows.length ? (state.routine ? 'Routine afgerond!' : 'Klaar!') : 'Geen sets gedaan';
     const saved = !saving && !failed;
     el('wo-end-status').textContent = !rows.length ? 'Er is niets opgeslagen.'
       : saving ? 'Opslaan…' : failed ? failed + ' Je sets staan nog op dit apparaat.'

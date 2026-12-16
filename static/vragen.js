@@ -124,7 +124,28 @@
     list.append(li);
     sync();
   };
-  JSON.parse($('#vl-data').textContent).sets.forEach(card);
+  // sets uit een routine worden één kaart met de naam van de routine
+  const routineCard = (name, sets) => {
+    const total = sets.reduce((sum, w) => sum + (w.sets || 1), 0);
+    const li = make('li', { className: 'werk-kaart' },
+      make('div', {}, make('b', { textContent: name }), make('small', { textContent: `${sets.length} oefening${sets.length === 1 ? '' : 'en'} · ${total} sets` })),
+      make('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: `${name} verwijderen`, onclick: () => { li.remove(); sync(); } }),
+      hidden('routine', name));
+    sets.forEach(w => {
+      const timed = !!w.sec && !w.reps;
+      li.append(hidden('set_oefening', '__eigen'), hidden('set_eigen', w.naam), hidden('set_modus', timed ? 'tijd' : 'reps'),
+        hidden('set_sets', w.sets), hidden('set_reps', timed ? '' : w.reps), hidden('set_sec', timed ? w.sec : ''), hidden('set_kg', w.kg));
+    });
+    list.append(li);
+    sync();
+  };
+  const groups = new Map();
+  JSON.parse($('#vl-data').textContent).sets.forEach(w => {
+    if (!w.routine) return card(w);
+    if (!groups.has(w.routine)) groups.set(w.routine, []);
+    groups.get(w.routine).push(w);
+  });
+  groups.forEach((sets, name) => routineCard(name, sets));
   sync();
   const panel = $('#vl-werk-form');
   $('#vl-werk-open').addEventListener('click', () => { panel.hidden = !panel.hidden; if (!panel.hidden) $('#vl-w-naam').focus(); });

@@ -788,3 +788,8 @@ textarea{width:100%;font:inherit}
 /* de knoppen op de agenda zitten vast aan de rand van het scherm */
 .fab-work{left:0;border-left:0;border-radius:0 999px 999px 0;width:60px;padding-right:4px;box-sizing:border-box}
 .fab:not(.fab-work){right:0;border-right:0;border-radius:999px 0 0 999px;width:60px;padding-left:4px;box-sizing:border-box}
+
+/* workouts: de agendaknop staat rechts, een lopende sessie links */
+#wo-top h2{grid-column:2}
+#wo-top #wo-sessie{grid-column:1;justify-self:start}
+#wo-top .naar-agenda{grid-column:3;justify-self:end}

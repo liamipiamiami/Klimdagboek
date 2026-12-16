@@ -3,9 +3,9 @@
 {% block body %}
 <div class="ai wo" id="wo" data-user="{{ g.user.id }}">
   <div class="top" id="wo-top">
-    <a href="{{ url_for('index', dicht=1) }}" data-slide="rechts">&lsaquo; Agenda</a>
-    <h2>Workouts</h2>
     <a id="wo-sessie" href="{{ url_for('index', dicht=1) }}" hidden aria-label="Lopende sessie"></a>
+    <h2>Workouts</h2>
+    <a class="naar-agenda" href="{{ url_for('index', dicht=1) }}" data-slide="rechts">Agenda &rsaquo;</a>
   </div>
 
   <section id="wo-pick">

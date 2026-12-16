@@ -176,7 +176,22 @@ window.KDRoutines = (() => {
       const more = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Oefening toevoegen' });
       more.addEventListener('click', pick);
       const pause = make('button', { type: 'button', className: 'wide ghost', textContent: '+ Pauze toevoegen' });
-      pause.addEventListener('click', () => { draft.oefeningen.push({ pauze: true, doel: 60 }); drawRows(); });
+      pause.addEventListener('click', () => {
+        let previous = -1, at = -1;
+        draft.oefeningen.forEach((item, i) => {
+          if (item.pauze) return;
+          if (previous >= 0 && i === previous + 1 && at < 0) at = i;
+          previous = i;
+        });
+        if (at < 0) {
+          message.textContent = 'Voeg eerst twee workouts toe zonder pauze ertussen.';
+          message.hidden = false;
+          return;
+        }
+        message.hidden = true;
+        draft.oefeningen.splice(at, 0, { pauze: true, doel: 60 });
+        drawRows();
+      });
       const save = make('button', { type: 'button', className: 'wide big', textContent: 'Bewaar routine' });
       save.addEventListener('click', async () => {
         message.hidden = true;

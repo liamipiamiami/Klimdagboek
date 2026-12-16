@@ -18,7 +18,12 @@ def _getal(waarde, laag, hoog, float_=False):
 def lees_sets(raw):
     """De oefeningen uit het formulier controleren; ValueError als er iets niet klopt."""
     data = json.loads(raw)
-    if not isinstance(data, list) or not 1 <= len(data) <= 2 * MAX_OEFENINGEN or not any(not s.get("pauze") for s in data):
+    if not isinstance(data, list) or not 1 <= len(data) <= 2 * MAX_OEFENINGEN:
+        raise ValueError("oefeningen")
+    if any(not isinstance(s, dict) for s in data):
+        raise ValueError("oefeningen")
+    oefeningen = [s for s in data if not s.get("pauze")]
+    if not 1 <= len(oefeningen) <= MAX_OEFENINGEN:
         raise ValueError("oefeningen")
     uit = []
     for s in data:

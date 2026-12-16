@@ -1,22 +1,96 @@
-"""Oefeningen om te bladeren en te bewaren: de klimoefeningen (Fingers).
-De online oefeningenbibliotheek (free-exercise-db) is verwijderd; andere oefeningen maak je zelf aan."""
+"""Oefeningen om te bladeren en te bewaren: de klimoefeningen (Fingers) en wat de beheerder zelf toevoegt
+(eigen categorieën, oefeningen en plaatjes). De online oefeningenbibliotheek is verwijderd."""
+import sqlite3
+
 import klimmen
+
+FINGERS = "Fingers"
+
+
+def _lees(db_path, sql, args=()):
+    conn = sqlite3.connect(db_path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(sql, args).fetchall()
+    finally:
+        conn.close()
+
+
+def foto_url(bestand):
+    return "/oefening-foto/" + bestand
+
+
+def categorieen(db_path):
+    return [{"id": r["id"], "naam": r["naam"]} for r in _lees(db_path, "SELECT id, naam FROM oefening_categorieen ORDER BY naam")]
+
+
+def extra(db_path):
+    """De door de beheerder toegevoegde oefeningen, in dezelfde vorm als de klimoefeningen."""
+    uit = []
+    for r in _lees(db_path, "SELECT e.*, c.naam AS cat FROM oefeningen_extra e "
+                            "LEFT JOIN oefening_categorieen c ON c.id = e.categorie ORDER BY e.naam"):
+        uit.append({"id": r["id"], "naam": r["naam"], "info": " · ".join(x for x in (r["cat"], r["info"]) if x),
+                    "fotos": [foto_url(r["foto"])] if r["foto"] else [],
+                    "uitleg": [x for x in (r["uitleg"] or "").splitlines() if x.strip()],
+                    "stretch": bool(r["stretch"]), "spier": f"c{r['categorie']}" if r["categorie"] else "overig",
+                    "categorie": r["categorie"], "modus": r["modus"], "sets": r["sets"], "doel": r["doel"], "rust": r["rust"]})
+    return uit
+
+
+def klim(db_path):
+    """De klimoefeningen, met de naam, tekst en het plaatje die de beheerder eventueel zelf koos.
+    'sleutel' is de originele naam, 'aangepast' zegt of de beheerder er iets aan veranderde."""
+    eigen = {r["naam"]: r for r in _lees(db_path, "SELECT naam, nieuwe_naam, tekst, foto FROM oefening_aanpassingen")}
+    uit = []
+    for e in klimmen.OEFENINGEN:
+        o = eigen.get(e["naam"])
+        uit.append({**e, "sleutel": e["naam"], "aangepast": bool(o)} if not o else
+                   {**e, "sleutel": e["naam"], "aangepast": True, "naam": o["nieuwe_naam"] or e["naam"],
+                    "uitleg": [x for x in o["tekst"].splitlines() if x.strip()] if o["tekst"] is not None else e["uitleg"],
+                    "fotos": [foto_url(o["foto"])] if o["foto"] else e["fotos"]})
+    return uit
+
+
+def alle(db_path):
+    return klim(db_path) + extra(db_path)
+
+
+def namen(db_path):
+    return [e["naam"] for e in alle(db_path)]
 
 
 def chips(db_path):
-    return []  # er is nog maar een groep: Fingers
+    """Categorie-tabs; alleen als de beheerder iets heeft toegevoegd, anders is er alleen Fingers."""
+    cats = categorieen(db_path)
+    if not cats and not extra(db_path):
+        return []
+    return [["", "Alles"], ["klimmen", FINGERS]] + [[f"c{c['id']}", c["naam"]] for c in cats]
 
 
-def zoek(db_path, filter_, tekst, pagina, bewaard=None, arm="2", per_pagina=30):
+def groepen(db_path):
+    """[(groepsnaam, [namen])] voor de keuzelijst van het trainingsformulier."""
+    uit = [(FINGERS, [e["naam"] for e in klimmen.OEFENINGEN])]
+    namen_per_cat = {c["id"]: (c["naam"], []) for c in categorieen(db_path)}
+    overig = []
+    for e in extra(db_path):
+        (namen_per_cat[e["categorie"]][1] if e["categorie"] in namen_per_cat else overig).append(e["naam"])
+    uit += [(n, sorted(items)) for n, items in namen_per_cat.values() if items]
+    return uit + ([("Overig", sorted(overig))] if overig else [])
+
+
+def zoek(db_path, filter_, tekst, pagina, bewaard=None, per_pagina=30):
     """bewaard: naam -> {basis, eigen} van dit account, nieuwste eerst."""
     bewaard = bewaard or {}
+    lijst = alle(db_path)
     if filter_ == "bewaard":
-        bekend = {e["naam"]: e for e in klimmen.OEFENINGEN}
+        bekend = {e["naam"]: e for e in lijst}
         lijst = [{**(bekend.get(r["basis"]) or {"info": "Eigen oefening", "fotos": [], "uitleg": [], "stretch": False}),
                   "naam": n, "basis": r["basis"]}
-                 for n, r in bewaard.items() if not klimmen.vervallen(r["basis"])]
-    else:
-        lijst = [e for e in klimmen.OEFENINGEN if e["arm"] in ("", arm)]
+                 for n, r in bewaard.items() if r["basis"] in bekend or not klimmen.vervallen(r["basis"])]
+    elif filter_ == "klimmen":
+        lijst = [e for e in lijst if e["spier"] == "klimmen"]
+    elif filter_:
+        lijst = [e for e in lijst if e["spier"] == filter_]
     woorden = tekst.lower().split()
     gevonden = [e for e in lijst if all(w in e["naam"].lower() for w in woorden)]
     return {"items": [{**e, "bewaard": e["naam"] in bewaard, "eigen": bewaard.get(e["naam"], {}).get("eigen")}
@@ -25,9 +99,9 @@ def zoek(db_path, filter_, tekst, pagina, bewaard=None, arm="2", per_pagina=30):
 
 
 def vind(db_path, naam):
-    """Een door de AI genoemde klimoefening; alles anders is een eigen oefening (naam blijft zoals die is)."""
-    naam = " ".join(str(naam).split())[:80]
-    for e in klimmen.OEFENINGEN:
+    """Een door de AI genoemde oefening uit de lijst; alles anders is een eigen oefening (naam blijft zoals die is)."""
+    naam = klimmen.nieuwe_naam(" ".join(str(naam).split())[:80])
+    for e in alle(db_path):
         if e["naam"].lower() == naam.lower():
             return e["naam"]
     return naam

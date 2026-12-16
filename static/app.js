@@ -13,6 +13,31 @@ if (menu) {
 document.querySelectorAll('form[data-confirm]').forEach(f =>
   f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
 
+document.querySelectorAll('button[data-confirm]').forEach(b =>
+  b.addEventListener('click', e => { if (!confirm(b.dataset.confirm)) e.preventDefault(); }));
+
+// beheerder: een oefening kiezen vult naam, tekst en plaatje meteen in
+if ($('#oef-form')) {
+  let items = [];
+  try { items = JSON.parse($('#oef-data').textContent); } catch {}
+  const form = $('#oef-form');
+  const show = () => {
+    const item = items.find(i => i.waarde === $('#oef-kies').value);
+    $('#oef-naam').value = item ? item.naam : '';
+    $('#oef-tekst').value = item ? item.tekst : '';
+    if ($('#oef-cat')) $('#oef-cat').value = item ? item.categorie : '';
+    if ($('#oef-cat-rij')) $('#oef-cat-rij').hidden = !!item && item.groep === 'Fingers';
+    $('#oef-foto').value = '';
+    $('#oef-img').src = item && item.foto ? item.foto : '';
+    $('#oef-plaatje').hidden = !(item && item.foto);
+    $('#oef-foto-wis').hidden = !(item && item.foto);
+    $('#oef-terug').hidden = !(item && item.groep === 'Fingers' && item.aangepast);
+    $('#oef-weg').hidden = !(item && item.groep === 'Toegevoegd');
+  };
+  $('#oef-kies').addEventListener('change', show);
+  show();
+}
+
 // fasepagina: de kleurstip volgt de keuze
 document.querySelectorAll('.fase-rij select').forEach(sel => sel.addEventListener('change', () => {
   const row = sel.closest('.fase-rij');
@@ -32,7 +57,7 @@ if ($('#set-tabs')) {
   tabs.forEach(t => t.addEventListener('click', () => open(t.dataset.tab)));
   let last = '';
   try { last = sessionStorage.getItem('kd-tab'); } catch {}
-  open(last);
+  open(new URLSearchParams(location.search).get('tab') || last);
 }
 
 if (agenda) {

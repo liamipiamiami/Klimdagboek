@@ -157,6 +157,58 @@
     <button class="wide">Website nu bijwerken</button>
     <p class="muted">Er wordt eerst een kopie van de code en database gemaakt.</p>
   </form>
+
+  <h3 class="label">Oefeningen</h3>
+  <form class="group" id="oef-form" method="post" action="{{ url_for('save_exercise') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Oefening
+      <select name="oefening" id="oef-kies">
+        <option value="nieuw">+ Nieuwe oefening</option>
+        {% for groep in ['Toegevoegd', 'Fingers'] %}{% if oef['items']|selectattr('groep', 'equalto', groep)|list %}
+        <optgroup label="{{ groep }}">
+          {% for i in oef['items'] if i.groep == groep %}<option value="{{ i.waarde }}">{{ i.naam }}{% if i.aangepast %} ✓{% endif %}</option>{% endfor %}
+        </optgroup>{% endif %}{% endfor %}
+      </select>
+    </label>
+    <div class="oef-plaatje" id="oef-plaatje" hidden><img alt="" id="oef-img"></div>
+    <label>Naam <input type="text" name="naam" id="oef-naam" maxlength="80" required></label>
+    <label>Tekst <small class="muted">een stap per regel</small>
+      <textarea name="tekst" id="oef-tekst" rows="5" maxlength="4000"></textarea>
+    </label>
+    {% if oef.categorieen %}
+    <label id="oef-cat-rij">Categorie
+      <select name="categorie" id="oef-cat">
+        <option value="">Geen (alleen bij Alles)</option>
+        {% for c in oef.categorieen %}<option value="{{ c.id }}">{{ c.naam }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Plaatje <input type="file" name="foto" id="oef-foto" accept="image/jpeg,image/png,image/webp"></label>
+    <button class="wide">Bewaar</button>
+    <div class="oef-acties">
+      <button class="link" name="actie" value="foto-wissen" id="oef-foto-wis" formnovalidate hidden>Plaatje wissen</button>
+      <button class="link" name="actie" value="terugzetten" id="oef-terug" formnovalidate hidden data-confirm="Deze oefening terugzetten naar de standaard?">Standaard terugzetten</button>
+      <button class="link error" name="actie" value="verwijder" id="oef-weg" formnovalidate hidden data-confirm="Deze oefening verwijderen?">Verwijderen</button>
+    </div>
+    <p class="muted">Sets, reps en rust kies je zelf bij het toevoegen aan Mijn oefeningen. ✓ = aangepast.</p>
+  </form>
+  <script type="application/json" id="oef-data">{{ oef['items']|tojson }}</script>
+
+  <h3 class="label">Categorieën</h3>
+  <div class="group beheer">
+    <p class="muted">Fingers is er altijd. Met eigen categorieën, zoals Strength, krijgt de zoeklijst tabs.</p>
+    {% for c in oef.categorieen %}
+    <form class="line" method="post" action="{{ url_for('delete_exercise_category', cat_id=c.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <span>{{ c.naam }}</span><button class="link error" data-confirm="Categorie {{ c.naam }} verwijderen?">Verwijderen</button>
+    </form>
+    {% endfor %}
+    <form class="line" method="post" action="{{ url_for('add_exercise_category') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="text" name="naam" maxlength="30" placeholder="Nieuwe categorie" aria-label="Nieuwe categorie" required>
+      <button class="link">Toevoegen</button>
+    </form>
+  </div>
   </section>
   {% endif %}
 </div>

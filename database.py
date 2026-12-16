@@ -1,5 +1,5 @@
 """Databaseschema, ook gebruikt door het accountscript. Oude gegevens gaan naar het eerste account."""
-import json, os, sqlite3
+import json, os, re, sqlite3
 
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
@@ -43,6 +43,28 @@ def init(db_path):
             gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
             PRIMARY KEY (gebruiker, week))""")
         conn.execute("UPDATE weekfases SET fase='volume' WHERE fase='power'")  # fase Power heet nu Volume
+        conn.execute("""CREATE TABLE IF NOT EXISTS oefening_categorieen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS oefeningen_extra (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE, categorie INTEGER,
+            info TEXT, uitleg TEXT, foto TEXT, modus TEXT NOT NULL DEFAULT 'reps', sets INTEGER NOT NULL DEFAULT 3,
+            doel INTEGER NOT NULL DEFAULT 8, rust INTEGER NOT NULL DEFAULT 90, stretch INTEGER NOT NULL DEFAULT 0)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS oefening_fotos (naam TEXT PRIMARY KEY, foto TEXT NOT NULL)""")
+        # wat de beheerder aan een ingebouwde oefening veranderde: naam, tekst en plaatje (naam = de originele naam)
+        conn.execute("""CREATE TABLE IF NOT EXISTS oefening_aanpassingen (
+            naam TEXT PRIMARY KEY, nieuwe_naam TEXT, tekst TEXT, foto TEXT)""")
+        conn.execute("INSERT OR IGNORE INTO oefening_aanpassingen (naam, foto) SELECT naam, foto FROM oefening_fotos")
+        conn.execute("DELETE FROM oefening_fotos")
+        # de keuze tussen een en twee armen bestaat niet meer: bewaarde grepen krijgen de naam zonder dat label
+        arm_label = re.compile(r" · (2 armen|1 arm)$")
+        for rij in conn.execute("SELECT rowid, gebruiker, naam, basis FROM bewaard").fetchall():
+            nieuw = arm_label.sub("", rij[2])
+            if nieuw == rij[2]:
+                continue
+            if conn.execute("SELECT 1 FROM bewaard WHERE gebruiker=? AND naam=?", (rij[1], nieuw)).fetchone():
+                conn.execute("DELETE FROM bewaard WHERE rowid=?", (rij[0],))
+            else:
+                conn.execute("UPDATE bewaard SET naam=?, basis=? WHERE rowid=?", (nieuw, arm_label.sub("", rij[3] or rij[2]), rij[0]))
         conn.execute("""CREATE TABLE IF NOT EXISTS fasenamen (
             gebruiker INTEGER NOT NULL, fase TEXT NOT NULL, naam TEXT NOT NULL,
             PRIMARY KEY (gebruiker, fase))""")

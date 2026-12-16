@@ -1,10 +1,10 @@
 """Keuzelijst voor het logformulier en een workoutregel als tekst."""
-import klimmen
+import bibliotheek
 
 
 def groepen(db_path):
     """[(groepsnaam, [oefeningen])] voor de keuzelijst."""
-    return [("Fingers", [e["naam"] for e in klimmen.OEFENINGEN])]
+    return bibliotheek.groepen(db_path)
 
 
 def tekst(s):

@@ -330,6 +330,9 @@ if ($('#sessie')) {
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
       const done = totals(run);
+      // de tijd die je nu aan een onderdeel geeft: sinds de vorige afvinking (of de start)
+      const since = run.marks?.length ? run.marks[run.marks.length - 1][1] : run.start;
+      $('#paneel-tijden').textContent = `${Math.max(0, Math.round((Date.now() - since) / 60000))} min te verdelen`;
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);

@@ -4,6 +4,7 @@ import re
 
 FOTO_NAAM = re.compile(r"[0-9a-f]{16}\.jpg")
 MAX_SETS = 20
+MAX_OEFENINGEN = 30
 MAX_ROUTINES = 50
 
 
@@ -14,29 +15,35 @@ def _getal(waarde, laag, hoog, float_=False):
     return getal
 
 
-def lees_sets(raw, modus):
-    """De sets uit het formulier controleren; ValueError als er iets niet klopt."""
-    if modus not in ("reps", "tijd"):
-        raise ValueError("modus")
+def lees_sets(raw):
+    """De oefeningen uit het formulier controleren; ValueError als er iets niet klopt."""
     data = json.loads(raw)
-    if not isinstance(data, list) or not 1 <= len(data) <= MAX_SETS:
-        raise ValueError("sets")
-    hoogste = 7200 if modus == "tijd" else 1000
+    if not isinstance(data, list) or not 1 <= len(data) <= MAX_OEFENINGEN:
+        raise ValueError("oefeningen")
     uit = []
     for s in data:
+        modus = s.get("modus")
+        if modus not in ("reps", "tijd"):
+            raise ValueError("modus")
+        naam = " ".join(str(s["naam"]).split())[:80]
+        if not naam:
+            raise ValueError("naam")
         kg = s.get("kg")
-        foto = s.get("foto")
-        if foto is not None and not (isinstance(foto, str) and FOTO_NAAM.fullmatch(foto)):
-            raise ValueError("foto")
-        uit.append({"doel": _getal(s["doel"], 1, hoogste), "rust": _getal(s.get("rust", 0), 0, 900),
-                    "kg": _getal(kg, -200, 500, True) if kg not in (None, "") else None, "foto": foto})
+        uit.append({"naam": naam, "modus": modus, "sets": _getal(s.get("sets", 1), 1, MAX_SETS),
+                    "doel": _getal(s["doel"], 1, 7200 if modus == "tijd" else 1000), "rust": _getal(s.get("rust", 0), 0, 900),
+                    "kg": _getal(kg, -200, 500, True) if kg not in (None, "") else None})
     return uit
 
 
-def als_json(rij, foto_url):
-    """Een routine voor de browser; foto_url maakt van een bestandsnaam een adres."""
-    return {"id": rij["id"], "naam": rij["naam"], "modus": rij["modus"],
-            "sets": [{**s, "foto": foto_url(s["foto"]) if s.get("foto") else None} for s in json.loads(rij["sets"])]}
+def als_json(rij, fotos_voor, foto_url):
+    """Een routine voor de browser. Oude routines (een rij per set met eigen plaatje) worden omgezet naar oefeningen."""
+    uit = []
+    for i, s in enumerate(json.loads(rij["sets"]), 1):
+        oud = "naam" not in s
+        uit.append({"naam": s.get("naam") or f"{rij['naam']} set {i}", "modus": s.get("modus") or rij["modus"],
+                    "sets": s.get("sets", 1), "doel": s["doel"], "kg": s.get("kg"), "rust": s.get("rust", 0),
+                    "fotos": [foto_url(s["foto"])] if oud and s.get("foto") else fotos_voor(s["naam"]) if not oud else []})
+    return {"id": rij["id"], "naam": rij["naam"], "oefeningen": uit}
 
 
 def fotos(sets_json):

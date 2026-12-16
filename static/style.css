@@ -706,3 +706,11 @@ textarea{width:100%;font:inherit}
 .wo-bar button:not(.tekstknop):active{transform:scale(.9);background:color-mix(in srgb,var(--text) 24%,transparent)}
 .wo-bar button svg{width:26px;height:26px}
 .rt-set .plan-fields{grid-template-columns:repeat(3,1fr)}
+
+/* routine: oefeningen achter elkaar */
+.rt-set .plan-fields{grid-template-columns:repeat(2,1fr)}
+.rt-set .rt-kop>span:first-child{display:flex;align-items:center;gap:10px;min-width:0}
+.rt-set .rt-kop b{overflow-wrap:anywhere}
+.rt-set .thumb,.rt-set .rt-icoon{width:44px;height:44px;font-size:1.05rem}
+.rt-x:disabled{opacity:.3}
+.rt-kies{min-height:48px}

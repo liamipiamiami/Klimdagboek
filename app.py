@@ -1096,8 +1096,11 @@ def routine_rows():
 
 
 def routine_list():
+    bekend = {e["naam"].lower(): e["fotos"] for e in bibliotheek.alle(DB_PATH)}
+    basis = {n.lower(): r["basis"].lower() for n, r in saved_rows().items()}
+    fotos_voor = lambda naam: bekend.get(naam.lower()) or bekend.get(basis.get(naam.lower(), "")) or []
     to_url = lambda name: url_for("exercise_photo", name=name)
-    return {"routines": [routines.als_json(r, to_url) for r in routine_rows()]}
+    return {"routines": [routines.als_json(r, fotos_voor, to_url) for r in routine_rows()]}
 
 
 @app.get("/routines/lijst")
@@ -1107,14 +1110,13 @@ def routine_overview():
 
 @app.post("/routines/opslaan")
 def routine_save():
-    """Een routine maken of aanpassen; nieuwe plaatjes komen mee als foto_0, foto_1, ..."""
+    """Een routine maken of aanpassen: een reeks oefeningen met per oefening reps of tijd, sets, gewicht en rust."""
     name = " ".join(request.form.get("naam", "").split())[:60]
-    kind = request.form.get("modus", "reps")
     rid = request.form.get("id", "")
     try:
-        sets = routines.lees_sets(request.form.get("sets", ""), kind)
+        items = routines.lees_sets(request.form.get("oefeningen", ""))
     except (ValueError, TypeError, KeyError, AttributeError):
-        return {"fout": "Controleer de sets: reps of tijd, gewicht en rust."}, 400
+        return {"fout": "Controleer de oefeningen: reps of tijd, sets, gewicht en rust."}, 400
     if not name:
         return {"fout": "Geef de routine een naam."}, 400
     old = None
@@ -1127,25 +1129,12 @@ def routine_save():
     if db().execute("SELECT 1 FROM routines WHERE gebruiker=? AND naam=? AND id IS NOT ?", (uid(), name, old["id"] if old else None)).fetchone():
         return {"fout": "Je hebt al een routine met die naam."}, 400
     old_photos = routines.fotos(old["sets"]) if old else set()
-    fresh = []
-    for i, one in enumerate(sets):
-        upload = request.files.get(f"foto_{i}")
-        if upload and upload.filename:
-            photo = bewaar_foto(upload)
-            if not photo:
-                for gone in fresh:
-                    verwijder_foto(gone)
-                return {"fout": f"Het plaatje van set {i + 1} kon ik niet lezen. Kies een JPG, PNG of WEBP."}, 400
-            one["foto"] = photo
-            fresh.append(photo)
-        elif one["foto"] not in old_photos:
-            one["foto"] = None  # alleen plaatjes van deze routine zelf mogen blijven staan
     if old:
-        db().execute("UPDATE routines SET naam=?, modus=?, sets=? WHERE id=?", (name, kind, json.dumps(sets), old["id"]))
+        db().execute("UPDATE routines SET naam=?, modus='reps', sets=? WHERE id=?", (name, json.dumps(items), old["id"]))
     else:
-        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (?,?,?,?)", (uid(), name, kind, json.dumps(sets)))
+        db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (?,?,?,?)", (uid(), name, "reps", json.dumps(items)))
     db().commit()
-    for gone in old_photos - {one["foto"] for one in sets}:
+    for gone in old_photos:  # plaatjes van een oude routine-opzet zijn niet meer nodig
         verwijder_foto(gone)
     return routine_list()
 

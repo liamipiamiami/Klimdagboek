@@ -324,7 +324,7 @@ def month_data(year, month, per_day, fasen=None):
         trained = any(r["type"] != "Rust" for r in rows)
         level = min(8, max(1, int(minutes / 60 + 0.5))) if minutes else 1 if trained else 0
         days.append({"date": d, "level": level, "logged": d.isoformat() in per_day, "minutes": minutes,
-                     "fase": fasen.get(fases.maandag(d).isoformat())})
+                     "fase": fasen.get(d.isoformat())})
     return [days[i:i + 7] for i in range(0, len(days), 7)]
 
 
@@ -584,31 +584,19 @@ def fases_page():
     if request.method == "POST":
         action = request.form.get("actie", "")
         if request.form.get("wis") == "1":
-            db().execute("DELETE FROM weekfases WHERE gebruiker=?", (uid(),))
+            db().execute("DELETE FROM dagfases WHERE gebruiker=?", (uid(),))
         elif action in ("nieuw", "weg"):
             first, last = parse_date(request.form.get("van")), parse_date(request.form.get("tot"))
             phase = request.form.get("fase") if action == "nieuw" else None
             if not first or not last or last < first or (last - first).days > 7 * fases.MAX_WEKEN \
                     or (action == "nieuw" and phase not in fases.FASEN):
                 return redirect(url_for("fases_page", fout=1))
-            weeks, w = {}, fases.maandag(first)
-            while w <= last:
-                weeks[w.isoformat()] = phase
-                w += timedelta(weeks=1)
-            fases.zetten(db(), uid(), weeks)
+            fases.dagen_zetten(db(), uid(), first, last, phase)  # precies de gekozen dagen
         db().commit()
         return redirect(url_for("fases_page", ok=1))
-    # opeenvolgende weken met dezelfde fase tonen als één periode
-    known = db().execute("SELECT week, fase FROM weekfases WHERE gebruiker=? ORDER BY week", (uid(),)).fetchall()
-    periods = []
-    for r in known:
-        if r["fase"] not in fases.FASEN:
-            continue
-        start = date.fromisoformat(r["week"])
-        if periods and periods[-1]["fase"] == r["fase"] and periods[-1]["eind"] + timedelta(days=1) == start:
-            periods[-1]["eind"] = start + timedelta(days=6)
-        else:
-            periods.append({"fase": r["fase"], "start": start, "eind": start + timedelta(days=6)})
+    # opeenvolgende dagen met dezelfde fase tonen als één periode
+    known = db().execute("SELECT dag, fase FROM dagfases WHERE gebruiker=?", (uid(),)).fetchall()
+    periods = fases.perioden({r["dag"]: r["fase"] for r in known if r["fase"] in fases.FASEN})
     for p in periods:
         p["label"] = f"{p['start'].day} {MAANDEN[p['start'].month - 1][:3]} – {p['eind'].day} {MAANDEN[p['eind'].month - 1][:3]} {p['eind'].year}"
         p["nu"] = p["start"] <= today <= p["eind"]

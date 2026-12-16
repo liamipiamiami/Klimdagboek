@@ -71,26 +71,44 @@ def maandag(d):
 
 
 def laden(conn, user, eerste, laatste):
-    """{maandag (iso): fase} voor de weken waarin eerste t/m laatste vallen."""
-    rows = conn.execute("SELECT week, fase FROM weekfases WHERE gebruiker=? AND week BETWEEN ? AND ?",
-                        (user, maandag(eerste).isoformat(), laatste.isoformat())).fetchall()
+    """{dag (iso): fase} van eerste t/m laatste."""
+    rows = conn.execute("SELECT dag, fase FROM dagfases WHERE gebruiker=? AND dag BETWEEN ? AND ?",
+                        (user, eerste.isoformat(), laatste.isoformat())).fetchall()
     return {r[0]: r[1] for r in rows if r[1] in FASEN}
 
 
+def dagen_zetten(conn, user, eerste, laatste, fase):
+    """Elke dag van eerste t/m laatste krijgt de fase (None haalt hem weg). Geen commit."""
+    dagen = [(eerste + timedelta(days=i)).isoformat() for i in range((laatste - eerste).days + 1)]
+    conn.executemany("DELETE FROM dagfases WHERE gebruiker=? AND dag=?", [(user, d) for d in dagen])
+    if fase in FASEN:
+        conn.executemany("INSERT INTO dagfases (gebruiker, dag, fase) VALUES (?,?,?)", [(user, d, fase) for d in dagen])
+
+
 def zetten(conn, user, weken):
-    """weken: {maandag (iso): fase of None}. Geen commit."""
+    """weken: {maandag (iso): fase of None}; elke week is zeven dagen. Geen commit."""
     for week, fase in weken.items():
-        if fase in FASEN:
-            conn.execute("INSERT OR REPLACE INTO weekfases (gebruiker, week, fase) VALUES (?,?,?)", (user, week, fase))
+        start = date.fromisoformat(week)
+        dagen_zetten(conn, user, start, start + timedelta(days=6), fase)
+
+
+def perioden(dagen):
+    """Opeenvolgende dagen met dezelfde fase als [{fase, start, eind}]; dagen is {iso: fase}."""
+    uit = []
+    for dag in sorted(dagen):
+        d = date.fromisoformat(dag)
+        if uit and uit[-1]["fase"] == dagen[dag] and uit[-1]["eind"] + timedelta(days=1) == d:
+            uit[-1]["eind"] = d
         else:
-            conn.execute("DELETE FROM weekfases WHERE gebruiker=? AND week=?", (user, week))
+            uit.append({"fase": dagen[dag], "start": d, "eind": d})
+    return uit
 
 
 def prompt(conn, user, vandaag, dagnamen, klimnamen, bewaard):
     huidig = maandag(vandaag)
-    bekend = laden(conn, user, huidig - timedelta(weeks=2), huidig + timedelta(weeks=MAX_WEKEN))
+    bekend = laden(conn, user, huidig - timedelta(weeks=2), huidig + timedelta(weeks=MAX_WEKEN))  # per dag
     mijn = namen(conn, user)
-    fases = ", ".join(f"{w}: {f}" for w, f in sorted(bekend.items())[:40]) or "geen"
+    fases = ", ".join(f"{p['start']} t/m {p['eind']}: {p['fase']}" for p in perioden(bekend)[:40]) or "geen"
     return PLANNER.format(namen=", ".join(f"{id} = {n[0]}" for id, n in mijn.items()), klim=", ".join(klimnamen), vandaag=vandaag.isoformat(), dag=dagnamen[vandaag.weekday()],
                           fases=fases, bewaard=", ".join(bewaard[:30]) or "geen")
 

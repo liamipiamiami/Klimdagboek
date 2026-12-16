@@ -209,3 +209,23 @@ class RoutineInAgendaTests(MyRoutineRouteTests):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0][1:3], (1, "Mijn routine"))
             self.assertEqual(len(json.loads(conn.execute("SELECT sets FROM trainingen").fetchone()[0])), 2)
+
+
+class FaseDagenTests(MyRoutineRouteTests):
+    """Een fase geldt precies voor de gekozen dagen, niet voor hele weken."""
+
+    def test_fase_van_12_tot_20_januari(self):
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            conn.execute("DELETE FROM dagfases")
+        res = self.post("/fases", actie="nieuw", fase="kracht", van="2027-01-12", tot="2027-01-20")
+        self.assertEqual(res.status_code, 302)
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            days = [r[0] for r in conn.execute("SELECT dag FROM dagfases ORDER BY dag")]
+        self.assertEqual(days[0], "2027-01-12")
+        self.assertEqual(days[-1], "2027-01-20")
+        self.assertEqual(len(days), 9)
+        self.post("/fases", actie="weg", van="2027-01-15", tot="2027-01-16")
+        with sqlite3.connect(self.app_module.DB_PATH) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM dagfases").fetchone()[0], 7)
+        page = self.client.get("/fases").get_data(as_text=True)
+        self.assertIn("12 jan – 14 jan 2027", page)

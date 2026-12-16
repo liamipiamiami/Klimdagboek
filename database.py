@@ -1,5 +1,5 @@
 """Databaseschema, ook gebruikt door het accountscript. Oude gegevens gaan naar het eerste account."""
-import json, os, re, sqlite3
+import datetime, json, os, re, sqlite3
 
 KOLOMMEN = (("start_tijd", "TEXT"), ("eind_tijd", "TEXT"), ("slaap_van", "TEXT"), ("slaap_tot", "TEXT"),
             ("blokken", "TEXT"), ("cafeine", "INTEGER"), ("eten_voor", "TEXT"), ("eten_na", "TEXT"),
@@ -43,6 +43,19 @@ def init(db_path):
             gebruiker INTEGER NOT NULL, week TEXT NOT NULL, fase TEXT NOT NULL,
             PRIMARY KEY (gebruiker, week))""")
         conn.execute("UPDATE weekfases SET fase='volume' WHERE fase='power'")  # fase Power heet nu Volume
+        # fases per dag: bij de eerste keer worden de bestaande weken omgezet naar zeven dagen
+        nieuw = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='dagfases'").fetchone() is None
+        conn.execute("""CREATE TABLE IF NOT EXISTS dagfases (
+            gebruiker INTEGER NOT NULL, dag TEXT NOT NULL, fase TEXT NOT NULL,
+            PRIMARY KEY (gebruiker, dag))""")
+        if nieuw:
+            for gebruiker, week, fase in conn.execute("SELECT gebruiker, week, fase FROM weekfases").fetchall():
+                try:
+                    maandag = datetime.date.fromisoformat(week)
+                except ValueError:
+                    continue
+                conn.executemany("INSERT OR IGNORE INTO dagfases (gebruiker, dag, fase) VALUES (?,?,?)",
+                                 [(gebruiker, (maandag + datetime.timedelta(days=i)).isoformat(), fase) for i in range(7)])
         conn.execute("""CREATE TABLE IF NOT EXISTS oefening_categorieen (
             id INTEGER PRIMARY KEY AUTOINCREMENT, naam TEXT NOT NULL UNIQUE COLLATE NOCASE)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS oefeningen_extra (

@@ -1,15 +1,10 @@
-"""Keuzelijst voor het logformulier (uit free-exercise-db) en een workoutregel als tekst."""
-import bibliotheek
+"""Keuzelijst voor het logformulier en een workoutregel als tekst."""
 import klimmen
 
 
 def groepen(db_path):
-    """[(groepsnaam, [oefeningen])] voor de keuzelijst; leeg als de bibliotheek nog niet geladen is."""
-    per_spier = {}
-    for e in bibliotheek._lijst(db_path):
-        groep = "Stretches" if e["stretch"] else bibliotheek.SPIEREN.get(e["spier"], "Overig")
-        per_spier.setdefault(groep, []).append(e["naam"])
-    return [("Klimmen", [e["naam"] for e in klimmen.OEFENINGEN])] + [(g, sorted(set(n))) for g, n in sorted(per_spier.items())]
+    """[(groepsnaam, [oefeningen])] voor de keuzelijst."""
+    return [("Fingers", [e["naam"] for e in klimmen.OEFENINGEN])]
 
 
 def tekst(s):

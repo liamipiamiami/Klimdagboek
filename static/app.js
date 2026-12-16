@@ -489,7 +489,7 @@ if ($('#coach') && $('#weeks')) {
       if (data) {
         answer = data.antwoord;
         fill(reply, answer || data.fout || 'Onbekende fout. Probeer opnieuw.');
-        // wat de coach in je agenda of bij Bewaard heeft gezet
+        // wat de coach in je agenda of bij Mijn oefeningen heeft gezet
         if (answer && Array.isArray(data.acties) && data.acties.length) {
           const box = document.createElement('div');
           box.className = 'acties';

@@ -99,9 +99,6 @@ def guard():
 @app.after_request
 def headers(resp):
     policy = "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
-    if request.endpoint == "workout_page":
-        # de foto's bij de oefeningen staan op GitHub
-        policy += "; img-src 'self' https://raw.githubusercontent.com"
     resp.headers["Content-Security-Policy"] = policy
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
@@ -504,11 +501,11 @@ def workout_bookmark():
 
 @app.get("/workouts/oefeningen")
 def workout_exercises():
-    chosen = request.args.get("spier", "stretch")[:40]
+    chosen = request.args.get("spier", "klimmen")[:40]
     query = request.args.get("q", "").strip()[:60]
     page = min(500, max(1, request.args.get("pagina", 1, type=int)))
     arm = "1" if request.args.get("arm") == "1" else "2"
-    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_rows(), arm)  # eerst: haalt de lijst zo nodig op
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_rows(), arm)
     return {**found, "spieren": bibliotheek.chips(DB_PATH)}
 
 
@@ -793,7 +790,7 @@ def coach_ask():
     user, today = uid(), datetime.now(TZ).date()
     if kind == "coach":
         system += "\n\n" + fases.prompt(db(), user, today, DAGEN, [e["naam"] for e in klimmen.OEFENINGEN],
-                                       list(saved_rows()), bibliotheek.stretchnamen(DB_PATH))
+                                       list(saved_rows()))
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
     result = queue.Queue()

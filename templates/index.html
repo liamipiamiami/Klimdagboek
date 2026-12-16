@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "iconen.html" import icon %}
+{% block slot %}{{ 2 if show_form else 1 }}{% endblock %}
 {% block attrs %}class="{{ 'open' if show_form }}" data-focus="m{{ focus }}"{% endblock %}
 {% block body %}
 <details class="pmenu">

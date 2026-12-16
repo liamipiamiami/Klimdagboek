@@ -22,6 +22,20 @@
   };
   setInterval(showSession, 1000);
   showSession();
+  // routines en oefeningen naast elkaar: veeg naar links of rechts (of tik op een tab)
+  const pager = el('wo-pager'), tabs = [...root.querySelectorAll('#wo-tabs [role=tab]')], panels = [...pager.children];
+  let settle = 0;
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' })));
+  pager.addEventListener('scroll', () => {
+    const p = pager.scrollLeft / Math.max(1, pager.clientWidth);
+    el('wo-tabs').style.setProperty('--p', p.toFixed(3));
+    tabs.forEach((tab, i) => tab.setAttribute('aria-selected', String(Math.round(p) === i)));
+    panels.forEach(panel => panel.classList.remove('weg'));
+    clearTimeout(settle);
+    // het paneel dat uit beeld is, neemt geen hoogte meer in
+    settle = setTimeout(() => panels.forEach((panel, i) => panel.classList.toggle('weg', Math.round(p) !== i)), 150);
+  }, { passive: true });
+  panels.forEach((panel, i) => panel.classList.toggle('weg', i !== 0));
   let nextRoutine = '';  // naam van de routine die net is gestart
   let plan = [];        // gekozen oefeningen voor de start
   let state = null;     // lopende workout

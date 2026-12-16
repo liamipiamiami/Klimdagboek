@@ -3,7 +3,7 @@
 {% block body %}
 <div class="ai wo" id="wo" data-user="{{ g.user.id }}">
   <div class="top" id="wo-top">
-    <a href="{{ url_for('index', dicht=1) }}">&lsaquo; Agenda</a>
+    <a href="{{ url_for('index', dicht=1) }}" data-slide="rechts">&lsaquo; Agenda</a>
     <h2>Workouts</h2>
     <a id="wo-sessie" href="{{ url_for('index', dicht=1) }}" hidden aria-label="Lopende sessie"></a>
   </div>
@@ -14,20 +14,27 @@
       <div class="rij"><button type="button" id="wo-go-on">Ga verder</button><button type="button" class="ghost" id="wo-drop">Sluiten</button></div>
     </div>
 
-    <h2 class="kop kop-titel">Routines</h2>
-    <div id="wo-routines-mijn" data-csrf="{{ csrf_token() }}"></div>
-    <button type="button" class="tekstknop" id="wo-routine-open">Routines toevoegen</button>
-
-    <div id="wo-compose">
-      <div id="wo-list"></div>
-      <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
-      <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
+    <div class="wo-tabs" id="wo-tabs" role="tablist">
+      <i class="wo-streep" aria-hidden="true"></i>
+      <button type="button" role="tab" aria-selected="true" aria-controls="wo-pan-routines">Routines</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="wo-pan-oefeningen">Oefeningen</button>
     </div>
-
-    <h2 class="kop kop-titel">Mijn oefeningen</h2>
-    <div id="wo-saved-list"></div>
-    <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
-    <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
+    <div class="wo-pager" id="wo-pager">
+      <div class="wo-paneel" id="wo-pan-routines" role="tabpanel">
+        <div id="wo-routines-mijn" data-csrf="{{ csrf_token() }}"></div>
+        <button type="button" class="tekstknop" id="wo-routine-open">Routines toevoegen</button>
+      </div>
+      <div class="wo-paneel" id="wo-pan-oefeningen" role="tabpanel">
+        <div id="wo-compose">
+          <div id="wo-list"></div>
+          <label class="soort" id="wo-soort-row" hidden>Soort <select id="wo-soort">{% for s in soorten %}<option>{{ s }}</option>{% endfor %}</select></label>
+          <button type="button" class="wide big" id="wo-start" hidden>Start workout</button>
+        </div>
+        <div id="wo-saved-list"></div>
+        <p class="muted center" id="wo-saved-status" role="status">Laden…</p>
+        <button type="button" class="tekstknop" id="wo-browse-open">Oefeningen toevoegen</button>
+      </div>
+    </div>
   </section>
 
   <section id="wo-routine-browse" hidden>

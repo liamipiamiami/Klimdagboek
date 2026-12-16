@@ -18,9 +18,9 @@
 
 <div id="agenda">{% include "maanden.html" %}</div>
 
-<a class="fab fab-work glass" href="{{ url_for('workout_page') }}" aria-label="Workouts">{{ icon('dumbbell') }}</a>
+<a class="fab fab-work glass" href="{{ url_for('workout_page') }}" data-slide="links" aria-label="Workouts">{{ icon('dumbbell') }}</a>
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
-<a class="fab" href="{{ url_for('index', dag=today) }}" aria-label="Training loggen">+</a>
+<a class="fab" href="{{ url_for('index', dag=today) }}" data-slide="rechts" aria-label="Training loggen">+</a>
 <button type="button" id="sessie" class="sessie-knop" data-user="{{ g.user.id }}"><i class="stip"></i><span>Start sessie</span></button>
 <div id="paneel" class="paneel" hidden>
   <div class="kaart" role="dialog" aria-label="Sessie">

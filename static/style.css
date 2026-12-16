@@ -747,3 +747,32 @@ textarea{width:100%;font:inherit}
 .rt-set .rt-naam:focus{background:var(--field)}
 .paneel .kop{display:flex;justify-content:center;text-align:center}
 .paneel .kop span{width:100%;text-align:center}
+
+/* ---------- tabs die je kunt wegvegen ---------- */
+.wo-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:14px auto 6px;max-width:340px;padding:4px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
+.wo-tabs button{position:relative;z-index:1;min-height:38px;background:none;box-shadow:none;color:var(--muted);font-weight:600;font-size:.95rem;transition:color .2s}
+.wo-tabs button[aria-selected=true]{color:#fff}
+.wo-streep{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;transform:translateX(calc(var(--p,0) * 100%));
+  background:linear-gradient(160deg,rgba(255,255,255,.3),transparent 55%),var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px var(--glow)}
+.wo-pager{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -12px}
+.wo-pager::-webkit-scrollbar{display:none}
+.wo-paneel{flex:0 0 100%;box-sizing:border-box;padding:0 12px;scroll-snap-align:start;scroll-snap-stop:always}
+.wo-paneel.weg{max-height:0;overflow:hidden}
+
+/* ---------- pagina's schuiven in en uit ---------- */
+@keyframes in-links{from{transform:translateX(-100%);opacity:.5}to{transform:none;opacity:1}}
+@keyframes in-rechts{from{transform:translateX(100%);opacity:.5}to{transform:none;opacity:1}}
+@keyframes uit-links{to{transform:translateX(35%);opacity:0}}
+@keyframes uit-rechts{to{transform:translateX(-35%);opacity:0}}
+.in-links,.in-rechts,.uit-links,.uit-rechts{overflow-x:hidden}
+.in-links body{animation:in-links .38s cubic-bezier(.2,.85,.25,1)}
+.in-rechts body{animation:in-rechts .38s cubic-bezier(.2,.85,.25,1)}
+.uit-links body{animation:uit-links .18s ease-in forwards}
+.uit-rechts body{animation:uit-rechts .18s ease-in forwards}
+@media (prefers-reduced-motion:reduce){.in-links body,.in-rechts body{animation:none}}
+
+/* de knoppen op de agenda zitten vast aan de rand van het scherm */
+.fab-work{left:0;border-left:0;border-radius:0 999px 999px 0;width:60px;padding-right:4px;box-sizing:border-box}
+.fab:not(.fab-work){right:0;border-right:0;border-radius:999px 0 0 999px;width:60px;padding-left:4px;box-sizing:border-box}

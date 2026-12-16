@@ -809,8 +809,6 @@ textarea{width:100%;font:inherit}
 body,.sheet{background-image:var(--canvas);background-color:var(--bg);background-size:300vw 100%;background-repeat:no-repeat;
   background-attachment:fixed;background-position:calc(var(--slot,1) * -100vw) 0}
 
-/* knoppen op de agenda lager; de agenda is niet meer te zien boven de bovenste strook */
+/* knoppen op de agenda lager */
 .fab,.sessie-knop{bottom:calc(6px + env(safe-area-inset-bottom))}
 .paneel{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-body:has(#agenda)::before{background-image:var(--canvas);background-color:var(--bg);background-size:300vw 100%;background-repeat:no-repeat;
-  background-attachment:fixed;background-position:calc(var(--slot,1) * -100vw) 0;pointer-events:auto}

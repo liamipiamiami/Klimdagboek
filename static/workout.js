@@ -522,7 +522,7 @@
   // ---------- live ----------
   const view = name => {
     ['pick', 'browse', 'routine-browse', 'live', 'end'].forEach(v => { el('wo-' + v).hidden = v !== name; });
-    el('wo-top').hidden = name === 'live' || name === 'browse' || name === 'routine-browse';
+    el('wo-top').hidden = name === 'live' || name === 'browse' || name === 'routine-browse' || name === 'end';
     scrollTo(0, 0);
   };
   const item = () => state.items[state.pos];

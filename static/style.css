@@ -430,8 +430,6 @@ body:has(#wo-top[hidden])::before{display:none}
 /* bewaren en klimoefeningen */
 button.ex-star{width:36px;height:40px;min-height:0;flex:none;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.45rem}
 button.ex-star.on{color:#56e88f}
-.chips.armen{margin:0 0 10px}
-.chips.armen button{flex:1;max-width:160px}
 img[src*="/klim-"]{object-fit:contain}
 
 /* per set instellen */
@@ -655,3 +653,10 @@ button.tekstknop.error{color:var(--err)}
 h2.kop-titel{font-size:1.35rem}
 .kop-titel{text-align:center;margin:18px 0 12px}
 h2.kop-titel{font-size:1.35rem}
+.vier{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.vier label{min-width:0}
+.beheer .line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.beheer .line input{flex:1}
+label.check{display:flex;align-items:center;gap:10px}
+label.check input{width:auto}
+textarea{width:100%;font:inherit}

@@ -127,7 +127,7 @@
   };
 
   // ---------- oefeningen bladeren ----------
-  let arm = '2', muscle = 'klimmen', query = '', page = 0, more = true, loading = false, round = 0;
+  let muscle = '', query = '', page = 0, more = true, loading = false, round = 0, chipsDrawn = false;
   const mark = (button, on) => {
     button.textContent = on ? '✓' : '+';
     button.classList.toggle('on', on);
@@ -302,7 +302,7 @@
     const mine = round;
     el('wo-status').textContent = 'Laden…';
     try {
-      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, arm, pagina: page + 1 }));
+      const res = await fetch('/workouts/oefeningen?' + new URLSearchParams({ spier: muscle, q: query, pagina: page + 1 }));
       if (res.redirected) return location.reload();
       const d = await res.json();
       if (!res.ok) throw new Error(d.fout);
@@ -310,8 +310,21 @@
       if (d.melding) throw new Error(d.melding);
       page++;
       more = d.meer;
+      if (!chipsDrawn && d.spieren) {  // categorie-tabs zodra de beheerder er heeft toegevoegd
+        chipsDrawn = true;
+        el('wo-muscles').hidden = !d.spieren.length;
+        el('wo-kop').hidden = d.spieren.length > 0;
+        el('wo-muscles').replaceChildren(...d.spieren.map(([id, name]) => {
+          const chip = make('button', { type: 'button', textContent: name, className: id === muscle ? 'on' : '' });
+          chip.addEventListener('click', () => {
+            muscle = id;
+            el('wo-muscles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
+            restart();
+          });
+          return chip;
+        }));
+      }
       el('wo-results').append(...d.items.map(ex => resultCard(ex)));
-      el('wo-arms').hidden = muscle !== 'klimmen';
       el('wo-status').textContent = el('wo-results').childElementCount ? ''
         : 'Niets gevonden.';
     } catch (error) {
@@ -351,11 +364,6 @@
     view('browse');
     restart();
   });
-  el('wo-arms').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-    arm = b.dataset.arm;
-    el('wo-arms').querySelectorAll('button').forEach(o => o.classList.toggle('on', o === b));
-    restart();
-  }));
   el('wo-browse-done').addEventListener('click', () => { openItem = null; drawPlan(); view('pick'); loadSaved(); });
 
   // ---------- geluid en scherm aan ----------

@@ -506,11 +506,10 @@ def workout_bookmark():
 
 @app.get("/workouts/oefeningen")
 def workout_exercises():
-    chosen = request.args.get("spier", "klimmen")[:40]
+    chosen = request.args.get("spier", "")[:40]
     query = request.args.get("q", "").strip()[:60]
     page = min(500, max(1, request.args.get("pagina", 1, type=int)))
-    arm = "1" if request.args.get("arm") == "1" else "2"
-    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_rows(), arm)
+    found = bibliotheek.zoek(DB_PATH, chosen, query, page, saved_rows())
     return {**found, "spieren": bibliotheek.chips(DB_PATH)}
 
 
@@ -794,7 +793,7 @@ def coach_ask():
     system = ai.system_prompt(settings, kind)
     user, today = uid(), datetime.now(TZ).date()
     if kind == "coach":
-        system += "\n\n" + fases.prompt(db(), user, today, DAGEN, [e["naam"] for e in klimmen.OEFENINGEN],
+        system += "\n\n" + fases.prompt(db(), user, today, DAGEN, bibliotheek.namen(DB_PATH),
                                        list(saved_rows()))
     stand = "high" if request.form.get("stand") == "grondig" else "low"
     messages = history + [{"role": "user", "content": question}]
@@ -997,7 +996,7 @@ def settings_page():
     except OSError:
         update_status = "Nog geen website-update aangevraagd."
     return render_template(
-        "instellingen.html", current_version=current_version, current_branch=current_branch, update_status=update_status,
+        "instellingen.html", oef=oefening_beheer() if g.user["beheerder"] else None, current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
         research_studies=ai.research_studies(settings),
         selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],
@@ -1034,6 +1033,166 @@ def set_theme():
 def admin_only():
     if not g.user["beheerder"]:
         abort(403, "Alleen de beheerder kan dit aanpassen.")
+
+
+# ---------- oefeningen beheren (alleen de beheerder) ----------
+FOTO_NAAM = re.compile(r"[0-9a-f]{16}\.jpg")
+
+
+def foto_map():
+    return os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "oefening-fotos")
+
+
+def oefening_beheer():
+    conn = db()
+    return {"categorieen": conn.execute("SELECT id, naam FROM oefening_categorieen ORDER BY naam").fetchall(),
+            "extra": conn.execute("SELECT e.id, e.naam, e.foto, c.naam AS cat FROM oefeningen_extra e "
+                                  "LEFT JOIN oefening_categorieen c ON c.id = e.categorie ORDER BY e.naam").fetchall(),
+            "klim": [e["naam"] for e in klimmen.OEFENINGEN],
+            "foto_klim": {r[0] for r in conn.execute("SELECT naam FROM oefening_fotos")}}
+
+
+def bewaar_foto(upload):
+    """Plaatje van de beheerder: nette JPEG van hooguit 900 px, zonder locatie of andere gegevens. None als het niet lukt."""
+    try:
+        image = Image.open(upload.stream, formats=["JPEG", "PNG", "WEBP", "MPO"])
+        image = ImageOps.exif_transpose(image).convert("RGB")
+        image.thumbnail((900, 900), Image.LANCZOS)
+    except Exception:
+        return None
+    name = secrets.token_hex(8) + ".jpg"
+    os.makedirs(foto_map(), mode=0o700, exist_ok=True)
+    image.save(os.path.join(foto_map(), name), "JPEG", quality=88)
+    return name
+
+
+def verwijder_foto(name):
+    """Het bestand weghalen als geen enkele oefening het nog gebruikt."""
+    if not name or not FOTO_NAAM.fullmatch(name):
+        return
+    used = db().execute("SELECT 1 FROM oefeningen_extra WHERE foto=? UNION SELECT 1 FROM oefening_fotos WHERE foto=?",
+                        (name, name)).fetchone()
+    if not used:
+        try:
+            os.remove(os.path.join(foto_map(), name))
+        except OSError:
+            pass
+
+
+@app.get("/oefening-foto/<name>")
+def exercise_photo(name):
+    path = os.path.join(foto_map(), name)
+    if not FOTO_NAAM.fullmatch(name) or not os.path.exists(path):
+        abort(404)
+    return send_file(path, mimetype="image/jpeg", max_age=30 * 86400)
+
+
+def number(field, low, high, default):
+    try:
+        return min(high, max(low, int(request.form.get(field, default))))
+    except (TypeError, ValueError):
+        return default
+
+
+@app.post("/instellingen/categorie/toevoegen")
+def add_exercise_category():
+    admin_only()
+    name = " ".join(request.form.get("naam", "").split())[:30]
+    if not name or name.lower() in ("alles", "fingers", "overig"):
+        session["melding"] = "Kies een andere naam voor de categorie."
+    elif db().execute("SELECT 1 FROM oefening_categorieen WHERE naam=?", (name,)).fetchone():
+        session["melding"] = "Die categorie bestaat al."
+    else:
+        db().execute("INSERT INTO oefening_categorieen (naam) VALUES (?)", (name,))
+        db().commit()
+        session["melding"] = f"Categorie {name} toegevoegd."
+    return redirect(url_for("settings_page", tab="website"))
+
+
+@app.post("/instellingen/categorie/<int:cat_id>/verwijderen")
+def delete_exercise_category(cat_id):
+    admin_only()
+    db().execute("UPDATE oefeningen_extra SET categorie=NULL WHERE categorie=?", (cat_id,))
+    db().execute("DELETE FROM oefening_categorieen WHERE id=?", (cat_id,))
+    db().commit()
+    session["melding"] = "Categorie verwijderd. De oefeningen erin staan nu bij Alles."
+    return redirect(url_for("settings_page", tab="website"))
+
+
+@app.post("/instellingen/oefening/toevoegen")
+def add_exercise():
+    admin_only()
+    name = " ".join(request.form.get("naam", "").split())[:80]
+    known = {n.lower() for n in bibliotheek.namen(DB_PATH)}
+    if not name or name.lower() in known:
+        session["melding"] = "Geef de oefening een nieuwe naam, die nog niet bestaat."
+        return redirect(url_for("settings_page", tab="website"))
+    cat = request.form.get("categorie", type=int)
+    if cat and not db().execute("SELECT 1 FROM oefening_categorieen WHERE id=?", (cat,)).fetchone():
+        cat = None
+    lines = [" ".join(x.split())[:600] for x in request.form.get("uitleg", "").splitlines() if x.strip()][:12]
+    photo = None
+    upload = request.files.get("foto")
+    if upload and upload.filename:
+        photo = bewaar_foto(upload)
+        if not photo:
+            session["melding"] = "Dat plaatje kon ik niet lezen. Kies een JPG, PNG of WEBP."
+            return redirect(url_for("settings_page", tab="website"))
+    stretch = 1 if request.form.get("stretch") else 0
+    mode = "tijd" if stretch or request.form.get("modus") == "tijd" else "reps"
+    db().execute("INSERT INTO oefeningen_extra (naam, categorie, info, uitleg, foto, modus, sets, doel, rust, stretch) "
+                 "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                 (name, cat, " ".join(request.form.get("info", "").split())[:120], "\n".join(lines), photo, mode,
+                  number("sets", 1, 20, 3), number("doel", 1, 999, 30 if mode == "tijd" else 8),
+                  number("rust", 0, 600, 90), stretch))
+    db().commit()
+    session["melding"] = f"{name} toegevoegd aan de oefeningen."
+    return redirect(url_for("settings_page", tab="website"))
+
+
+@app.post("/instellingen/oefening/<int:exercise_id>/verwijderen")
+def delete_exercise(exercise_id):
+    admin_only()
+    row = db().execute("SELECT foto FROM oefeningen_extra WHERE id=?", (exercise_id,)).fetchone()
+    if row:
+        db().execute("DELETE FROM oefeningen_extra WHERE id=?", (exercise_id,))
+        db().commit()
+        verwijder_foto(row["foto"])
+    session["melding"] = "Oefening verwijderd. Waar iemand hem bewaarde, blijft hij als eigen oefening staan."
+    return redirect(url_for("settings_page", tab="website"))
+
+
+@app.post("/instellingen/oefening/foto")
+def set_exercise_photo():
+    admin_only()
+    target = request.form.get("oefening", "")
+    if target.startswith("k:"):
+        name = target[2:]
+        row = db().execute("SELECT foto FROM oefening_fotos WHERE naam=?", (name,)).fetchone() \
+            if name in {e["naam"] for e in klimmen.OEFENINGEN} else abort(400, "Onbekende oefening.")
+    elif target.startswith("e:") and target[2:].isdigit():
+        row = db().execute("SELECT foto FROM oefeningen_extra WHERE id=?", (int(target[2:]),)).fetchone() or abort(400, "Onbekende oefening.")
+    else:
+        abort(400, "Kies een oefening.")
+    old = row["foto"] if row else None
+    new = None
+    if not request.form.get("wissen"):
+        upload = request.files.get("foto")
+        new = bewaar_foto(upload) if upload and upload.filename else None
+        if not new:
+            session["melding"] = "Kies een JPG, PNG of WEBP om als plaatje te gebruiken."
+            return redirect(url_for("settings_page", tab="website"))
+    if target.startswith("k:"):
+        if new:
+            db().execute("INSERT OR REPLACE INTO oefening_fotos (naam, foto) VALUES (?,?)", (target[2:], new))
+        else:
+            db().execute("DELETE FROM oefening_fotos WHERE naam=?", (target[2:],))
+    else:
+        db().execute("UPDATE oefeningen_extra SET foto=? WHERE id=?", (new, int(target[2:])))
+    db().commit()
+    verwijder_foto(old)
+    session["melding"] = "Plaatje bijgewerkt." if new else "Plaatje gewist."
+    return redirect(url_for("settings_page", tab="website"))
 
 
 @app.post("/instellingen/ai")

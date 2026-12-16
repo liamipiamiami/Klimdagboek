@@ -20,29 +20,35 @@ EEN_ARM = ["Alleen als je dit met twee armen ruim beheerst.",
            "Te zwaar? Haal gewicht weg met een katrol of elastiek en vul kg negatief in."]
 
 
-def _item(naam, info, foto, uitleg, arm, **standaard):
-    return {"naam": naam, "info": info, "fotos": [foto] if foto else [], "uitleg": uitleg, "arm": arm,
+def _item(naam, info, foto, uitleg, **standaard):
+    return {"naam": naam, "info": info, "fotos": [foto] if foto else [], "uitleg": uitleg,
             "stretch": False, "spier": "klimmen", **standaard}
 
 
 def _alles():
     hang = {"modus": "tijd", "sets": 3, "doel": 10, "rust": 180}
-    uit = [_item("Pull-up", "2 armen", None,
+    uit = [_item("Pull-up", "Pull-up", None,
                  ["Hang met twee handen en trek tot je kin boven de greep is.", "Zak rustig terug."],
-                 "2", modus="reps", sets=3, doel=8, rust=120),
-           _item("One arm pull-up", "1 arm", None,
+                 modus="reps", sets=3, doel=8, rust=120),
+           _item("One arm pull-up", "Pull-up", None,
                  ["Trek jezelf op met één arm; wissel per set van arm."] + EEN_ARM,
-                 "1", modus="reps", sets=3, doel=2, rust=180)]
+                 modus="reps", sets=3, doel=2, rust=180)]
     for bord, grepen in BORDEN.items():
         for nummer, greep in grepen.items():
-            for arm, label in (("2", "2 armen"), ("1", "1 arm")):
-                uit.append(_item(f"BM{bord} #{nummer} {greep} · {label}", f"Beastmaker {bord} · greep {nummer}",
-                                 f"/static/klim-bm{bord}-{nummer}.jpg",
-                                 HANG + (EEN_ARM if arm == "1" else []), arm, **hang))
+            uit.append(_item(f"BM{bord} #{nummer} {greep}", f"Beastmaker {bord} · greep {nummer}",
+                             f"/static/klim-bm{bord}-{nummer}.jpg", HANG, **hang))
     return uit
 
 
 OEFENINGEN = _alles()
+
+
+ARM_LABEL = re.compile(r" · (2 armen|1 arm)$")
+
+
+def nieuwe_naam(naam):
+    """Namen uit de tijd van de een-of-twee-armen-keuze: zonder dat label."""
+    return ARM_LABEL.sub("", naam)
 
 
 def vervallen(naam):

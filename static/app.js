@@ -13,6 +13,9 @@ if (menu) {
 document.querySelectorAll('form[data-confirm]').forEach(f =>
   f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
 
+document.querySelectorAll('button[data-confirm]').forEach(b =>
+  b.addEventListener('click', e => { if (!confirm(b.dataset.confirm)) e.preventDefault(); }));
+
 // fasepagina: de kleurstip volgt de keuze
 document.querySelectorAll('.fase-rij select').forEach(sel => sel.addEventListener('change', () => {
   const row = sel.closest('.fase-rij');
@@ -32,7 +35,7 @@ if ($('#set-tabs')) {
   tabs.forEach(t => t.addEventListener('click', () => open(t.dataset.tab)));
   let last = '';
   try { last = sessionStorage.getItem('kd-tab'); } catch {}
-  open(last);
+  open(new URLSearchParams(location.search).get('tab') || last);
 }
 
 if (agenda) {

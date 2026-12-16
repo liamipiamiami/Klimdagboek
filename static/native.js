@@ -83,18 +83,56 @@
       label: el => el.querySelector('span')?.textContent.trim() || '', actief: el => el.classList.contains('aan') },
     { id: 'plus', sel: '.fab:not(.fab-work):not(.fab-ai)', icoon: () => 'plus', label: () => '' },
   ];
-  const zichtbaar = el => el && el.getClientRects().length > 0;
+  let popupEls = [];
   window.kdNativeTap = id => {
+    if (id === 'p:sluit') {
+      const pm = document.querySelector('.pmenu');
+      if (pm?.open) pm.open = false;
+      const pa = document.querySelector('#paneel');
+      if (pa && !pa.hidden) pa.click();
+      return;
+    }
+    if (id.startsWith('p:')) return popupEls[+id.slice(2)]?.click();
     const d = knopDefs.find(x => x.id === id);
     const el = d && document.querySelector(d.sel);
     if (el) el.click();
   };
+
+  // pop-ups (sessiepaneel, profielmenu): de app tekent ze als Liquid Glass; de webversie blijft verborgen klikbaar
+  const menuIcoon = t => /account/i.test(t) ? 'person.crop.circle' : /instell/i.test(t) ? 'gearshape'
+    : /coach/i.test(t) ? 'sparkles' : /fase/i.test(t) ? 'calendar' : 'circle';
+  const popupInfo = () => {
+    const pa = document.querySelector('#paneel');
+    if (pa && !pa.hidden) {
+      popupEls = [...pa.querySelectorAll('.onderdeel'), pa.querySelector('#paneel-annuleer')].filter(Boolean);
+      return { plaats: 'onder', titel: pa.querySelector('#paneel-tijden')?.textContent.trim() || 'Sessie',
+        items: popupEls.map(el => el.classList.contains('onderdeel')
+          ? { label: el.querySelector('span')?.textContent.trim() || '', sub: el.querySelector('small')?.textContent.trim() || '',
+              klaar: el.classList.contains('klaar') }
+          : { label: el.textContent.trim(), sub: '', gevaar: true }) };
+    }
+    const pm = document.querySelector('.pmenu');
+    if (pm?.open) {
+      popupEls = [...pm.querySelectorAll('.pmenu-list a')];
+      return { plaats: 'boven', titel: '', items: popupEls.map(el => ({ label: el.textContent.trim(), sub: '', icoon: menuIcoon(el.textContent) })) };
+    }
+    popupEls = [];
+    return null;
+  };
+  let popSig = null;
+  const popup = () => {
+    const p = popupInfo(), sig = JSON.stringify(p);
+    if (sig === popSig) return;
+    popSig = sig;
+    bridge.postMessage({ kind: 'popup', popup: p });
+  };
+  const zichtbaar = el => el && el.getClientRects().length > 0;
   let uiSig = null;
   const ui = () => {
     const knoppen = [];
     for (const d of knopDefs) {
       const el = document.querySelector(d.sel);
-      if (!zichtbaar(el)) continue;
+      if (!zichtbaar(el) || document.body.classList.contains('open')) continue;
       knoppen.push({ id: d.id, icoon: d.icoon(el), label: d.label(el), actief: !!(d.actief && d.actief(el)) });
     }
     const sig = JSON.stringify(knoppen);
@@ -103,7 +141,7 @@
     bridge.postMessage({ kind: 'ui', knoppen });
   };
 
-  const alles = () => { sessie(); workout(); ui(); };
+  const alles = () => { sessie(); workout(); ui(); popup(); };
   setInterval(alles, 1000);
   addEventListener('storage', alles);
   addEventListener('pageshow', alles);

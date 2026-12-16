@@ -58,6 +58,10 @@ struct WebView: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
+            if body["kind"] as? String == "popup" {
+                NativeBalk.shared.zetPopup(body["popup"] as? [String: Any])
+                return
+            }
             if body["kind"] as? String == "ui" {
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
                 return

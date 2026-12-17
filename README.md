@@ -39,3 +39,8 @@ De admin-updateknop schrijft een branchverzoek in de datamap. Een root-beheerde 
    ```
 
 De app toont de laatst geïnstalleerde commit en branch. De branchkeuze is vrij invulbaar; `main` en `coach-en-workouts` staan als suggesties klaar. Bij een fout bekijk je `sudo journalctl -u klimdagboek-update.service -n 50 --no-pager`. De voorbeeldunits gebruiken `/var/lib/klimdagboek` en `/opt/klimdagboek-source`; pas die paden aan als jouw installatie andere paden gebruikt. Handmatig bijwerken kan met `cd /opt/klimdagboek-source && sudo git fetch origin && sudo bash update.sh`.
+
+## iPhone-app
+
+Branch `iphone_app_grok_v2` voegt een JSON-API toe (`/api/v1`) en een native iOS 26-app met Liquid Glass. De app praat met de server, niet met de HTML-site. Zie [ios/README.md](ios/README.md).
+

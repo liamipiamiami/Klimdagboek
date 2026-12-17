@@ -83,6 +83,9 @@ def uid():
 
 @app.before_request
 def guard():
+    # De iPhone-app praat met /api/v1 via een token. Geen HTML-redirect en geen formulier-CSRF.
+    if request.path.startswith("/api/"):
+        return
     if request.method == "POST":
         sent = request.form.get("csrf", "")
         if not sent or not hmac.compare_digest(sent.encode(), session.get("csrf", "").encode()):
@@ -1509,3 +1512,7 @@ def set_password():
         session["v"] = fingerprint(hashed)
         session["melding"] = "Wachtwoord aangepast."
     return redirect(url_for("account_page"))
+
+
+import api as api_module  # noqa: E402  — na alle routes, zodat de API dezelfde functies gebruikt
+app.register_blueprint(api_module.bp)

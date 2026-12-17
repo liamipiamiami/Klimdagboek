@@ -1,0 +1,200 @@
+import SwiftUI
+
+@main
+struct KlimdagboekApp: App {
+    @State private var staat = AppStaat()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(staat)
+                .tint(KlimTint.accent)
+                .preferredColorScheme(.dark)
+        }
+    }
+}
+
+enum KlimTint {
+    static let accent = Color(red: 0.545, green: 0.361, blue: 0.965)
+    static let achtergrond = Color(red: 8 / 255, green: 7 / 255, blue: 11 / 255)
+    static let tekst = Color(red: 0.949, green: 0.941, blue: 0.969)
+    static let muted = Color(red: 0.604, green: 0.588, blue: 0.659)
+    static let kaart = Color.white.opacity(0.08)
+
+    static func hitte(_ level: Int) -> Color {
+        switch level {
+        case 1: return Color(red: 1, green: 0.906, blue: 0.400)
+        case 2: return Color(red: 1, green: 0.788, blue: 0.235)
+        case 3: return Color(red: 1, green: 0.651, blue: 0.169)
+        case 4: return Color(red: 0.984, green: 0.514, blue: 0.125)
+        case 5: return Color(red: 0.933, green: 0.353, blue: 0.110)
+        case 6: return Color(red: 0.827, green: 0.204, blue: 0.106)
+        case 7: return Color(red: 0.663, green: 0.114, blue: 0.114)
+        case 8: return Color(red: 0.431, green: 0.059, blue: 0.086)
+        default: return Color.white.opacity(0.08)
+        }
+    }
+
+    static func fase(_ id: String?) -> Color {
+        switch id {
+        case "basis": return Color(red: 0.302, green: 0.639, blue: 1)
+        case "kracht": return Color(red: 0.698, green: 0.486, blue: 1)
+        case "volume": return Color(red: 1, green: 0.635, blue: 0.227)
+        case "piek": return Color(red: 1, green: 0.365, blue: 0.451)
+        case "herstel": return Color(red: 0.310, green: 0.839, blue: 0.541)
+        default: return .clear
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppStaat {
+    var serverTekst = UserDefaults.standard.string(forKey: "server") ?? "https://klimdagboek.nblocks.nl"
+    var token: String? = Kluis.lees()
+    var ik: Ik?
+    var fout: String?
+    var bezig = false
+    var sessieStart: Date?
+    var sessieId: Int?
+    var sessieBlokken: [String: Int] = [:]
+    var laatstBlok: Date?
+
+    var api: API? {
+        guard let url = Adres.url(van: serverTekst) else { return nil }
+        return API(basis: url, token: token)
+    }
+
+    var ingelogd: Bool { token != nil && Adres.url(van: serverTekst) != nil }
+
+    func verbinden(naam: String, wachtwoord: String) async {
+        guard let api else {
+            fout = "Vul een geldig serveradres in."
+            return
+        }
+        bezig = true
+        fout = nil
+        defer { bezig = false }
+        do {
+            try await api.status()
+            let nieuw = try await api.login(naam: naam, wachtwoord: wachtwoord)
+            token = nieuw
+            Kluis.bewaar(nieuw)
+            UserDefaults.standard.set(serverTekst, forKey: "server")
+            ik = try await api.ik()
+        } catch {
+            fout = error.localizedDescription
+        }
+    }
+
+    func verversIk() async {
+        guard let api, token != nil else { return }
+        ik = try? await api.ik()
+    }
+
+    func uitloggen() async {
+        await api?.uitloggen()
+        token = nil
+        ik = nil
+        Kluis.wis()
+        sessieStart = nil
+        sessieId = nil
+    }
+
+    func startSessie() async {
+        guard let api else { return }
+        let start = Date()
+        do {
+            let id = try await api.sessie(start: Int(start.timeIntervalSince1970 * 1000), id: nil)
+            sessieStart = start
+            sessieId = id
+            sessieBlokken = [:]
+            laatstBlok = start
+        } catch {
+            fout = error.localizedDescription
+        }
+    }
+
+    func tikSessie() async {
+        guard let api, let start = sessieStart, let id = sessieId else { return }
+        _ = try? await api.sessie(start: Int(start.timeIntervalSince1970 * 1000), id: id)
+    }
+
+    func annuleerSessie() async {
+        if let api, let id = sessieId { try? await api.sessieWeg(id) }
+        sessieStart = nil
+        sessieId = nil
+        sessieBlokken = [:]
+    }
+
+    func vink(_ key: String) {
+        guard let start = sessieStart else { return }
+        let nu = Date()
+        let vanaf = laatstBlok ?? start
+        let minuten = max(1, Int(nu.timeIntervalSince(vanaf) / 60))
+        sessieBlokken[key, default: 0] += minuten
+        laatstBlok = nu
+    }
+}
+
+struct RootView: View {
+    @Environment(AppStaat.self) private var staat
+
+    var body: some View {
+        Group {
+            if staat.ingelogd {
+                AgendaScherm()
+            } else {
+                LoginScherm()
+            }
+        }
+        .background(KlimTint.achtergrond.ignoresSafeArea())
+        .foregroundStyle(KlimTint.tekst)
+    }
+}
+
+struct LoginScherm: View {
+    @Environment(AppStaat.self) private var staat
+    @State private var naam = ""
+    @State private var wachtwoord = ""
+
+    var body: some View {
+        @Bindable var staat = staat
+        VStack(spacing: 18) {
+            Image(systemName: "figure.climbing")
+                .font(.system(size: 56))
+            Text("Klimdagboek")
+                .font(.largeTitle.bold())
+            Text("De app praat met je server, niet met de website.")
+                .font(.subheadline)
+                .foregroundStyle(KlimTint.muted)
+                .multilineTextAlignment(.center)
+            TextField("Server", text: $staat.serverTekst)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .padding(14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            TextField("Naam", text: $naam)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            SecureField("Wachtwoord", text: $wachtwoord)
+                .padding(14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            if let fout = staat.fout {
+                Text(fout).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+            }
+            Button {
+                Task { await staat.verbinden(naam: naam, wachtwoord: wachtwoord) }
+            } label: {
+                Text(staat.bezig ? "Verbinden…" : "Inloggen")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(staat.bezig || naam.isEmpty || wachtwoord.isEmpty)
+        }
+        .padding(28)
+    }
+}

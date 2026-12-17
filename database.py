@@ -94,6 +94,10 @@ def init(db_path):
         conn.execute("""CREATE TABLE IF NOT EXISTS fasenamen (
             gebruiker INTEGER NOT NULL, fase TEXT NOT NULL, naam TEXT NOT NULL,
             PRIMARY KEY (gebruiker, fase))""")
+        # Tokens van de iPhone-app. Alleen de hash staat hier; de app krijgt het ruwe token één keer.
+        conn.execute("""CREATE TABLE IF NOT EXISTS api_tokens (
+            token TEXT PRIMARY KEY, gebruiker INTEGER NOT NULL,
+            aangemaakt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, laatst TEXT)""")
 
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:

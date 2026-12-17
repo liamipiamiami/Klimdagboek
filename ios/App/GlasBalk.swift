@@ -45,54 +45,111 @@ final class NativeBalk: ObservableObject {
 
 struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
+    @Namespace private var ruimte
+    @State private var aanraking: Int?
+
+    private var markeer: Int? {
+        aanraking ?? balk.knoppen.firstIndex(where: { $0.actief })
+    }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            if !balk.timer.isEmpty {
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    balk.tik("sessie")
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: balk.timer == "Start sessie" ? "play.fill" : "timer")
-                        Text(balk.timer).monospacedDigit()
-                    }
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .padding(.horizontal, 22)
-                    .frame(minHeight: 46)
-                }
-                .buttonStyle(.plain)
-                .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
-                .transition(.scale.combined(with: .opacity))
-            }
-            if !balk.knoppen.isEmpty {
-                HStack(spacing: 0) {
-                    ForEach(balk.knoppen) { knop in
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            balk.tik(knop.id)
-                        } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: knop.icoon).font(.system(size: 21, weight: .semibold))
-                                if !knop.label.isEmpty { Text(knop.label).font(.system(size: 11, weight: .medium)) }
-                            }
-                            .foregroundStyle(knop.actief ? Color.white : Color.white.opacity(0.65))
-                            .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(knop.actief ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
-                            .contentShape(Capsule())
+        ZStack {
+            // de start/timer-knop staat bovenaan, alleen op de agenda
+            VStack {
+                if !balk.timer.isEmpty {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        balk.tik("sessie")
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: balk.timer == "Start sessie" ? "play.fill" : "timer")
+                            Text(balk.timer).monospacedDigit()
                         }
-                        .buttonStyle(.plain)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: 46)
                     }
+                    .buttonStyle(.plain)
+                    .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
+                    .padding(.top, 6)
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .padding(5)
-                .modifier(GlasVorm(tint: nil))
-                .padding(.horizontal, 16)
+                Spacer()
+            }
+            VStack {
+                Spacer()
+                if !balk.knoppen.isEmpty { menubalk }
             }
         }
-        .padding(.bottom, 4)
         .animation(.spring(duration: 0.3), value: balk.timer.isEmpty)
+    }
+
+    // één glazen balk; de markering schuift mee met je vinger en je kunt er overheen vegen
+    private var menubalk: some View {
+        GlasGroep {
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
+                        ZStack {
+                            if markeer == i { Markeer(ruimte: ruimte) }
+                            Image(systemName: knop.icoon)
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.7))
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            let i = index(v.location.x, geo.size.width)
+                            if aanraking != i {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                                aanraking = i
+                            }
+                        }
+                        .onEnded { v in
+                            let i = index(v.location.x, geo.size.width)
+                            aanraking = nil
+                            if balk.knoppen.indices.contains(i) { balk.tik(balk.knoppen[i].id) }
+                        }
+                )
+            }
+            .frame(height: 56)
+            .padding(6)
+            .modifier(GlasVorm(tint: nil))
+        }
+        .frame(maxWidth: 300)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+        .animation(.spring(duration: 0.4, bounce: 0.25), value: markeer)
+    }
+
+    private func index(_ x: CGFloat, _ breedte: CGFloat) -> Int {
+        let n = max(balk.knoppen.count, 1)
+        return min(max(Int(x / max(breedte, 1) * CGFloat(n)), 0), n - 1)
+    }
+}
+
+/// De glazen markering van het gekozen tabblad; schuift (en vervormt) naar het volgende.
+struct Markeer: View {
+    let ruimte: Namespace.ID
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            Capsule()
+                .fill(Color.clear)
+                .glassEffect(.regular.tint(Color.white.opacity(0.18)), in: Capsule())
+                .glassEffectID("markeer", in: ruimte)
+        } else {
+            Capsule().fill(Color.white.opacity(0.18)).matchedGeometryEffect(id: "markeer", in: ruimte)
+        }
+        #else
+        Capsule().fill(Color.white.opacity(0.18)).matchedGeometryEffect(id: "markeer", in: ruimte)
+        #endif
     }
 }
 

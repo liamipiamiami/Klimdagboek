@@ -66,7 +66,7 @@ struct WorkoutScherm: View {
         .task { await laad() }
         .onChange(of: tab) { _, _ in Task { await laad() } }
         .fullScreenCover(item: $actief) { oef in
-            TimerScherm(oefening: oef)
+            TimerScherm(oefening: oef, naarAgenda: { actief = nil; dismiss() })
         }
     }
 
@@ -194,6 +194,7 @@ struct TimerScherm: View {
     @Environment(AppStaat.self) private var staat
     @Environment(\.dismiss) private var dismiss
     var oefening: Oefening
+    var naarAgenda: () -> Void = {}
 
     @State private var setIndex = 0
     @State private var resterend = 0
@@ -210,6 +211,39 @@ struct TimerScherm: View {
     private var tijdModus: Bool { (plan.perSet == nil ? plan.modus : plan.modus) == "tijd" || plan.modus == "tijd" }
 
     var body: some View {
+        Group {
+            if klaar { eindscherm } else { spelScherm }
+        }
+        .background(KlimAchtergrond())
+        .onAppear {
+            resterend = doelVan(setIndex)
+            if tijdModus { loop() }
+        }
+        .onDisappear { tik?.cancel() }
+    }
+
+    private var eindscherm: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 72)).foregroundStyle(Color.green)
+            Text("Workout klaar").font(.system(size: 36, weight: .bold))
+            Text("\(oefening.naam) · \(gedaan.count) \(gedaan.count == 1 ? "set" : "sets")")
+                .font(.system(size: 20)).foregroundStyle(KlimTint.muted)
+            Spacer()
+            Button { Task { await afronden(); } } label: {
+                Text("Nieuwe workout").font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .buttonStyle(.glassProminent)
+            Button { Task { await afronden(naarAgenda: true) } } label: {
+                Text("Terug naar agenda").font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 54)
+            }
+            .buttonStyle(.glass)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var spelScherm: some View {
         VStack(spacing: 14) {
             HStack {
                 Button { tik?.cancel(); dismiss() } label: {
@@ -266,12 +300,6 @@ struct TimerScherm: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KlimAchtergrond())
-        .onAppear {
-            resterend = doelVan(setIndex)
-            if tijdModus { loop() }
-        }
-        .onDisappear { tik?.cancel() }
     }
 
     private var voortgang: Double {
@@ -359,8 +387,9 @@ struct TimerScherm: View {
         resterend = doelVan(setIndex)
     }
 
-    private func afronden() async {
+    private func afronden(naarAgenda terug: Bool = false) async {
         tik?.cancel()
+        defer { if terug { naarAgenda() } }
         guard let api = staat.api, !gedaan.isEmpty else { dismiss(); return }
         let soort = (oefening.spier == "klimmen" || oefening.naam.hasPrefix("BM")) ? "Vingerkracht" : "Kracht"
         var body: [String: Any] = [

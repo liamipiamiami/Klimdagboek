@@ -8,15 +8,19 @@ struct AgendaScherm: View {
     @State private var gekozen: String?
     @State private var toonPaneel = false
     @State private var bestemming: Bestemming?
+    @State private var nieuweSessie = false
+    @State private var bezigMeer = false
+    @State private var startKlaar = false
 
     enum Bestemming: Identifiable {
-        case workouts, fases, coach, account
+        case workouts, fases, coach, account, instellingen
         var id: String {
             switch self {
             case .workouts: return "workouts"
             case .fases: return "fases"
             case .coach: return "coach"
             case .account: return "account"
+            case .instellingen: return "instellingen"
             }
         }
     }
@@ -27,8 +31,12 @@ struct AgendaScherm: View {
                 ScrollView {
                     LazyVStack(spacing: 22) {
                         ForEach(maanden) { maand in
-                            MaandRij(maand: maand) { gekozen = $0 }
+                            MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
                                 .id(maand.id)
+                                .onAppear {
+                                    if startKlaar, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
+                                    if startKlaar, maand.id == maanden.first?.id { Task { await meer(vooruit: false, proxy: proxy) } }
+                                }
                         }
                     }
                     .padding(.horizontal, 14)
@@ -40,6 +48,8 @@ struct AgendaScherm: View {
                     if let id = maanden.first(where: { $0.weken.flatMap { $0 }.contains(where: \.vandaag) })?.id {
                         proxy.scrollTo(id, anchor: .center)
                     }
+                    try? await Task.sleep(for: .milliseconds(600))
+                    startKlaar = true
                 }
             }
 
@@ -49,14 +59,20 @@ struct AgendaScherm: View {
                     Menu {
                         Button("Account", systemImage: "person") { bestemming = .account }
                         Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
+                        Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
                         Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
                         Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             Task { await staat.uitloggen() }
                         }
                     } label: {
-                        Image(systemName: "person.crop.circle.fill")
-                            .font(.title2)
-                            .frame(width: 50, height: 50)
+                        if let foto = staat.avatar {
+                            Image(uiImage: foto).resizable().scaledToFill()
+                                .frame(width: 50, height: 50).clipShape(Circle())
+                        } else {
+                            Image(systemName: "person.crop.circle.fill")
+                                .font(.title2)
+                                .frame(width: 50, height: 50)
+                        }
                     }
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
@@ -77,6 +93,7 @@ struct AgendaScherm: View {
                 let sessieDag = staat.sessieStart.map { iso($0) }
                 SessieScherm(
                     datum: gekozen,
+                    nieuw: nieuweSessie,
                     blokkenVanSessie: sessieDag == gekozen ? staat.sessieBlokken : [:],
                     concept: sessieDag == gekozen ? staat.sessieId : nil
                 ) {
@@ -92,6 +109,7 @@ struct AgendaScherm: View {
             case .fases: FasesScherm()
             case .coach: CoachScherm()
             case .account: AccountScherm()
+            case .instellingen: InstellingenScherm()
             }
         }
         .alert("Klimdagboek", isPresented: Binding(get: { staat.fout != nil }, set: { if !$0 { staat.fout = nil } })) {
@@ -136,7 +154,7 @@ struct AgendaScherm: View {
 
             Spacer(minLength: 8)
 
-            Button { gekozen = vandaag.isEmpty ? iso(Date()) : vandaag } label: {
+            Button { nieuweSessie = true; gekozen = vandaag.isEmpty ? iso(Date()) : vandaag } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 26, weight: .medium))
                     .frame(width: 66, height: 58)
@@ -169,6 +187,7 @@ struct AgendaScherm: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.glass)
+                        .tint((staat.sessieBlokken[blok.id] ?? 0) > 0 ? .green : nil)
                     }
                 }
                 Button("Annuleer sessie", role: .destructive) {
@@ -178,6 +197,7 @@ struct AgendaScherm: View {
                 Button("Sessie stoppen") {
                     let dag = staat.sessieStart.map { iso($0) } ?? vandaag
                     toonPaneel = false
+                    nieuweSessie = false
                     gekozen = dag
                 }
                 .buttonStyle(.glassProminent)
@@ -202,24 +222,53 @@ struct AgendaScherm: View {
         return "\(f.string(from: start)) – \(f.string(from: Date()))"
     }
 
+    private func sleutel(_ datum: Date) -> String {
+        let cal = Calendar(identifier: .gregorian)
+        return String(format: "%04d-%02d", cal.component(.year, from: datum), cal.component(.month, from: datum))
+    }
+
     private func laad() async {
         guard let api = staat.api else { return }
         laden = true
         defer { laden = false }
         let nu = Date()
         let cal = Calendar(identifier: .gregorian)
-        let van = String(format: "%04d-%02d", cal.component(.year, from: nu), cal.component(.month, from: nu) - 0)
-        // twee maanden terug
-        let start = cal.date(byAdding: .month, value: -2, to: nu) ?? nu
-        let sleutel = String(format: "%04d-%02d", cal.component(.year, from: start), cal.component(.month, from: start))
+        let start = cal.date(byAdding: .month, value: -6, to: nu) ?? nu
         do {
-            let agenda = try await api.agenda(van: sleutel, aantal: 6)
-            maanden = agenda.maanden
-            vandaag = agenda.vandaag
+            let eerste = try await api.agenda(van: sleutel(start), aantal: 18)
+            let vervolg = try await api.agenda(van: sleutel(cal.date(byAdding: .month, value: 12, to: start) ?? nu), aantal: 12)
+            vandaag = eerste.vandaag
+            var alle = eerste.maanden
+            for m in vervolg.maanden where !alle.contains(where: { $0.id == m.id }) { alle.append(m) }
+            maanden = alle
         } catch {
             staat.fout = error.localizedDescription
         }
-        _ = van
+    }
+
+    /// Oneindig scrollen: aan het eind of begin komen er maanden bij.
+    private func meer(vooruit: Bool, proxy: ScrollViewProxy?) async {
+        guard !bezigMeer, let api = staat.api, let eerste = maanden.first, let laatste = maanden.last else { return }
+        bezigMeer = true
+        defer { bezigMeer = false }
+        let cal = Calendar(identifier: .gregorian)
+        func datum(_ id: String) -> Date? {
+            let f = DateFormatter(); f.dateFormat = "yyyy-MM"; f.calendar = cal
+            return f.date(from: id)
+        }
+        do {
+            if vooruit {
+                guard let d = datum(laatste.id).flatMap({ cal.date(byAdding: .month, value: 1, to: $0) }) else { return }
+                let nieuw = try await api.agenda(van: sleutel(d), aantal: 12).maanden
+                maanden += nieuw.filter { m in !maanden.contains(where: { $0.id == m.id }) }
+            } else {
+                guard let d = datum(eerste.id).flatMap({ cal.date(byAdding: .month, value: -12, to: $0) }) else { return }
+                let nieuw = try await api.agenda(van: sleutel(d), aantal: 12).maanden.filter { m in !maanden.contains(where: { $0.id == m.id }) }
+                guard !nieuw.isEmpty else { return }
+                maanden = nieuw + maanden
+                proxy?.scrollTo(eerste.id, anchor: .top)
+            }
+        } catch {}
     }
 
     private func iso(_ date: Date) -> String {
@@ -237,31 +286,30 @@ struct MaandRij: View {
 
     private static let dekking: [Double] = [0.05, 0.34, 0.40, 0.48, 0.56, 0.64, 0.72, 0.78, 0.84]
     private static let vandaagBlauw = Color(red: 0.498, green: 0.816, blue: 1)
+    private let kolommen = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            VStack(spacing: 5) {
-                ForEach(Array(maand.weken.enumerated()), id: \.offset) { _, week in
-                    HStack(spacing: 5) {
-                        ForEach(week) { dag in cel(dag) }
-                        if week.count < 7 {
-                            ForEach(0..<(7 - week.count), id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit) }
-                        }
-                    }
-                }
+            LazyVGrid(columns: kolommen, spacing: 5) {
+                ForEach(maand.weken.flatMap { $0 }) { dag in cel(dag) }
             }
             .padding(7)
             .modifier(KlimKaart())
-            HStack(spacing: 5) {
-                Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
-                    .font(.system(size: 19, weight: .semibold))
-                Text(String(maand.jaar)).font(.system(size: 17)).foregroundStyle(KlimTint.muted)
-            }
-            .fixedSize()
-            .rotationEffect(.degrees(90), anchor: .topLeading)
-            .offset(x: 24, y: 6)
-            .frame(width: 24, height: 0, alignment: .topLeading)
+            // de maandnaam staat verticaal; als overlay, zodat hij de indeling niet beïnvloedt
+            Color.clear
+                .frame(width: 24, height: 1)
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 5) {
+                        Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
+                            .font(.system(size: 19, weight: .semibold))
+                        Text(String(maand.jaar)).font(.system(size: 17)).foregroundStyle(KlimTint.muted)
+                    }
+                    .fixedSize()
+                    .rotationEffect(.degrees(90), anchor: .topLeading)
+                    .offset(x: 24, y: 6)
+                }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func cel(_ dag: DagCel) -> some View {

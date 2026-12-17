@@ -4,6 +4,7 @@ struct SessieScherm: View {
     @Environment(AppStaat.self) private var staat
     @Environment(\.dismiss) private var dismiss
     var datum: String
+    var nieuw: Bool = false
     var blokkenVanSessie: [String: Int]
     var concept: Int?
     var naOpslaan: () -> Void
@@ -92,7 +93,7 @@ struct SessieScherm: View {
 
     private var sessie: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let trainingen = bundel?.trainingen, !trainingen.isEmpty {
+            if let trainingen = bundel?.trainingen.filter({ $0.concept != 1 }), !trainingen.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(trainingen) { t in
@@ -210,7 +211,7 @@ struct SessieScherm: View {
         do {
             let dag = try await api.dag(datum)
             bundel = dag
-            if let laatste = dag.trainingen.last(where: { $0.concept != 1 }) ?? dag.trainingen.last {
+            if !nieuw, let laatste = dag.trainingen.last(where: { $0.concept != 1 }) {
                 vul(laatste)
             } else {
                 leeg()

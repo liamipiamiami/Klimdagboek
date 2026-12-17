@@ -27,6 +27,35 @@ final class API {
         token = nil
     }
 
+    func avatar() async throws -> Data {
+        var req = URLRequest(url: try url("avatar"))
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, antwoord) = try await URLSession.shared.data(for: req)
+        guard (antwoord as? HTTPURLResponse)?.statusCode == 200 else { throw KlimFout.tekst("Geen foto.") }
+        return data
+    }
+
+    func zetAvatar(_ jpeg: Data) async throws {
+        var req = URLRequest(url: try url("avatar"))
+        req.httpMethod = "POST"
+        req.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = jpeg
+        let (_, antwoord) = try await URLSession.shared.data(for: req)
+        guard (antwoord as? HTTPURLResponse)?.statusCode == 200 else { throw KlimFout.tekst("Foto uploaden mislukte.") }
+    }
+
+    func wisAvatar() async {
+        _ = try? await vraag("DELETE", "avatar", leeg: true) as Leeg
+    }
+
+    private func url(_ pad: String) throws -> URL {
+        var root = basis.absoluteString
+        if !root.hasSuffix("/") { root += "/" }
+        guard let u = URL(string: "api/v1/" + pad, relativeTo: URL(string: root))?.absoluteURL else { throw KlimFout.tekst("Ongeldig adres.") }
+        return u
+    }
+
     func ik() async throws -> Ik { try await vraag("GET", "ik") }
     func agenda(van: String, aantal: Int) async throws -> Agenda {
         try await vraag("GET", "agenda?van=\(van)&aantal=\(aantal)")

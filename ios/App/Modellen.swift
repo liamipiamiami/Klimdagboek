@@ -14,6 +14,7 @@ struct Ik: Decodable {
     var blokken: [BlokSoort]
     var fasen: [FaseInfo]
     var boardsesh: Bool
+    var avatar: Bool?
 }
 
 struct BlokSoort: Decodable, Identifiable {

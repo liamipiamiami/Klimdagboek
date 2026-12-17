@@ -4,6 +4,8 @@ Authenticatie: POST /api/v1/login geeft een token. Daarna Authorization: Bearer 
 Het token wordt als sha256-hash in api_tokens bewaard.
 """
 import hashlib
+import io
+import os
 import json
 import re
 import secrets
@@ -309,7 +311,7 @@ def ik():
         id=user["id"], naam=user["naam"], beheerder=bool(user["beheerder"]),
         types=k.TYPES, blokken=[{"id": i, "naam": n} for i, n in k.BLOKKEN],
         fasen=[{"id": i, "naam": n[0], "uitleg": n[1]} for i, n in namen.items()],
-        thema=k.THEMA, boardsesh=gekoppeld)
+        thema=k.THEMA, boardsesh=gekoppeld, avatar=os.path.exists(k.avatar_path()))
 
 
 @bp.get("/agenda")
@@ -719,4 +721,34 @@ def boardsesh_sync():
 def boardsesh_stop():
     k = klim()
     k.boardsesh.disconnect(k.DB_PATH, k.uid())
+    return jsonify(ok=True)
+
+
+@bp.get("/avatar")
+def avatar_geef():
+    k = klim()
+    if not os.path.exists(k.avatar_path()):
+        return jsonify(fout="Geen foto."), 404
+    return k.send_file(k.avatar_path(), mimetype="image/jpeg")
+
+
+@bp.post("/avatar")
+def avatar_zet():
+    """Body = de afbeelding zelf (JPEG, PNG of WEBP)."""
+    k = klim()
+    try:
+        image = k.Image.open(io.BytesIO(request.get_data()), formats=["JPEG", "PNG", "WEBP", "MPO"])
+        image = k.ImageOps.fit(k.ImageOps.exif_transpose(image).convert("RGB"), (512, 512), k.Image.LANCZOS)
+    except Exception:
+        raise ApiFout("Die foto kon ik niet lezen. Kies een JPG of PNG.")
+    os.makedirs(os.path.dirname(k.avatar_path()), mode=0o700, exist_ok=True)
+    image.save(k.avatar_path(), "JPEG", quality=92)
+    return jsonify(ok=True)
+
+
+@bp.delete("/avatar")
+def avatar_weg():
+    k = klim()
+    if os.path.exists(k.avatar_path()):
+        os.remove(k.avatar_path())
     return jsonify(ok=True)

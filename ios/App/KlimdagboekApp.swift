@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct KlimdagboekApp: App {
@@ -15,13 +16,26 @@ struct KlimdagboekApp: App {
 }
 
 enum KlimTint {
-    static let accent = Color(red: 0.545, green: 0.361, blue: 0.965)
+    static var accent: Color {
+        switch UserDefaults.standard.string(forKey: "accent") {
+        case "blauw": return Color(red: 0.184, green: 0.482, blue: 1)
+        case "oranje": return Color(red: 0.910, green: 0.455, blue: 0.247)
+        case "groen": return Color(red: 0.125, green: 0.651, blue: 0.416)
+        default: return Color(red: 0.545, green: 0.361, blue: 0.965)
+        }
+    }
     static let achtergrond = Color(red: 8 / 255, green: 7 / 255, blue: 11 / 255)
     static let tekst = Color(red: 0.949, green: 0.941, blue: 0.969)
     static let muted = Color(red: 0.604, green: 0.588, blue: 0.659)
     static let kaart = Color.white.opacity(0.08)
 
     static func hitte(_ level: Int) -> Color {
+        if UserDefaults.standard.string(forKey: "agenda") == "paars" {
+            let rij: [UInt32] = [0, 0xeadcff, 0xd6bcfa, 0xbf98f7, 0xa874f3, 0x9150ea, 0x7a34d3, 0x5f22ab, 0x431680]
+            guard level >= 1, level < rij.count else { return Color.white.opacity(0.08) }
+            let h = rij[level]
+            return Color(red: Double((h >> 16) & 255) / 255, green: Double((h >> 8) & 255) / 255, blue: Double(h & 255) / 255)
+        }
         switch level {
         case 1: return Color(red: 1, green: 0.906, blue: 0.400)
         case 2: return Color(red: 1, green: 0.788, blue: 0.235)
@@ -75,6 +89,7 @@ final class AppStaat {
     var serverTekst = UserDefaults.standard.string(forKey: "server") ?? "https://klimdagboek.nblocks.nl"
     var token: String? = Kluis.lees()
     var ik: Ik?
+    var avatar: UIImage?
     var fout: String?
     var bezig = false
     var sessieStart: Date?
@@ -112,6 +127,12 @@ final class AppStaat {
     func verversIk() async {
         guard let api, token != nil else { return }
         ik = try? await api.ik()
+        await laadAvatar()
+    }
+
+    func laadAvatar() async {
+        guard let api, token != nil, ik?.avatar == true else { avatar = nil; return }
+        if let data = try? await api.avatar(), let beeld = UIImage(data: data) { avatar = beeld } else { avatar = nil }
     }
 
     func uitloggen() async {
@@ -161,6 +182,8 @@ final class AppStaat {
 
 struct RootView: View {
     @Environment(AppStaat.self) private var staat
+    @AppStorage("accent") private var accentKey = "paars"
+    @AppStorage("agenda") private var agendaKey = "vuur"
 
     var body: some View {
         Group {
@@ -172,6 +195,8 @@ struct RootView: View {
         }
         .background(KlimAchtergrond())
         .foregroundStyle(KlimTint.tekst)
+        .tint(KlimTint.accent)
+        .id(accentKey + agendaKey)
     }
 }
 

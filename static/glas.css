@@ -59,3 +59,5 @@ button.ex-star,.rt-info,.wo-bar button.side,.wo-bar button:not(.tekstknop){
 html.native .fab,html.native .sessie-knop{opacity:0!important;pointer-events:none!important}
 html.native .paneel{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.native .paneel .kaart,html.native .pmenu-list{opacity:0!important}
+/* in de app doet de native laag het glas; zware blur op de webpagina maakt het scrollen traag */
+html.native *,html.native *::before,html.native *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

@@ -735,7 +735,8 @@
     draw();
   };
   el('wo-play').addEventListener('click', () => {
-    if (state.paused || state.rest || state.timer) return togglePause();
+    // Bij reps is er geen afteltimer, maar pauzeren moet de hele workout wel stilzetten.
+    if (state.paused || state.rest || state.timer || item().modus !== 'tijd') return togglePause();
     unlockAudio();
     startTimer();
     keep();

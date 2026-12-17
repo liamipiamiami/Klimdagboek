@@ -166,52 +166,108 @@ struct AgendaScherm: View {
         .padding(.bottom, 6)
     }
 
+    private static let blokKleuren: [Color] = [
+        Color(red: 0.55, green: 0.40, blue: 0.96), Color(red: 0.30, green: 0.64, blue: 1),
+        Color(red: 0.31, green: 0.84, blue: 0.54), Color(red: 1, green: 0.64, blue: 0.23),
+        Color(red: 1, green: 0.37, blue: 0.45), Color(red: 0.95, green: 0.80, blue: 0.30),
+    ]
+
+    /// Minuten sinds de laatste tik: die gaan naar het blok waarop je nu tikt.
+    private var teVerdelen: Int {
+        guard let start = staat.sessieStart else { return 0 }
+        return max(0, Int(Date().timeIntervalSince(staat.laatstBlok ?? start) / 60))
+    }
+
+    private var verdeeld: Int { staat.sessieBlokken.values.reduce(0, +) }
+
     private var paneel: some View {
-        VStack {
-            Spacer()
-            VStack(alignment: .leading, spacing: 10) {
-                Text(tijdRegel).font(.headline).frame(maxWidth: .infinity)
-                if let blokken = staat.ik?.blokken {
-                    ForEach(blokken) { blok in
-                        Button {
-                            staat.vink(blok.id)
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.28)
+                .ignoresSafeArea()
+                .onTapGesture { toonPaneel = false }
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                VStack(spacing: 14) {
+                    VStack(spacing: 4) {
+                        Text(tijdRegel).font(.system(size: 20, weight: .semibold)).monospacedDigit()
+                        Text("Nog te verdelen: \(teVerdelen) min")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(teVerdelen > 0 ? KlimTint.accent : KlimTint.muted)
+                        Text("Tik op een blok om die tijd eraan toe te voegen")
+                            .font(.system(size: 13)).foregroundStyle(KlimTint.muted)
+                    }
+                    verdeelBalk
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(Array((staat.ik?.blokken ?? []).enumerated()), id: \.offset) { i, blok in
+                            blokKnop(blok, kleur: Self.blokKleuren[i % Self.blokKleuren.count])
+                        }
+                    }
+                    HStack(spacing: 10) {
+                        Button(role: .destructive) {
+                            Task { await staat.annuleerSessie(); toonPaneel = false }
                         } label: {
-                            HStack {
-                                Text(blok.naam)
-                                Spacer()
-                                if let min = staat.sessieBlokken[blok.id], min > 0 {
-                                    Text("\(min) min").foregroundStyle(KlimTint.muted)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            Text("Annuleer").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50)
                         }
                         .buttonStyle(.glass)
-                        .tint((staat.sessieBlokken[blok.id] ?? 0) > 0 ? .green : nil)
+                        Button {
+                            let dag = staat.sessieStart.map { iso($0) } ?? vandaag
+                            toonPaneel = false
+                            nieuweSessie = false
+                            gekozen = dag
+                        } label: {
+                            Text("Sessie stoppen").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(.glassProminent)
                     }
                 }
-                Button("Annuleer sessie", role: .destructive) {
-                    Task { await staat.annuleerSessie(); toonPaneel = false }
-                }
-                .buttonStyle(.glass)
-                Button("Sessie stoppen") {
-                    let dag = staat.sessieStart.map { iso($0) } ?? vandaag
-                    toonPaneel = false
-                    nieuweSessie = false
-                    gekozen = dag
-                }
-                .buttonStyle(.glassProminent)
+                .padding(16)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 88)
             }
-            .padding(16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 88)
         }
+    }
+
+    /// Balk met de tijd per blok en, grijs, de tijd die nog verdeeld moet worden.
+    private var verdeelBalk: some View {
+        let blokken = staat.ik?.blokken ?? []
+        let totaal = CGFloat(max(1, verdeeld + teVerdelen))
+        return GeometryReader { geo in
+            HStack(spacing: 2) {
+                ForEach(Array(blokken.enumerated()), id: \.offset) { i, blok in
+                    let min = staat.sessieBlokken[blok.id] ?? 0
+                    if min > 0 {
+                        Capsule()
+                            .fill(Self.blokKleuren[i % Self.blokKleuren.count])
+                            .frame(width: max(8, geo.size.width * CGFloat(min) / totaal))
+                    }
+                }
+                Capsule().fill(Color.white.opacity(teVerdelen > 0 ? 0.22 : 0.08)).frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 10)
+    }
+
+    private func blokKnop(_ blok: BlokSoort, kleur: Color) -> some View {
+        let min = staat.sessieBlokken[blok.id] ?? 0
+        return Button {
+            staat.vink(blok.id)
+        } label: {
+            VStack(spacing: 3) {
+                HStack(spacing: 6) {
+                    if min > 0 { Circle().fill(kleur).frame(width: 8, height: 8) }
+                    Text(blok.naam).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                Text(min > 0 ? "\(min) min" : "–").font(.system(size: 14)).foregroundStyle(KlimTint.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+        }
+        .buttonStyle(.glass)
     }
 
     private var timerTekst: String {
         guard let start = staat.sessieStart else { return "Start sessie" }
         let sec = max(0, Int(Date().timeIntervalSince(start)))
+        if sec >= 3600 { return String(format: "%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60) }
         return String(format: "%d:%02d", sec / 60, sec % 60)
     }
 
@@ -286,14 +342,27 @@ struct MaandRij: View {
 
     private static let dekking: [Double] = [0.05, 0.34, 0.40, 0.48, 0.56, 0.64, 0.72, 0.78, 0.84]
     private static let vandaagBlauw = Color(red: 0.498, green: 0.816, blue: 1)
-    private let kolommen = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
+
+    /// De dagen in rijen van zeven (1 t/m 7 op de eerste rij, zoals op de website).
+    private var rijen: [[DagCel]] {
+        let alle = maand.weken.flatMap { $0 }
+        return stride(from: 0, to: alle.count, by: 7).map { Array(alle[$0..<min($0 + 7, alle.count)]) }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            LazyVGrid(columns: kolommen, spacing: 5) {
-                ForEach(maand.weken.flatMap { $0 }) { dag in cel(dag) }
+            VStack(spacing: 5) {
+                ForEach(Array(rijen.enumerated()), id: \.offset) { _, rij in
+                    HStack(spacing: 5) {
+                        ForEach(rij) { dag in cel(dag) }
+                        ForEach(0..<(7 - rij.count), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
+                        }
+                    }
+                }
             }
             .padding(7)
+            .frame(maxWidth: .infinity)
             .modifier(KlimKaart())
             // de maandnaam staat verticaal; als overlay, zodat hij de indeling niet beïnvloedt
             Color.clear
@@ -318,7 +387,9 @@ struct MaandRij: View {
         let faseKleur = KlimTint.fase(dag.fase)
         return Button { kies(dag.datum) } label: {
             Text("\(dag.dag)")
-                .font(.system(size: 18, weight: dag.vandaag ? .bold : .regular))
+                .font(.system(size: 17, weight: dag.vandaag ? .bold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(dag.vandaag ? Self.vandaagBlauw : (level >= 5 ? Color.white : KlimTint.tekst))
                 .shadow(color: dag.vandaag ? Self.vandaagBlauw.opacity(0.9) : .clear, radius: 6)
                 .frame(maxWidth: .infinity)

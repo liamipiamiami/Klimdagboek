@@ -73,9 +73,6 @@ struct SessieScherm: View {
             .navigationTitle(gekozenId == nil ? "Nieuwe sessie" : "Sessie")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("‹ Agenda") { dismiss() }.buttonStyle(.glass)
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Bewaar") { Task { await bewaar() } }.buttonStyle(.glassProminent).disabled(bezig)
                 }

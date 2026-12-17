@@ -8,23 +8,16 @@ struct WorkoutScherm: View {
     @State private var routines: RoutineBundel?
     @State private var zoek = ""
     @State private var spier = ""
-    @State private var actief: Oefening?
+    @State private var actief: WerkStart?
     @State private var fout: String?
 
     var body: some View {
         VStack(spacing: 14) {
-            ZStack {
-                Text("Workouts").font(.system(size: 26, weight: .bold))
-                HStack {
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Text("Agenda ›").font(.system(size: 18, weight: .medium)).padding(.horizontal, 12).frame(height: 40)
-                    }
-                    .buttonStyle(.glass)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
+            Text("Workouts")
+                .font(.system(size: 26, weight: .bold))
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
 
             webSegment
 
@@ -65,8 +58,8 @@ struct WorkoutScherm: View {
         .background(KlimAchtergrond())
         .task { await laad() }
         .onChange(of: tab) { _, _ in Task { await laad() } }
-        .fullScreenCover(item: $actief) { oef in
-            TimerScherm(oefening: oef, naarAgenda: { actief = nil; dismiss() })
+        .fullScreenCover(item: $actief) { werk in
+            TimerScherm(titel: werk.titel, items: werk.items, routine: werk.routine)
         }
     }
 
@@ -97,18 +90,29 @@ struct WorkoutScherm: View {
     }
 
     private func routineKaart(_ r: Routine, vanMij: Bool) -> some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(r.naam).font(.system(size: 20, weight: .bold))
-                Text("\(r.oefeningen.filter { $0.pauze != true }.count) oefeningen")
-                    .font(.system(size: 16)).foregroundStyle(KlimTint.muted)
+        let aantal = r.oefeningen.filter { $0.pauze != true }.count
+        return HStack(spacing: 12) {
+            Button { start(r) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(r.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
+                    Text("\(aantal) oefeningen").font(.system(size: 16)).foregroundStyle(KlimTint.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 8)
+            .buttonStyle(.plain)
+            .disabled(!vanMij)
             if vanMij {
+                Button { start(r) } label: {
+                    Image(systemName: "play.fill").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
                 Menu {
-                    Button("Weg", role: .destructive) { Task { await weg(r) } }
+                    Button("Start", systemImage: "play.fill") { start(r) }
+                    Button("Weg", systemImage: "trash", role: .destructive) { Task { await weg(r) } }
                 } label: {
-                    Image(systemName: "line.3.horizontal").font(.system(size: 22)).foregroundStyle(KlimTint.muted).frame(width: 44, height: 44)
+                    Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(KlimTint.muted).frame(width: 40, height: 44)
                 }
             } else if r.gedownload == true {
                 Text("Binnen").font(.system(size: 16)).foregroundStyle(KlimTint.muted)
@@ -121,8 +125,18 @@ struct WorkoutScherm: View {
         .modifier(KlimKaart())
     }
 
+    private func start(_ r: Routine) {
+        let items = WerkItem.items(van: r)
+        if items.isEmpty {
+            fout = "Deze routine heeft nog geen oefeningen."
+            return
+        }
+        fout = nil
+        actief = WerkStart(titel: r.naam, items: items, routine: r.naam)
+    }
+
     private func oefeningKaart(_ oef: Oefening) -> some View {
-        Button { actief = oef } label: {
+        Button { actief = WerkStart(titel: oef.naam, items: [WerkItem(oefening: oef)], routine: nil) } label: {
             HStack(spacing: 14) {
                 foto(oef.fotos?.first)
                 VStack(alignment: .leading, spacing: 4) {
@@ -190,12 +204,76 @@ struct WorkoutScherm: View {
     }
 }
 
+/// Wat de timer gaat afwerken: één oefening of een hele routine.
+struct WerkStart: Identifiable {
+    let id = UUID()
+    var titel: String
+    var items: [WerkItem]
+    var routine: String?
+}
+
+/// Eén onderdeel van een workout: een oefening of een stap uit een routine.
+struct WerkItem {
+    var naam: String
+    var fotos: [String]
+    var modus: String
+    var sets: Int
+    var doel: Int
+    var rust: Int
+    var kg: Double?
+    var perSet: [SetPlan]?
+    var pauzeNa: Int?
+    var spier: String?
+
+    init(oefening: Oefening) {
+        let p = oefening.plan
+        naam = oefening.naam
+        fotos = oefening.fotos ?? []
+        modus = p.modus
+        sets = max(1, p.sets)
+        doel = max(1, p.doel)
+        rust = max(0, p.rust)
+        kg = p.kg
+        perSet = p.perSet
+        pauzeNa = nil
+        spier = oefening.spier
+    }
+
+    init(stap: RoutineStap) {
+        naam = stap.naam ?? "Oefening"
+        fotos = stap.fotos ?? []
+        modus = stap.modus ?? "reps"
+        sets = max(1, stap.sets ?? 1)
+        doel = max(1, stap.doel ?? 1)
+        rust = max(0, stap.rust ?? 0)
+        kg = stap.kg
+        perSet = nil
+        pauzeNa = nil
+        spier = nil
+    }
+
+    /// Zoals op de website: een pauze hoort bij de oefening ervoor en vervangt de rust na de laatste set.
+    static func items(van routine: Routine) -> [WerkItem] {
+        var uit: [WerkItem] = []
+        for stap in routine.oefeningen {
+            if stap.pauze == true {
+                if !uit.isEmpty { uit[uit.count - 1].pauzeNa = stap.doel }
+            } else {
+                uit.append(WerkItem(stap: stap))
+            }
+        }
+        return uit
+    }
+}
+
 struct TimerScherm: View {
     @Environment(AppStaat.self) private var staat
     @Environment(\.dismiss) private var dismiss
-    var oefening: Oefening
-    var naarAgenda: () -> Void = {}
+    var titel: String
+    var items: [WerkItem]
+    var routine: String? = nil
 
+    @State private var pos = 0
     @State private var setIndex = 0
     @State private var resterend = 0
     @State private var rust = false
@@ -206,9 +284,10 @@ struct TimerScherm: View {
     @State private var start = Date()
     @State private var tik: Task<Void, Never>?
 
-    private var plan: EigenPlan { oefening.plan }
-    private var totaal: Int { max(1, plan.sets) }
-    private var tijdModus: Bool { (plan.perSet == nil ? plan.modus : plan.modus) == "tijd" || plan.modus == "tijd" }
+    private var item: WerkItem { items[min(pos, items.count - 1)] }
+    private var totaal: Int { max(1, item.sets) }
+    private var tijdModus: Bool { item.modus == "tijd" }
+    private var laatsteSet: Bool { pos + 1 >= items.count && setIndex + 1 >= totaal }
 
     var body: some View {
         Group {
@@ -217,7 +296,7 @@ struct TimerScherm: View {
         .background(KlimAchtergrond())
         .onAppear {
             resterend = doelVan(setIndex)
-            if tijdModus { loop() }
+            loop()
         }
         .onDisappear { tik?.cancel() }
     }
@@ -226,18 +305,15 @@ struct TimerScherm: View {
         VStack(spacing: 18) {
             Spacer()
             Image(systemName: "checkmark.circle.fill").font(.system(size: 72)).foregroundStyle(Color.green)
-            Text("Workout klaar").font(.system(size: 36, weight: .bold))
-            Text("\(oefening.naam) · \(gedaan.count) \(gedaan.count == 1 ? "set" : "sets")")
+            Text(routine == nil ? "Workout klaar" : "Routine klaar").font(.system(size: 36, weight: .bold))
+            Text("\(titel) · \(gedaan.count) \(gedaan.count == 1 ? "set" : "sets")")
                 .font(.system(size: 20)).foregroundStyle(KlimTint.muted)
+                .multilineTextAlignment(.center)
             Spacer()
-            Button { Task { await afronden(); } } label: {
-                Text("Nieuwe workout").font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 54)
+            Button { Task { await afronden() } } label: {
+                Text("Klaar").font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 54)
             }
             .buttonStyle(.glassProminent)
-            Button { Task { await afronden(naarAgenda: true) } } label: {
-                Text("Terug naar agenda").font(.system(size: 20, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 54)
-            }
-            .buttonStyle(.glass)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -252,15 +328,16 @@ struct TimerScherm: View {
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
                 Spacer()
-                if klaar || !gedaan.isEmpty {
-                    Button(klaar ? "Klaar" : "Afronden") { Task { await afronden() } }.buttonStyle(.glass)
+                if !gedaan.isEmpty {
+                    Button("Afronden") { Task { await afronden() } }.buttonStyle(.glass)
                 }
             }
-            Text(oefening.naam)
+            Text(item.naam)
                 .font(.system(size: 40, weight: .bold)).multilineTextAlignment(.center).minimumScaleFactor(0.6)
-            Text(rust ? "RUST" : "SET \(min(setIndex + 1, totaal))/\(totaal)")
+            Text(label)
                 .font(.system(size: 22, weight: .bold)).tracking(2).foregroundStyle(Color(red: 0.72, green: 0.61, blue: 1))
-            if let url = oefening.fotos?.first.flatMap(URL.init(string:)) {
+                .multilineTextAlignment(.center)
+            if let url = item.fotos.first.flatMap(URL.init(string:)) {
                 AsyncImage(url: url) { fase in
                     if let beeld = fase.image { beeld.resizable().scaledToFit() } else { Color.white.opacity(0.06) }
                 }
@@ -272,7 +349,8 @@ struct TimerScherm: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.08))
-                    Capsule().fill(Color(red: 0.60, green: 0.58, blue: 0.66)).frame(width: max(30, geo.size.width * voortgang))
+                    Capsule().fill(rust ? Color(red: 0.90, green: 0.28, blue: 0.30) : Color(red: 0.60, green: 0.58, blue: 0.66))
+                        .frame(width: max(30, geo.size.width * voortgang))
                 }
             }
             .frame(height: 30)
@@ -286,7 +364,7 @@ struct TimerScherm: View {
                 HStack(spacing: 0) {
                     Button { terug() } label: { Image(systemName: "backward.fill").font(.system(size: 26)).frame(maxWidth: .infinity, minHeight: 64) }
                         .buttonStyle(.plain)
-                    Button { pauze.toggle(); if !pauze { loop() } } label: {
+                    Button { pauze.toggle() } label: {
                         Image(systemName: pauze ? "play.fill" : "pause.fill").font(.system(size: 28)).frame(width: 150, height: 64)
                     }
                     .buttonStyle(.plain)
@@ -302,8 +380,14 @@ struct TimerScherm: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var label: String {
+        var delen = [rust ? "RUST" : "SET \(min(setIndex + 1, totaal))/\(totaal)"]
+        if items.count > 1 { delen.append("OEFENING \(pos + 1)/\(items.count)") }
+        return delen.joined(separator: " · ")
+    }
+
     private var voortgang: Double {
-        let totaalSec = rust ? rustVan(setIndex) : (tijdModus ? doelVan(setIndex) : 0)
+        let totaalSec = rust ? rustNa(setIndex) : (tijdModus ? doelVan(setIndex) : 0)
         if totaalSec > 0 { return min(1, max(0, 1 - Double(resterend) / Double(totaalSec))) }
         return min(1, Double(setIndex) / Double(totaal))
     }
@@ -314,91 +398,103 @@ struct TimerScherm: View {
     }
 
     private func doelVan(_ index: Int) -> Int {
-        if let rij = plan.perSet, index < rij.count { return rij[index].doel }
-        return plan.doel
+        if let rij = item.perSet, index < rij.count { return rij[index].doel }
+        return item.doel
     }
 
-    private func rustVan(_ index: Int) -> Int {
-        if let rij = plan.perSet, index < rij.count { return rij[index].rust }
-        return plan.rust
+    /// De rust na een set; na de laatste set van een oefening geldt de pauze uit de routine, als die er is.
+    private func rustNa(_ index: Int) -> Int {
+        let basis: Int
+        if let rij = item.perSet, index < rij.count { basis = rij[index].rust } else { basis = item.rust }
+        return index + 1 >= totaal ? (item.pauzeNa ?? basis) : basis
     }
 
     private func kgVan(_ index: Int) -> Double? {
-        if let rij = plan.perSet, index < rij.count { return rij[index].kg }
-        return plan.kg
+        if let rij = item.perSet, index < rij.count { return rij[index].kg }
+        return item.kg
     }
 
     private func loop() {
         tik?.cancel()
-        guard tijdModus || rust else { return }
         tik = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                if pauze || klaar { continue }
+                if pauze || klaar || !(tijdModus || rust) { continue }
                 if resterend > 0 { resterend -= 1 } else { vooruit() }
             }
         }
     }
 
     private func noteer() {
-        var rij: [String: Any] = ["naam": oefening.naam, "sets": 1]
+        var rij: [String: Any] = ["naam": item.naam, "sets": 1]
         if tijdModus { rij["sec"] = doelVan(setIndex) } else { rij["reps"] = doelVan(setIndex) }
         if let kg = kgVan(setIndex) { rij["kg"] = kg }
         gedaan.append(rij)
+    }
+
+    private func eind() {
+        klaar = true
+        rust = false
+        tik?.cancel()
     }
 
     private func vooruit() {
         if klaar { return }
         if !rust {
             noteer()
-            let pauzeSec = rustVan(setIndex)
-            if setIndex + 1 >= totaal && pauzeSec == 0 {
-                klaar = true
-                tik?.cancel()
+            if laatsteSet {
+                eind()
                 return
             }
+            let pauzeSec = rustNa(setIndex)
             if pauzeSec > 0 {
                 rust = true
                 resterend = pauzeSec
-                if !tijdModus { loop() }
                 return
             }
         }
         rust = false
-        setIndex += 1
-        if setIndex >= totaal {
-            klaar = true
-            tik?.cancel()
+        if setIndex + 1 >= totaal {
+            pos += 1
+            setIndex = 0
         } else {
-            resterend = doelVan(setIndex)
+            setIndex += 1
         }
+        resterend = doelVan(setIndex)
     }
 
     private func terug() {
+        if klaar { return }
         if rust {
+            // de rust afbreken: de set opnieuw doen
+            if !gedaan.isEmpty { gedaan.removeLast() }
             rust = false
             resterend = doelVan(setIndex)
             return
         }
-        if setIndex == 0 { return }
-        setIndex -= 1
-        if !gedaan.isEmpty { gedaan.removeLast() }
-        klaar = false
+        if setIndex > 0 {
+            setIndex -= 1
+            if !gedaan.isEmpty { gedaan.removeLast() }
+        } else if pos > 0 {
+            pos -= 1
+            setIndex = max(0, item.sets - 1)
+            if !gedaan.isEmpty { gedaan.removeLast() }
+        }
         resterend = doelVan(setIndex)
     }
 
-    private func afronden(naarAgenda terug: Bool = false) async {
+    private func afronden() async {
         tik?.cancel()
-        defer { if terug { naarAgenda() } }
         guard let api = staat.api, !gedaan.isEmpty else { dismiss(); return }
-        let soort = (oefening.spier == "klimmen" || oefening.naam.hasPrefix("BM")) ? "Vingerkracht" : "Kracht"
+        let vingers = items.contains { $0.spier == "klimmen" || $0.naam.hasPrefix("BM") }
         var body: [String: Any] = [
             "live_id": String(live.prefix(32)),
-            "soort": soort,
+            "soort": vingers ? "Vingerkracht" : "Kracht",
             "start": Int(start.timeIntervalSince1970),
             "eind": Int(Date().timeIntervalSince1970),
             "sets": gedaan,
         ]
+        if let routine { body["routine"] = routine }
         if let id = staat.sessieId { body["concept"] = id }
         try? await api.logWorkout(body)
         dismiss()

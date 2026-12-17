@@ -162,6 +162,7 @@
       { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
     ];
     const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
+    document.documentElement.classList.toggle('native-workout', !!live);
     const sig = JSON.stringify([knoppen, timer]);
     if (sig === uiSig) return;
     uiSig = sig;

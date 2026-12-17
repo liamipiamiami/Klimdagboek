@@ -20,7 +20,7 @@ struct WebView: UIViewRepresentable {
         inhoud.add(WeakScriptHandler(context.coordinator), name: "kd")
         // zo weet de website dat hij in de app draait
         inhoud.addUserScript(WKUserScript(
-            source: "window.kdApp = true; document.documentElement.classList.add('kd-native');",
+            source: "window.kdApp = true; (function(){ const mark = () => document.documentElement && document.documentElement.classList.add(\'kd-native\'); if (document.documentElement) mark(); else document.addEventListener(\'DOMContentLoaded\', mark, { once: true }); })();",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
@@ -57,6 +57,9 @@ struct WebView: UIViewRepresentable {
     /// de iOS Liquid Glass-behandeling. Blur blijft beperkt tot enkele overlays.
     private static let liquidGlassCSS = """
     (() => {
+      window.kdApp = true;
+      const markNative = () => document.documentElement && document.documentElement.classList.add("kd-native");
+      markNative();
       const css = `
         html.kd-native {
           color-scheme: dark;
@@ -154,6 +157,7 @@ struct WebView: UIViewRepresentable {
         }
       `;
       const add = () => {
+        markNative();
         if (document.getElementById('kd-liquid-glass')) return;
         const style = document.createElement('style');
         style.id = 'kd-liquid-glass';

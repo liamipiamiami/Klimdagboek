@@ -148,9 +148,9 @@
   const ui = () => {
     const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
     const knoppen = [
-      { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
-      { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
-      { id: 'plus', icoon: 'plus', label: 'Nieuwe sessie', actief: isIndex && open() },
+      { id: 'werk', icoon: 'dumbbell.fill', label: '', actief: location.pathname.startsWith('/workouts') },
+      { id: 'agenda', icoon: 'calendar', label: '', actief: agenda },
+      { id: 'plus', icoon: 'plus', label: '', actief: isIndex && open() },
     ];
     // de start/timer-knop staat alleen op de agenda
     const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';

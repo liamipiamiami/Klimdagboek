@@ -62,3 +62,7 @@ html.native .paneel .kaart,html.native .pmenu-list{opacity:0!important}
 /* in de app doet de native laag het glas; zware blur op de webpagina maakt het scrollen traag */
 html.native *,html.native *::before,html.native *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.native main,html.native .sheet{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+/* de menubalk van de app vervangt de terug-naar-agenda-knoppen (ruimte blijft behouden) */
+html.native .top>a[href*="dicht=1"],html.native .naar-agenda,html.native .sheet .top>a[data-slide="links"]{visibility:hidden;pointer-events:none}
+/* niet bovenaan "uitrekken" op de sessie- en workouttab: geeft artefacten */
+html.native,html.native body,html.native .sheet{overscroll-behavior:none}

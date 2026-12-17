@@ -76,7 +76,7 @@ struct GlasBalk: View {
                         } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: knop.icoon).font(.system(size: 21, weight: .semibold))
-                                Text(knop.label).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                                if !knop.label.isEmpty { Text(knop.label).font(.system(size: 11, weight: .medium)) }
                             }
                             .foregroundStyle(knop.actief ? Color.white : Color.white.opacity(0.65))
                             .frame(maxWidth: .infinity, minHeight: 56)

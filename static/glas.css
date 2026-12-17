@@ -69,3 +69,19 @@ html.native,html.native body,html.native .sheet{overscroll-behavior:none}
 
 /* De native Liquid Glass-balk neemt de workoutbediening over tijdens een actieve training. */
 html.native-workout .wo-bar{visibility:hidden!important;pointer-events:none!important}
+
+/* Routinekaarten en de oefening-editor delen dezelfde lichte glaslaag. */
+.rt-kaart,.rt-set{
+  background:var(--lg-sheen),var(--lg-fill),var(--card);
+  border:1px solid var(--lg-line);
+  box-shadow:var(--lg-hi),0 5px 16px rgba(0,0,0,.16);
+  -webkit-backdrop-filter:var(--lg-blur);
+  backdrop-filter:var(--lg-blur);
+}
+.rt-set{border-radius:18px}
+@media (prefers-reduced-transparency:reduce){
+  .rt-kaart,.rt-set{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+html.native .rt-kaart,html.native .rt-set{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}

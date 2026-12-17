@@ -113,6 +113,7 @@
       return;
     }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
+    if (id.startsWith('wo-')) { document.getElementById(id)?.click(); return; }
     acties[id]?.();
   };
 
@@ -147,12 +148,19 @@
   let uiSig = null;
   const ui = () => {
     const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
-    const knoppen = [
+    const live = location.pathname.startsWith('/workouts') && !!read('kd-live-' + user)?.items?.length
+      && !document.querySelector('#wo-live')?.hidden && !document.querySelector('#wo-end:not([hidden])');
+    // Tijdens een actieve workout wordt de navigatie direct de workoutbediening.
+    const knoppen = live ? [
+      { id: 'wo-back', icoon: 'backward.end.fill', label: 'Terug', actief: false },
+      { id: 'wo-play', icoon: document.querySelector('#wo-live')?.classList.contains('paused') ? 'play.fill' : 'pause.fill',
+        label: document.querySelector('#wo-live')?.classList.contains('paused') ? 'Verder' : 'Pauze', actief: false },
+      { id: 'wo-fwd', icoon: 'forward.end.fill', label: 'Verder', actief: false },
+    ] : [
       { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
       { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
     ];
-    // de start/timer-knop staat alleen op de agenda
     const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
     const sig = JSON.stringify([knoppen, timer]);
     if (sig === uiSig) return;
@@ -165,8 +173,21 @@
     { subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
 
   const alles = () => { sessie(); workout(); ui(); popup(); };
-  setInterval(alles, 1000);
+  // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;
+  // onderschep die writes zodat native UI en Live Activities meteen synchroniseren.
+  const nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function(key, value) {
+    nativeSet.call(this, key, value);
+    if (this === localStorage && (key === 'kd-live-' + user || key === 'kd-sessie-' + user)) queueMicrotask(alles);
+  };
+  Storage.prototype.removeItem = function(key) {
+    nativeRemove.call(this, key);
+    if (this === localStorage && (key === 'kd-live-' + user || key === 'kd-sessie-' + user)) queueMicrotask(alles);
+  };
+  // Alleen de zichtbare sessieklok hoeft nog per seconde ververst te worden.
+  setInterval(ui, 1000);
   addEventListener('storage', alles);
   addEventListener('pageshow', alles);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alles(); });
   alles();
 })();

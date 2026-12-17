@@ -152,10 +152,12 @@
       && !document.querySelector('#wo-live')?.hidden && !document.querySelector('#wo-end:not([hidden])');
     // Tijdens een actieve workout wordt de navigatie direct de workoutbediening.
     const knoppen = live ? [
-      { id: 'wo-back', icoon: 'backward.end.fill', label: 'Terug', actief: false },
+      { id: 'wo-back', icoon: 'backward.end.fill', label: 'Vorige', actief: false,
+        uitgeschakeld: !!document.querySelector('#wo-back')?.disabled },
       { id: 'wo-play', icoon: document.querySelector('#wo-live')?.classList.contains('paused') ? 'play.fill' : 'pause.fill',
-        label: document.querySelector('#wo-live')?.classList.contains('paused') ? 'Verder' : 'Pauze', actief: false },
-      { id: 'wo-fwd', icoon: 'forward.end.fill', label: 'Verder', actief: false },
+        label: document.querySelector('#wo-live')?.classList.contains('paused') ? 'Hervat' : 'Pauze', actief: false },
+      { id: 'wo-fwd', icoon: 'forward.end.fill', label: 'Volgende', actief: false,
+        uitgeschakeld: !!document.querySelector('#wo-fwd')?.disabled },
     ] : [
       { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },

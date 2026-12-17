@@ -13,6 +13,7 @@ struct NativeKnop: Identifiable, Equatable {
     let icoon: String
     let label: String
     let actief: Bool
+    let uitgeschakeld: Bool
 }
 
 /// Knoppen die de website doorgeeft (Workouts, sessie, +). Ze worden native getekend, als Liquid Glass.
@@ -42,7 +43,8 @@ final class NativeBalk: ObservableObject {
     func zet(_ lijst: [[String: Any]], timer: String) {
         let nieuw = lijst.compactMap { d -> NativeKnop? in
             guard let id = d["id"] as? String, let icoon = d["icoon"] as? String else { return nil }
-            return NativeKnop(id: id, icoon: icoon, label: d["label"] as? String ?? "", actief: d["actief"] as? Bool ?? false)
+            return NativeKnop(id: id, icoon: icoon, label: d["label"] as? String ?? "", actief: d["actief"] as? Bool ?? false,
+                               uitgeschakeld: d["uitgeschakeld"] as? Bool ?? false)
         }
         DispatchQueue.main.async {
             if nieuw != self.knoppen { self.knoppen = nieuw }
@@ -120,6 +122,7 @@ struct GlasBalk: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(knop.uitgeschakeld)
                         .accessibilityLabel(knop.label)
                     }
                 }

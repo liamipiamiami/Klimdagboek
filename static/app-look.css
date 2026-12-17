@@ -1,0 +1,42 @@
+/* de website ziet er hetzelfde uit als de native iPhone-app (ios/App): vlakke dagen, geen kaarten rond de maanden,
+   een rij onderaan met Workouts, de sessieknop en +, en een profielknop rechtsboven. Alleen het Liquid Glass ontbreekt hier. */
+:root:not([data-mode=licht]):not([data-mode=grijs]){
+  --h1:#ffe766;--h2:#ffc93c;--h3:#ffa62b;--h4:#fb8320;--h5:#ee5a1c;--h6:#d3341b;--h7:#a91d1d;--h8:#6e0f16;
+  --app-kaart:rgba(255,255,255,.08);
+}
+:root:not([data-mode=licht]) body,:root:not([data-mode=licht]) .sheet{background:#08070b!important;background-image:none!important}
+
+/* agenda */
+#agenda{padding:64px 12px 130px}
+#agenda .month{gap:8px;margin-bottom:22px;align-items:flex-start}
+#agenda .weeks{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;display:flex;flex-direction:column;gap:5px}
+#agenda .week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:0}
+#agenda .day{border:0!important;border-radius:10px!important;font-size:16px;font-weight:400;
+  background:var(--app-kaart,rgba(255,255,255,.08))!important;color:#f2f0f7!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-shadow:none!important;outline:0!important;transform:none}
+#agenda .day.h1{background:#ffe766!important}#agenda .day.h2{background:#ffc93c!important}
+#agenda .day.h3{background:#ffa62b!important}#agenda .day.h4{background:#fb8320!important}
+#agenda .day.h5{background:#ee5a1c!important}#agenda .day.h6{background:#d3341b!important}
+#agenda .day.h7{background:#a91d1d!important}#agenda .day.h8{background:#6e0f16!important}
+#agenda .day.h1,#agenda .day.h2,#agenda .day.h3,#agenda .day.h4{color:#1c1b1a!important}
+#agenda .day.h5,#agenda .day.h6,#agenda .day.h7,#agenda .day.h8{color:#fff!important}
+#agenda .day[data-fase]{box-shadow:inset 0 0 0 1.5px var(--fc)!important}
+#agenda .day.today{font-weight:700;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9)!important}
+.month h2{font-size:15px;font-weight:600;width:18px;padding-top:8px;transform:none}
+.month h2 small{display:none}
+
+/* knoppen onderaan: Workouts (rond), sessie (pil), + (rond) */
+.appbalk{position:fixed;z-index:3;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:20px;pointer-events:none}
+.appbalk>*{position:static!important;transform:none!important;margin:0!important;pointer-events:auto;height:52px;min-width:0;border:0!important;box-sizing:border-box}
+.appbalk .fab{order:1;width:52px;border-radius:50%!important;padding:0;background:rgba(255,255,255,.12)!important;color:#f2f0f7;box-shadow:none}
+.appbalk .fab-work{order:1}
+.appbalk .sessie-knop{order:2;border-radius:999px;padding:0 22px;font-size:17px;font-weight:600;background:#8b5cf6!important;color:#fff;box-shadow:none!important}
+.appbalk .sessie-knop.aan{background:#e5392f!important}
+.appbalk .fab:not(.fab-work){order:3}
+body.open .appbalk{display:none}
+
+/* profielknop rechtsboven */
+.pmenu summary.account{top:calc(8px + env(safe-area-inset-top))!important;right:12px!important;width:44px!important;height:44px!important;padding:0!important;border-radius:50%;background:rgba(255,255,255,.12)!important;border:0!important;box-shadow:none!important}
+.pmenu-list form{margin:0}
+.pmenu-list .uit{display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:none;color:#ff453a;font:inherit;text-align:left;cursor:pointer;box-shadow:none}

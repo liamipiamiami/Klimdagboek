@@ -59,3 +59,6 @@
 
 25. Branch `iphone_app_grok_v2`: native iOS 26-app in `ios/` (SwiftUI, Liquid Glass via `.glass` / `.glassProminent` / `glassEffect`). De app laadt de website niet. `api.py` is een JSON-API onder `/api/v1` met een Bearer-token (hash in `api_tokens`). `guard()` slaat `/api/` over zodat er geen formulier-CSRF of HTML-redirect is. Website-routes blijven ongewijzigd in gedrag.
 
+
+## Web lijkt op de native app (branch web_zoals_app)
+- `static/app-look.css` (na style.css): vlakke dagen, geen maandkaarten, heat-kleuren/fase/vandaag zoals ios/App/AgendaView.swift, rij onderaan (`.appbalk`: Workouts, sessie, +), profielknop en menu zoals in de app.

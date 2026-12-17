@@ -11,18 +11,21 @@
   </summary>
   <nav class="pmenu-list" aria-label="Menu">
     <a href="{{ url_for('account_page') }}">{{ icon('user') }}Account</a>
-    <a href="{{ url_for('settings_page') }}">{{ icon('gear') }}Instellingen</a>
-    <a href="{{ url_for('coach') }}">{{ icon('spark') }}AI-coach</a>
     <a href="{{ url_for('fases_page') }}">{{ icon('fase') }}Fases</a>
+    <a href="{{ url_for('coach') }}">{{ icon('spark') }}AI-coach</a>
+    <a href="{{ url_for('settings_page') }}">{{ icon('gear') }}Instellingen</a>
+    <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="uit">Uitloggen</button></form>
   </nav>
 </details>
 
 <div id="agenda">{% include "maanden.html" %}</div>
 
+<div class="appbalk">
 <a class="fab fab-work glass" href="{{ url_for('workout_page') }}" data-slide="links" aria-label="Workouts">{{ icon('dumbbell') }}</a>
-<button type="button" id="to-today" class="pill" hidden>Vandaag</button>
 <a class="fab" href="{{ url_for('index', dag=today) }}" data-slide="rechts" aria-label="Sessie">+</a>
 <button type="button" id="sessie" class="sessie-knop" data-user="{{ g.user.id }}"><i class="stip"></i><span>Start sessie</span></button>
+</div>
+<button type="button" id="to-today" class="pill" hidden>Vandaag</button>
 <div id="paneel" class="paneel" hidden>
   <div class="kaart" role="dialog" aria-label="Sessie">
     <i class="greep" aria-hidden="true"></i>

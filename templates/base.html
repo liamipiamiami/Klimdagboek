@@ -14,6 +14,7 @@
 <title>Klimdagboek</title>
 {% if g.user %}<meta name="kd-user" content="{{ g.user.id }}"><meta name="kd-csrf" content="{{ csrf_token() }}">{% endif %}
 <link rel="stylesheet" href="{{ asset('style.css') }}">
+<link rel="stylesheet" href="{{ asset('app-look.css') }}">
 <script src="{{ asset('slide.js') }}"></script>
 <script src="{{ asset('app.js') }}" defer></script>
 {% block scripts %}{% endblock %}

@@ -75,14 +75,33 @@
     post('workout', body);
   };
 
-  // knoppen onderaan: de app tekent ze als echt Liquid Glass, een tik klikt hier op de verborgen webknop
-  const knopDefs = [
-    { id: 'ai', sel: '.fab-ai', icoon: () => 'sparkles', label: () => 'AI' },
-    { id: 'werk', sel: '.fab-work', icoon: () => 'dumbbell.fill', label: () => '' },
-    { id: 'sessie', sel: '#sessie', icoon: el => (el.classList.contains('aan') ? 'timer' : 'play.fill'),
-      label: el => el.querySelector('span')?.textContent.trim() || '', actief: el => el.classList.contains('aan') },
-    { id: 'plus', sel: '.fab:not(.fab-work):not(.fab-ai)', icoon: () => 'plus', label: () => '' },
-  ];
+  // menubalk onderaan (op elke pagina): de app tekent hem als Liquid Glass, een tik komt hier terug via kdNativeTap
+  const isIndex = !!document.querySelector('#sessie');
+  const open = () => document.body.classList.contains('open');
+  const dd = n => String(n).padStart(2, '0');
+  const agendaUrl = () => { const d = new Date(); return `/?maand=${d.getFullYear()}-${dd(d.getMonth() + 1)}`; };
+  const vandaagUrl = () => { const d = new Date(); return `/?dag=${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`; };
+  const loopt = () => !!read('kd-sessie-' + user)?.start;
+  const klok = ms => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(t / 3600)}:${dd(Math.floor(t / 60) % 60)}:${dd(t % 60)}`;
+  };
+  const acties = {
+    plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
+    agenda: () => { location.href = agendaUrl(); },
+    sessie: () => {
+      const el = document.querySelector('#sessie');
+      if (el) return el.click();
+      try { sessionStorage.setItem('kd-open-sessie', '1'); } catch {}
+      location.href = agendaUrl();
+    },
+  };
+  try {
+    if (sessionStorage.getItem('kd-open-sessie') && document.querySelector('#sessie')) {
+      sessionStorage.removeItem('kd-open-sessie');
+      setTimeout(() => document.querySelector('#sessie')?.click(), 400);
+    }
+  } catch {}
   let popupEls = [];
   window.kdNativeTap = id => {
     if (id === 'p:sluit') {
@@ -93,14 +112,12 @@
       return;
     }
     if (id.startsWith('p:')) return popupEls[+id.slice(2)]?.click();
-    const d = knopDefs.find(x => x.id === id);
-    const el = d && document.querySelector(d.sel);
-    if (el) el.click();
+    acties[id]?.();
   };
 
   // pop-ups (sessiepaneel, profielmenu): de app tekent ze als Liquid Glass; de webversie blijft verborgen klikbaar
   const menuIcoon = t => /account/i.test(t) ? 'person.crop.circle' : /instell/i.test(t) ? 'gearshape'
-    : /coach/i.test(t) ? 'sparkles' : /fase/i.test(t) ? 'calendar' : 'circle';
+    : /workout/i.test(t) ? 'dumbbell.fill' : /coach/i.test(t) ? 'sparkles' : /fase/i.test(t) ? 'calendar' : 'circle';
   const popupInfo = () => {
     const pa = document.querySelector('#paneel');
     if (pa && !pa.hidden) {
@@ -126,19 +143,19 @@
     popSig = sig;
     bridge.postMessage({ kind: 'popup', popup: p });
   };
-  const zichtbaar = el => el && el.getClientRects().length > 0;
   let uiSig = null;
   const ui = () => {
-    const knoppen = [];
-    for (const d of knopDefs) {
-      const el = document.querySelector(d.sel);
-      if (!zichtbaar(el) || document.body.classList.contains('open')) continue;
-      knoppen.push({ id: d.id, icoon: d.icoon(el), label: d.label(el), actief: !!(d.actief && d.actief(el)) });
-    }
-    const sig = JSON.stringify(knoppen);
+    const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
+    const knoppen = [
+      { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
+      { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
+      { id: 'sessie', icoon: run?.start ? 'timer' : 'play.fill', label: 'Sessie', actief: !!run?.start },
+    ];
+    const timer = agenda && run?.start ? klok(Date.now() - run.start) : '';
+    const sig = JSON.stringify([knoppen, timer]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen });
+    bridge.postMessage({ kind: 'ui', knoppen, timer });
   };
 
   const alles = () => { sessie(); workout(); ui(); popup(); };

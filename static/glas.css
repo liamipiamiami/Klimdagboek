@@ -61,3 +61,4 @@ html.native .paneel{background:transparent!important;-webkit-backdrop-filter:non
 html.native .paneel .kaart,html.native .pmenu-list{opacity:0!important}
 /* in de app doet de native laag het glas; zware blur op de webpagina maakt het scrollen traag */
 html.native *,html.native *::before,html.native *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.native main,html.native .sheet{padding-bottom:calc(104px + env(safe-area-inset-bottom))}

@@ -63,7 +63,7 @@ struct WebView: UIViewRepresentable {
                 return
             }
             if body["kind"] as? String == "ui" {
-                NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
+                NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [], timer: body["timer"] as? String ?? "")
                 return
             }
             LiveActivityManager.shared.handle(body)

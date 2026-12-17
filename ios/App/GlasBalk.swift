@@ -12,6 +12,8 @@ final class NativeBalk: ObservableObject {
     static let shared = NativeBalk()
     @Published var knoppen: [NativeKnop] = []
     @Published var popup: NativePopup?
+    @Published var timer = ""
+    @Published var balkAan = false
     var tik: (String) -> Void = { _ in }
 
     func zetPopup(_ d: [String: Any]?) {
@@ -29,13 +31,14 @@ final class NativeBalk: ObservableObject {
         }
     }
 
-    func zet(_ lijst: [[String: Any]]) {
+    func zet(_ lijst: [[String: Any]], timer: String) {
         let nieuw = lijst.compactMap { d -> NativeKnop? in
             guard let id = d["id"] as? String, let icoon = d["icoon"] as? String else { return nil }
             return NativeKnop(id: id, icoon: icoon, label: d["label"] as? String ?? "", actief: d["actief"] as? Bool ?? false)
         }
         DispatchQueue.main.async {
             if nieuw != self.knoppen { self.knoppen = nieuw }
+            if timer != self.timer { self.timer = timer }
         }
     }
 }
@@ -44,35 +47,52 @@ struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
 
     var body: some View {
-        VStack {
+        VStack(spacing: 10) {
             Spacer()
+            if !balk.timer.isEmpty {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    balk.tik("sessie")
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "timer")
+                        Text(balk.timer).monospacedDigit()
+                    }
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 46)
+                }
+                .buttonStyle(.plain)
+                .modifier(GlasVorm(tint: Color.red))
+                .transition(.scale.combined(with: .opacity))
+            }
             if !balk.knoppen.isEmpty {
-                GlasGroep {
-                    HStack(spacing: 14) {
-                        ForEach(balk.knoppen) { knop in
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                balk.tik(knop.id)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: knop.icoon)
-                                    if !knop.label.isEmpty {
-                                        Text(knop.label).monospacedDigit()
-                                    }
-                                }
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(Color.white)
-                                .padding(.horizontal, knop.label.isEmpty ? 0 : 24)
-                                .frame(minWidth: 58, minHeight: 58)
+                HStack(spacing: 0) {
+                    ForEach(balk.knoppen) { knop in
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            balk.tik(knop.id)
+                        } label: {
+                            VStack(spacing: 3) {
+                                Image(systemName: knop.icoon).font(.system(size: 21, weight: .semibold))
+                                Text(knop.label).font(.system(size: 11, weight: .medium))
                             }
-                            .buttonStyle(.plain)
-                            .modifier(GlasVorm(tint: knop.actief ? Color.red : nil))
+                            .foregroundStyle(knop.actief ? Color.white : Color.white.opacity(0.65))
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(knop.actief ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
+                            .contentShape(Capsule())
                         }
+                        .buttonStyle(.plain)
                     }
                 }
-                .padding(.bottom, 6)
+                .padding(5)
+                .modifier(GlasVorm(tint: nil))
+                .padding(.horizontal, 16)
             }
         }
+        .padding(.bottom, 4)
+        .animation(.spring(duration: 0.3), value: balk.timer.isEmpty)
     }
 }
 
@@ -140,7 +160,7 @@ struct GlasPopup: View {
                     .onTapGesture { balk.tik("p:sluit") }
                 kaart(popup)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, popup.onder ? 96 : 0)
+                    .padding(.bottom, popup.onder ? 112 : 0)
                     .padding(.top, popup.onder ? 0 : 64)
                     .transition(.move(edge: popup.onder ? .bottom : .top).combined(with: .opacity))
             }

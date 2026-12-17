@@ -66,3 +66,6 @@ html.native main,html.native .sheet{padding-bottom:calc(104px + env(safe-area-in
 html.native .top>a[href*="dicht=1"],html.native .naar-agenda,html.native .sheet .top>a[data-slide="links"]{visibility:hidden;pointer-events:none}
 /* niet bovenaan "uitrekken" op de sessie- en workouttab: geeft artefacten */
 html.native,html.native body,html.native .sheet{overscroll-behavior:none}
+
+/* De native Liquid Glass-balk neemt de workoutbediening over tijdens een actieve training. */
+html.native-workout .wo-bar{visibility:hidden!important;pointer-events:none!important}

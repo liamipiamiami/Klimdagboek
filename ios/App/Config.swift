@@ -1,11 +1,15 @@
 import Foundation
 
 enum Config {
-    /// Het adres dat bij het bouwen is ingesteld (GitHub-variabele SERVER_URL); leeg als je het in de app invult.
+    /// De iPhone-app opent standaard direct de productiewebsite.
+    /// SERVER_URL mag dit adres tijdens een build bewust overschrijven.
     static var standaardAdres: String {
         let waarde = (Bundle.main.object(forInfoDictionaryKey: "ServerURL") as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return waarde.contains("$(") ? "" : waarde
+        if waarde.isEmpty || waarde.contains("$(") {
+            return "https://klimdagboek.nblocks.nl"
+        }
+        return waarde
     }
 
     /// Maakt van wat je typt een adres; zonder http(s):// wordt het https://.

@@ -3,7 +3,7 @@ import SwiftUI
 struct WorkoutScherm: View {
     @Environment(AppStaat.self) private var staat
     @Environment(\.dismiss) private var dismiss
-    @State private var tab = 0
+    @State private var tab = 2
     @State private var lijst: WorkoutLijst?
     @State private var routines: RoutineBundel?
     @State private var zoek = ""
@@ -12,74 +12,57 @@ struct WorkoutScherm: View {
     @State private var fout: String?
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                Picker("Werk", selection: $tab) {
-                    Text("Mijn oefeningen").tag(0)
-                    Text("Bladeren").tag(1)
-                    Text("Routines").tag(2)
+        VStack(spacing: 14) {
+            ZStack {
+                Text("Workouts").font(.system(size: 26, weight: .bold))
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Text("Agenda ›").font(.system(size: 18, weight: .medium)).padding(.horizontal, 12).frame(height: 40)
+                    }
+                    .buttonStyle(.glass)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
 
-                if tab != 2 {
-                    TextField("Zoeken", text: $zoek)
-                        .padding(12)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .padding(.horizontal, 16)
-                        .onSubmit { Task { await laad() } }
-                }
+            webSegment
 
-                if let fout { Text(fout).foregroundStyle(.red).font(.footnote).padding(.horizontal) }
+            if tab == 1 {
+                TextField("Zoeken", text: $zoek)
+                    .padding(12)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .onSubmit { Task { await laad() } }
+            }
+            if let fout { Text(fout).foregroundStyle(.red).font(.footnote).padding(.horizontal) }
 
-                List {
+            ScrollView {
+                VStack(spacing: 12) {
                     if tab == 2 {
-                        Section("Van mij") {
-                            ForEach(routines?.mijn ?? []) { r in
-                                routineRij(r, vanMij: true)
-                            }
-                        }
-                        Section("Catalogus") {
-                            ForEach(routines?.catalogus ?? []) { r in
-                                routineRij(r, vanMij: false)
-                            }
+                        ForEach(routines?.mijn ?? []) { r in routineKaart(r, vanMij: true) }
+                        if !(routines?.catalogus ?? []).isEmpty {
+                            Text("Routines toevoegen")
+                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted)
+                                .underline().padding(.top, 14)
+                            ForEach(routines?.catalogus ?? []) { r in routineKaart(r, vanMij: false) }
                         }
                     } else {
-                        ForEach(zichtbaar) { oef in
-                            Button { actief = oef } label: {
-                                HStack(spacing: 12) {
-                                    foto(oef.fotos?.first)
-                                    VStack(alignment: .leading) {
-                                        Text(oef.naam).foregroundStyle(KlimTint.tekst)
-                                        Text(oef.info ?? "").font(.caption).foregroundStyle(KlimTint.muted)
-                                    }
-                                    Spacer()
-                                    Button {
-                                        Task { await zetSter(oef) }
-                                    } label: {
-                                        Image(systemName: oef.bewaard == true ? "star.fill" : "star")
-                                    }
-                                    .buttonStyle(.glass)
-                                }
-                            }
-                            .buttonStyle(.plain)
+                        ForEach(zichtbaar) { oef in oefeningKaart(oef) }
+                        if tab == 0 {
+                            Button("Oefeningen toevoegen") { tab = 1 }
+                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted).underline().padding(.top, 14)
+                        } else {
+                            Button("Klaar") { tab = 0 }
+                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted).underline().padding(.top, 14)
                         }
                     }
                 }
-                .scrollContentBackground(.hidden)
-            }
-            .background(KlimTint.achtergrond)
-            .navigationTitle("Workouts")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }.buttonStyle(.glass)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Zoek") { Task { await laad() } }.buttonStyle(.glass)
-                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 40)
             }
         }
+        .background(KlimAchtergrond())
         .task { await laad() }
         .onChange(of: tab) { _, _ in Task { await laad() } }
         .fullScreenCover(item: $actief) { oef in
@@ -87,28 +70,83 @@ struct WorkoutScherm: View {
         }
     }
 
-    private var zichtbaar: [Oefening] {
-        let items = lijst?.items ?? []
-        if tab == 0 { return items.filter { $0.bewaard == true } }
-        return items
+    // Routines | Oefeningen, zoals op de website (tab 0 en 1 zijn "Oefeningen")
+    private var webSegment: some View {
+        HStack(spacing: 0) {
+            ForEach([("Routines", 2), ("Oefeningen", 0)], id: \.1) { naam, waarde in
+                let aan = (waarde == 2) ? tab == 2 : tab != 2
+                Button { tab = waarde } label: {
+                    Text(naam)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(aan ? Color.white : KlimTint.muted)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background {
+                            if aan {
+                                Capsule().fill(LinearGradient(colors: [Color(red: 0.62, green: 0.47, blue: 1), KlimTint.accent],
+                                                              startPoint: .top, endPoint: .bottom))
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(Color.white.opacity(0.05), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
+        .padding(.horizontal, 16)
     }
 
-    private func routineRij(_ r: Routine, vanMij: Bool) -> some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(r.naam)
+    private func routineKaart(_ r: Routine, vanMij: Bool) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(r.naam).font(.system(size: 20, weight: .bold))
                 Text("\(r.oefeningen.filter { $0.pauze != true }.count) oefeningen")
-                    .font(.caption).foregroundStyle(KlimTint.muted)
+                    .font(.system(size: 16)).foregroundStyle(KlimTint.muted)
             }
-            Spacer()
+            Spacer(minLength: 8)
             if vanMij {
-                Button("Weg") { Task { await weg(r) } }.buttonStyle(.glass)
+                Menu {
+                    Button("Weg", role: .destructive) { Task { await weg(r) } }
+                } label: {
+                    Image(systemName: "line.3.horizontal").font(.system(size: 22)).foregroundStyle(KlimTint.muted).frame(width: 44, height: 44)
+                }
             } else if r.gedownload == true {
-                Text("Binnen").font(.caption).foregroundStyle(KlimTint.muted)
+                Text("Binnen").font(.system(size: 16)).foregroundStyle(KlimTint.muted)
             } else {
                 Button("Download") { Task { await download(r) } }.buttonStyle(.glass)
             }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(KlimKaart())
+    }
+
+    private func oefeningKaart(_ oef: Oefening) -> some View {
+        Button { actief = oef } label: {
+            HStack(spacing: 14) {
+                foto(oef.fotos?.first)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(oef.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
+                    Text(oef.info ?? "").font(.system(size: 16)).foregroundStyle(KlimTint.muted).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Button { Task { await zetSter(oef) } } label: {
+                    Image(systemName: oef.bewaard == true ? "star.fill" : "star").font(.system(size: 20)).frame(width: 40, height: 40)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(oef.bewaard == true ? KlimTint.accent : KlimTint.muted)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(KlimKaart())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var zichtbaar: [Oefening] {
+        let items = lijst?.items ?? []
+        if tab == 0 { return items.filter { $0.bewaard == true } }
+        return items
     }
 
     private func foto(_ url: String?) -> some View {
@@ -119,9 +157,9 @@ struct WorkoutScherm: View {
                 Image(systemName: "figure.climbing").foregroundStyle(KlimTint.muted)
             }
         }
-        .frame(width: 52, height: 52)
-        .background(KlimTint.kaart, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(width: 110, height: 84)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func laad() async {
@@ -172,40 +210,74 @@ struct TimerScherm: View {
     private var tijdModus: Bool { (plan.perSet == nil ? plan.modus : plan.modus) == "tijd" || plan.modus == "tijd" }
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(oefening.naam).font(.title2.bold()).multilineTextAlignment(.center)
-            Text(rust ? "Rust" : "Set \(min(setIndex + 1, totaal)) / \(totaal)")
-                .foregroundStyle(KlimTint.muted)
-            Text(tekst).font(.system(size: 72, weight: .semibold, design: .rounded)).monospacedDigit()
-            if let uitleg = oefening.uitleg?.first {
-                Text(uitleg).font(.footnote).foregroundStyle(KlimTint.muted).multilineTextAlignment(.center).padding(.horizontal)
+        VStack(spacing: 14) {
+            HStack {
+                Button { tik?.cancel(); dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 40)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                Spacer()
+                if klaar || !gedaan.isEmpty {
+                    Button(klaar ? "Klaar" : "Afronden") { Task { await afronden() } }.buttonStyle(.glass)
+                }
+            }
+            Text(oefening.naam)
+                .font(.system(size: 40, weight: .bold)).multilineTextAlignment(.center).minimumScaleFactor(0.6)
+            Text(rust ? "RUST" : "SET \(min(setIndex + 1, totaal))/\(totaal)")
+                .font(.system(size: 22, weight: .bold)).tracking(2).foregroundStyle(Color(red: 0.72, green: 0.61, blue: 1))
+            if let url = oefening.fotos?.first.flatMap(URL.init(string:)) {
+                AsyncImage(url: url) { fase in
+                    if let beeld = fase.image { beeld.resizable().scaledToFit() } else { Color.white.opacity(0.06) }
+                }
+                .frame(maxHeight: 210)
+                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+            Text(tekst).font(.system(size: 84, weight: .light)).monospacedDigit()
+            Text(rust ? "rust" : (tijdModus ? "bezig" : "herhalingen")).font(.system(size: 22)).foregroundStyle(KlimTint.muted)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Color(red: 0.60, green: 0.58, blue: 0.66)).frame(width: max(30, geo.size.width * voortgang))
+                }
+            }
+            .frame(height: 30)
+            HStack(spacing: 14) {
+                ForEach(0..<totaal, id: \.self) { i in
+                    Circle().fill(i == setIndex ? Color(red: 0.72, green: 0.61, blue: 1) : Color.white.opacity(0.14)).frame(width: 15, height: 15)
+                }
             }
             Spacer()
             GlassEffectContainer(spacing: 16) {
-                HStack(spacing: 16) {
-                    Button { terug() } label: {
-                        Image(systemName: "backward.fill").frame(width: 56, height: 52)
-                    }.buttonStyle(.glass)
+                HStack(spacing: 0) {
+                    Button { terug() } label: { Image(systemName: "backward.fill").font(.system(size: 26)).frame(maxWidth: .infinity, minHeight: 64) }
+                        .buttonStyle(.plain)
                     Button { pauze.toggle(); if !pauze { loop() } } label: {
-                        Image(systemName: pauze ? "play.fill" : "pause.fill").frame(width: 72, height: 52)
-                    }.buttonStyle(.glassProminent)
-                    Button { vooruit() } label: {
-                        Image(systemName: "forward.fill").frame(width: 56, height: 52)
-                    }.buttonStyle(.glass)
+                        Image(systemName: pauze ? "play.fill" : "pause.fill").font(.system(size: 28)).frame(width: 150, height: 64)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.tint(Color.white.opacity(0.12)).interactive(), in: Capsule())
+                    Button { vooruit() } label: { Image(systemName: "forward.fill").font(.system(size: 26)).frame(maxWidth: .infinity, minHeight: 64) }
+                        .buttonStyle(.plain)
                 }
+                .padding(6)
+                .glassEffect(.regular, in: Capsule())
             }
-            Button(klaar ? "Klaar" : "Workout afronden") { Task { await afronden() } }
-                .buttonStyle(.glass)
-            Button("Sluit") { tik?.cancel(); dismiss() }.buttonStyle(.glass)
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(KlimTint.achtergrond)
+        .background(KlimAchtergrond())
         .onAppear {
             resterend = doelVan(setIndex)
             if tijdModus { loop() }
         }
         .onDisappear { tik?.cancel() }
+    }
+
+    private var voortgang: Double {
+        let totaalSec = rust ? rustVan(setIndex) : (tijdModus ? doelVan(setIndex) : 0)
+        if totaalSec > 0 { return min(1, max(0, 1 - Double(resterend) / Double(totaalSec))) }
+        return min(1, Double(setIndex) / Double(totaal))
     }
 
     private var tekst: String {

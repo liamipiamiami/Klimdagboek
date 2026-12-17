@@ -47,7 +47,7 @@ struct FasesScherm: View {
                 }
                 .padding(16)
             }
-            .background(KlimTint.achtergrond)
+            .background(KlimAchtergrond())
             .navigationTitle("Fases")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -126,7 +126,7 @@ struct CoachScherm: View {
                 }
                 .padding(12)
             }
-            .background(KlimTint.achtergrond)
+            .background(KlimAchtergrond())
             .navigationTitle("AI-coach")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -202,7 +202,7 @@ struct AccountScherm: View {
                 }
                 .padding(16)
             }
-            .background(KlimTint.achtergrond)
+            .background(KlimAchtergrond())
             .navigationTitle("Account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

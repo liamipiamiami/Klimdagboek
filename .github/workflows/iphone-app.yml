@@ -2,7 +2,7 @@ name: iPhone-app bouwen
 
 on:
   push:
-    branches: [iphone_app_grok_v2]
+    branches: [iphone_app_grok_v2, iphone_app_grok_v3]
     paths:
       - "ios/**"
       - "api.py"
@@ -70,6 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=iphone-grok-v2
+          [ "$GITHUB_REF_NAME" = "iphone_app_grok_v3" ] && tag=iphone-grok-v3
           notes="Native iOS 26-app (Liquid Glass) uit ${GITHUB_SHA::7}. Praat met /api/v1, niet met de website. Niet ondertekend."
           if ! gh release view $tag >/dev/null 2>&1; then
             gh release create $tag --title "Klimdagboek iPhone (Grok v2)" --notes "$notes" --target "$GITHUB_SHA" --prerelease

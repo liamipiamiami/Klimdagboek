@@ -31,8 +31,8 @@ struct AgendaScherm: View {
                                 .id(maand.id)
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 64)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 70)
                     .padding(.bottom, 120)
                 }
                 .task {
@@ -99,42 +99,50 @@ struct AgendaScherm: View {
     }
 
     private var balk: some View {
-        GlassEffectContainer(spacing: 20) {
-            HStack(spacing: 20) {
-                Button { bestemming = .workouts } label: {
-                    Image(systemName: "dumbbell.fill").frame(width: 52, height: 52)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-
-                Button {
-                    if staat.sessieStart == nil {
-                        Task { await staat.startSessie() }
-                    } else {
-                        toonPaneel.toggle()
-                    }
-                } label: {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        HStack(spacing: 8) {
-                            Image(systemName: staat.sessieStart == nil ? "play.fill" : "timer")
-                            Text(timerTekst).monospacedDigit()
-                        }
-                        .font(.headline)
-                        .padding(.horizontal, 8)
-                        .frame(height: 52)
-                    }
-                }
-                .buttonStyle(.glassProminent)
-                .tint(staat.sessieStart == nil ? KlimTint.accent : .red)
-
-                Button { gekozen = vandaag.isEmpty ? iso(Date()) : vandaag } label: {
-                    Image(systemName: "plus").frame(width: 52, height: 52)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+        HStack(spacing: 0) {
+            Button { bestemming = .workouts } label: {
+                Image(systemName: "dumbbell.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: 66, height: 58)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: UnevenRoundedRectangle(bottomTrailingRadius: 29, topTrailingRadius: 29, style: .continuous))
+
+            Spacer(minLength: 8)
+
+            Button {
+                if staat.sessieStart == nil {
+                    Task { await staat.startSessie() }
+                } else {
+                    toonPaneel.toggle()
+                }
+            } label: {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    HStack(spacing: 10) {
+                        Image(systemName: staat.sessieStart == nil ? "play.fill" : "timer")
+                        Text(timerTekst).monospacedDigit().lineLimit(1).fixedSize()
+                    }
+                    .font(.system(size: 20, weight: .semibold))
+                    .padding(.horizontal, 22)
+                    .frame(minWidth: 180, minHeight: 58)
+                }
+            }
+            .buttonStyle(.glassProminent)
+            .tint(staat.sessieStart == nil ? KlimTint.accent : .red)
+
+            Spacer(minLength: 8)
+
+            Button { gekozen = vandaag.isEmpty ? iso(Date()) : vandaag } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 26, weight: .medium))
+                    .frame(width: 66, height: 58)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: UnevenRoundedRectangle(topLeadingRadius: 29, bottomLeadingRadius: 29, style: .continuous))
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, 6)
     }
 
     private var paneel: some View {
@@ -224,44 +232,60 @@ struct MaandRij: View {
     var maand: Maand
     var kies: (String) -> Void
 
+    private static let dekking: [Double] = [0.05, 0.34, 0.40, 0.48, 0.56, 0.64, 0.72, 0.78, 0.84]
+    private static let vandaagBlauw = Color(red: 0.498, green: 0.816, blue: 1)
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(spacing: 5) {
                 ForEach(Array(maand.weken.enumerated()), id: \.offset) { _, week in
                     HStack(spacing: 5) {
-                        ForEach(week) { dag in
-                            Button { kies(dag.datum) } label: {
-                                Text("\(dag.dag)")
-                                    .font(.callout.weight(dag.vandaag ? .bold : .regular))
-                                    .frame(maxWidth: .infinity)
-                                    .aspectRatio(1, contentMode: .fit)
-                                    .foregroundStyle(dag.level >= 5 ? Color.white : (dag.level > 0 ? Color(red: 0.11, green: 0.11, blue: 0.10) : KlimTint.tekst))
-                                    .background(KlimTint.hitte(dag.level), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(KlimTint.fase(dag.fase), lineWidth: dag.fase == nil ? 0 : 1.5)
-                                    }
-                                    .overlay {
-                                        if dag.vandaag {
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
-                                        }
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                        }
+                        ForEach(week) { dag in cel(dag) }
                         if week.count < 7 {
                             ForEach(0..<(7 - week.count), id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit) }
                         }
                     }
                 }
             }
-            Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
-                .font(.subheadline.weight(.semibold))
-                .fixedSize()
-                .frame(width: 18)
-                .rotationEffect(.degrees(90))
-                .padding(.top, 8)
+            .padding(7)
+            .modifier(KlimKaart())
+            HStack(spacing: 5) {
+                Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
+                    .font(.system(size: 19, weight: .semibold))
+                Text(String(maand.jaar)).font(.system(size: 17)).foregroundStyle(KlimTint.muted)
+            }
+            .fixedSize()
+            .frame(width: 22)
+            .rotationEffect(.degrees(90))
+            .padding(.top, 4)
         }
+    }
+
+    private func cel(_ dag: DagCel) -> some View {
+        let level = max(0, min(dag.level, 8))
+        let basis = level > 0 ? KlimTint.hitte(level).opacity(Self.dekking[level]) : Color.white.opacity(0.05)
+        let faseKleur = KlimTint.fase(dag.fase)
+        return Button { kies(dag.datum) } label: {
+            Text("\(dag.dag)")
+                .font(.system(size: 18, weight: dag.vandaag ? .bold : .regular))
+                .foregroundStyle(dag.vandaag ? Self.vandaagBlauw : (level >= 5 ? Color.white : KlimTint.tekst))
+                .shadow(color: dag.vandaag ? Self.vandaagBlauw.opacity(0.9) : .clear, radius: 6)
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
+                .background(basis, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+                }
+                .overlay {
+                    if dag.fase != nil || dag.vandaag {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .strokeBorder(dag.fase != nil ? faseKleur.opacity(dag.vandaag ? 0.95 : 0.6) : Self.vandaagBlauw.opacity(0.8),
+                                          lineWidth: dag.vandaag ? 2 : 1.5)
+                            .shadow(color: dag.vandaag ? (dag.fase != nil ? faseKleur : Self.vandaagBlauw).opacity(0.7) : .clear, radius: 6)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
     }
 }

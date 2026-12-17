@@ -68,7 +68,7 @@ struct SessieScherm: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }
-            .background(KlimTint.achtergrond)
+            .background(KlimAchtergrond())
             .navigationTitle(gekozenId == nil ? "Nieuwe sessie" : "Sessie")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

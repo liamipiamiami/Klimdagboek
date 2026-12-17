@@ -47,6 +47,28 @@ enum KlimTint {
     }
 }
 
+/// Zelfde achtergrond als de website: bijna zwart met een zachte paarse gloed.
+struct KlimAchtergrond: View {
+    var body: some View {
+        ZStack {
+            KlimTint.achtergrond
+            RadialGradient(colors: [KlimTint.accent.opacity(0.28), .clear], center: .topTrailing, startRadius: 0, endRadius: 440)
+            RadialGradient(colors: [KlimTint.accent.opacity(0.16), .clear], center: .leading, startRadius: 0, endRadius: 360)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Kaart zoals op de website: afgerond, doorzichtig, met een dunne rand.
+struct KlimKaart: ViewModifier {
+    var radius: CGFloat = 28
+    func body(content: Content) -> some View {
+        content
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.13), lineWidth: 1))
+    }
+}
+
 @MainActor
 @Observable
 final class AppStaat {
@@ -148,7 +170,7 @@ struct RootView: View {
                 LoginScherm()
             }
         }
-        .background(KlimTint.achtergrond.ignoresSafeArea())
+        .background(KlimAchtergrond())
         .foregroundStyle(KlimTint.tekst)
     }
 }

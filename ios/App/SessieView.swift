@@ -73,10 +73,13 @@ struct SessieScherm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }.buttonStyle(.glass)
+                    Button("‹ Agenda") { dismiss() }.buttonStyle(.glass)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Bewaar") { Task { await bewaar() } }.buttonStyle(.glassProminent).disabled(bezig)
                 }
                 if gekozenId != nil {
-                    ToolbarItem(placement: .destructiveAction) {
+                    ToolbarItem(placement: .bottomBar) {
                         Button("Verwijder", role: .destructive) { Task { await verwijder() } }
                             .buttonStyle(.glass)
                     }

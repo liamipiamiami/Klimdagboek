@@ -56,9 +56,10 @@ struct AgendaScherm: View {
                     } label: {
                         Image(systemName: "person.crop.circle.fill")
                             .font(.title2)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 50, height: 50)
                     }
                     .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 8)
@@ -69,6 +70,8 @@ struct AgendaScherm: View {
             if toonPaneel { paneel }
         }
         .task { await staat.verversIk() }
+        .onChange(of: gekozen) { _, nieuw in if nieuw == nil { Task { await laad() } } }
+        .onChange(of: bestemming?.id) { _, nieuw in if nieuw == nil { Task { await laad() } } }
         .sheet(isPresented: Binding(get: { gekozen != nil }, set: { if !$0 { gekozen = nil } })) {
             if let gekozen {
                 let sessieDag = staat.sessieStart.map { iso($0) }
@@ -255,9 +258,9 @@ struct MaandRij: View {
                 Text(String(maand.jaar)).font(.system(size: 17)).foregroundStyle(KlimTint.muted)
             }
             .fixedSize()
-            .frame(width: 22)
-            .rotationEffect(.degrees(90))
-            .padding(.top, 4)
+            .rotationEffect(.degrees(90), anchor: .topLeading)
+            .offset(x: 24, y: 6)
+            .frame(width: 24, height: 0, alignment: .topLeading)
         }
     }
 

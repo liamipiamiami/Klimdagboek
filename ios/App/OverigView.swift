@@ -52,7 +52,7 @@ struct FasesScherm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }.buttonStyle(.glass)
+                    Button("‹ Agenda") { dismiss() }.buttonStyle(.glass)
                 }
             }
         }
@@ -131,7 +131,7 @@ struct CoachScherm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }.buttonStyle(.glass)
+                    Button("‹ Agenda") { dismiss() }.buttonStyle(.glass)
                 }
             }
         }
@@ -207,7 +207,7 @@ struct AccountScherm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }.buttonStyle(.glass)
+                    Button("‹ Agenda") { dismiss() }.buttonStyle(.glass)
                 }
             }
         }

@@ -53,11 +53,7 @@ final class NativeBalk: ObservableObject {
 
 struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
-    @State private var aanraking: Int?
-
-    private var markeer: Int? {
-        aanraking ?? balk.knoppen.firstIndex(where: { $0.actief })
-    }
+    private var markeer: Int? { balk.knoppen.firstIndex(where: { $0.actief }) }
 
     var body: some View {
         ZStack {
@@ -89,63 +85,53 @@ struct GlasBalk: View {
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }
-        .animation(.spring(duration: 0.3), value: balk.timer.isEmpty)
+        .animation(.easeOut(duration: 0.12), value: balk.timer.isEmpty)
     }
 
     // één brede glazen balk zoals de iOS 26-tabbalk: icoon met tekst, een donkere markering die meeschuift
     // en bij vegen een vergrotende glazen lens
     private var menubalk: some View {
         let n = max(balk.knoppen.count, 1)
-        return GlasGroep {
-            GeometryReader { geo in
-                let cel = geo.size.width / CGFloat(n)
-                ZStack(alignment: .topLeading) {
-                    if let m = markeer {
-                        Markeer(lens: aanraking != nil)
-                            .frame(width: cel, height: geo.size.height)
-                            .offset(x: cel * CGFloat(m))
-                    }
-                    HStack(spacing: 0) {
-                        ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
+        return GeometryReader { geo in
+            let cel = geo.size.width / CGFloat(n)
+            ZStack(alignment: .topLeading) {
+                if let m = markeer {
+                    Markeer(lens: false)
+                        .frame(width: cel, height: geo.size.height)
+                        .offset(x: cel * CGFloat(m))
+                }
+                HStack(spacing: 0) {
+                    ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            balk.tik(knop.id)
+                        } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: knop.icoon)
-                                    .font(.system(size: 23, weight: .semibold))
+                                    .font(.system(size: 22, weight: .semibold))
                                 if !knop.label.isEmpty {
                                     Text(knop.label)
                                         .font(.system(size: 11, weight: .semibold))
                                         .lineLimit(1)
                                 }
                             }
-                            .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.8))
+                            .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.82))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(knop.label)
                     }
                 }
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { v in
-                            let i = index(v.location.x, geo.size.width)
-                            if aanraking != i {
-                                UISelectionFeedbackGenerator().selectionChanged()
-                                aanraking = i
-                            }
-                        }
-                        .onEnded { v in
-                            let i = index(v.location.x, geo.size.width)
-                            aanraking = nil
-                            if balk.knoppen.indices.contains(i) { balk.tik(balk.knoppen[i].id) }
-                        }
-                )
             }
-            .frame(height: Maat.balkHoogte - 12)
-            .padding(6)
-            .modifier(GlasVorm(tint: nil))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(height: Maat.balkHoogte - 12)
+        .padding(6)
+        .modifier(GlasVorm(tint: nil))
         .padding(.horizontal, 16)
         .padding(.bottom, Maat.balkOnder)
-        .animation(.spring(duration: 0.4, bounce: 0.25), value: markeer)
-        .animation(.spring(duration: 0.3, bounce: 0.3), value: aanraking != nil)
+        .animation(.easeOut(duration: 0.12), value: markeer)
     }
 
     private func index(_ x: CGFloat, _ breedte: CGFloat) -> Int {
@@ -190,7 +176,7 @@ struct GlasGroep<Inhoud: View>: View {
     var body: some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: 14) { inhoud() }
+            inhoud()
         } else {
             inhoud()
         }
@@ -208,9 +194,9 @@ struct GlasVorm: ViewModifier {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
             if let tint {
-                content.glassEffect(.regular.tint(tint.opacity(0.7)).interactive(), in: Capsule())
+                content.glassEffect(.regular.tint(tint.opacity(0.7)), in: Capsule())
             } else {
-                content.glassEffect(.regular.interactive(), in: Capsule())
+                content.glassEffect(.regular, in: Capsule())
             }
         } else {
             content.background(.ultraThinMaterial, in: Capsule())

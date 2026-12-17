@@ -19,7 +19,16 @@ struct WebView: UIViewRepresentable {
         let inhoud = WKUserContentController()
         inhoud.add(WeakScriptHandler(context.coordinator), name: "kd")
         // zo weet de website dat hij in de app draait
-        inhoud.addUserScript(WKUserScript(source: "window.kdApp = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        inhoud.addUserScript(WKUserScript(
+            source: "window.kdApp = true; document.documentElement.classList.add('kd-native');",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        inhoud.addUserScript(WKUserScript(
+            source: Self.liquidGlassCSS,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        ))
         configuratie.userContentController = inhoud
 
         let web = WKWebView(frame: .zero, configuration: configuratie)
@@ -43,6 +52,117 @@ struct WebView: UIViewRepresentable {
         return web
     }
 
+
+    /// Kleine native-only laag: houdt de Flask-site intact en geeft zwevende bediening
+    /// de iOS Liquid Glass-behandeling. Blur blijft beperkt tot enkele overlays.
+    private static let liquidGlassCSS = """
+    (() => {
+      const css = `
+        html.kd-native {
+          color-scheme: dark;
+          -webkit-text-size-adjust: 100%;
+          text-size-adjust: 100%;
+          overscroll-behavior-y: none;
+          --kd-glass: rgba(34, 32, 43, .64);
+          --kd-glass-edge: rgba(255,255,255,.22);
+          --kd-glass-highlight: rgba(255,255,255,.16);
+          --kd-glass-shadow: 0 12px 34px rgba(0,0,0,.28);
+        }
+        html.kd-native[data-mode="licht"] {
+          color-scheme: light;
+          --kd-glass: rgba(248,247,252,.72);
+          --kd-glass-edge: rgba(255,255,255,.78);
+          --kd-glass-highlight: rgba(255,255,255,.72);
+          --kd-glass-shadow: 0 12px 34px rgba(40,30,70,.14);
+        }
+        html.kd-native body { -webkit-tap-highlight-color: transparent; }
+        html.kd-native .fab,
+        html.kd-native .pill,
+        html.kd-native .menu summary,
+        html.kd-native .menu>div,
+        html.kd-native .paneel .kaart,
+        html.kd-native .kies,
+        html.kd-native .wo-tabs,
+        html.kd-native .wo-bar .knoppen {
+          background: var(--kd-glass);
+          border: 1px solid var(--kd-glass-edge);
+          box-shadow: var(--kd-glass-shadow), inset 0 1px 0 var(--kd-glass-highlight);
+          -webkit-backdrop-filter: blur(24px) saturate(180%);
+          backdrop-filter: blur(24px) saturate(180%);
+          background-clip: padding-box;
+        }
+        html.kd-native .fab { border-radius: 22px; }
+        html.kd-native .menu summary { border-radius: 50%; }
+        html.kd-native .day,
+        html.kd-native .card,
+        html.kd-native .group,
+        html.kd-native .rt-kaart,
+        html.kd-native .rt-set,
+        html.kd-native .ex,
+        html.kd-native .bubble,
+        html.kd-native .tabs a,
+        html.kd-native .steps,
+        html.kd-native .coach-tabs {
+          border: 1px solid var(--kd-glass-edge);
+          box-shadow: inset 0 1px 0 var(--kd-glass-highlight);
+          background-image: linear-gradient(145deg, rgba(255,255,255,.055), transparent 58%);
+        }
+        html.kd-native input,
+        html.kd-native select,
+        html.kd-native textarea {
+          border: 1px solid var(--kd-glass-edge);
+          background-color: color-mix(in srgb, var(--field) 78%, transparent);
+          border-radius: 14px;
+        }
+        html.kd-native button,
+        html.kd-native a,
+        html.kd-native summary { touch-action: manipulation; }
+        html.kd-native button:active,
+        html.kd-native .fab:active,
+        html.kd-native .day:active {
+          transform: scale(.97);
+          transition: transform 110ms ease-out;
+        }
+        html.kd-native .sheet,
+        html.kd-native .top,
+        html.kd-native .composer {
+          background-color: color-mix(in srgb, var(--bg) 88%, transparent);
+        }
+        @supports (padding: env(safe-area-inset-bottom)) {
+          html.kd-native body { padding-bottom: env(safe-area-inset-bottom); }
+        }
+        @media (prefers-reduced-transparency: reduce) {
+          html.kd-native .fab,
+          html.kd-native .pill,
+          html.kd-native .menu summary,
+          html.kd-native .menu>div,
+          html.kd-native .paneel .kaart,
+          html.kd-native .kies,
+          html.kd-native .wo-tabs,
+          html.kd-native .wo-bar .knoppen {
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            background: var(--solid);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          html.kd-native *, html.kd-native *::before, html.kd-native *::after {
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+            animation-duration: .01ms !important;
+          }
+        }
+      `;
+      const add = () => {
+        if (document.getElementById('kd-liquid-glass')) return;
+        const style = document.createElement('style');
+        style.id = 'kd-liquid-glass';
+        style.textContent = css;
+        (document.head || document.documentElement).appendChild(style);
+      };
+      add();
+    })();
+    """
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {

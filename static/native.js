@@ -87,8 +87,9 @@
     return `${Math.floor(t / 3600)}:${dd(Math.floor(t / 60) % 60)}:${dd(t % 60)}`;
   };
   const acties = {
-    plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
+    werk: () => { location.href = '/workouts'; },
     agenda: () => { location.href = agendaUrl(); },
+    plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
     sessie: () => {
       const el = document.querySelector('#sessie');
       if (el) return el.click();
@@ -147,11 +148,12 @@
   const ui = () => {
     const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
     const knoppen = [
-      { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
+      { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
-      { id: 'sessie', icoon: run?.start ? 'timer' : 'play.fill', label: 'Sessie', actief: !!run?.start },
+      { id: 'plus', icoon: 'plus', label: 'Nieuwe sessie', actief: isIndex && open() },
     ];
-    const timer = agenda && run?.start ? klok(Date.now() - run.start) : '';
+    // de start/timer-knop staat alleen op de agenda
+    const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
     const sig = JSON.stringify([knoppen, timer]);
     if (sig === uiSig) return;
     uiSig = sig;

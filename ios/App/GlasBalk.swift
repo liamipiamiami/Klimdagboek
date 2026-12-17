@@ -55,7 +55,7 @@ struct GlasBalk: View {
                     balk.tik("sessie")
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "timer")
+                        Image(systemName: balk.timer == "Start sessie" ? "play.fill" : "timer")
                         Text(balk.timer).monospacedDigit()
                     }
                     .font(.system(size: 17, weight: .semibold))
@@ -64,7 +64,7 @@ struct GlasBalk: View {
                     .frame(minHeight: 46)
                 }
                 .buttonStyle(.plain)
-                .modifier(GlasVorm(tint: Color.red))
+                .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
                 .transition(.scale.combined(with: .opacity))
             }
             if !balk.knoppen.isEmpty {
@@ -76,7 +76,7 @@ struct GlasBalk: View {
                         } label: {
                             VStack(spacing: 3) {
                                 Image(systemName: knop.icoon).font(.system(size: 21, weight: .semibold))
-                                Text(knop.label).font(.system(size: 11, weight: .medium))
+                                Text(knop.label).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                             }
                             .foregroundStyle(knop.actief ? Color.white : Color.white.opacity(0.65))
                             .frame(maxWidth: .infinity, minHeight: 56)

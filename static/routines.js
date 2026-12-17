@@ -23,24 +23,39 @@ window.KDRoutines = (() => {
     let list = [];
     let status = 'Laden…';
     let statusNode;
+    let loadVersion = 0;
 
     const post = async (url, body) => {
       body.set('csrf', csrf);
-      const res = await fetch(url, { method: 'POST', body });
+      const res = await fetch(url, { method: 'POST', body, credentials: 'same-origin',
+        headers: { Accept: 'application/json' } });
+      if (res.redirected) {
+        location.reload();
+        throw new Error('Je sessie is verlopen. Log opnieuw in.');
+      }
       let data = {};
       try { data = await res.json(); } catch {}
-      if (res.redirected) throw new Error('Je sessie is verlopen. Log opnieuw in.');
       if (!res.ok) throw new Error(data.fout || 'Dat lukte niet. Probeer het nog eens.');
       return data;
     };
     const load = async () => {
+      const version = ++loadVersion;
       try {
-        const res = await fetch(opts.url || '/routines/lijst');
-        if (!res.ok) throw new Error();
-        list = (await res.json()).routines;
+        const res = await fetch(opts.url || '/routines/lijst', {
+          credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+        });
+        if (res.redirected) { location.reload(); return; }
+        if (!res.ok) throw new Error('Serverfout ' + res.status + '.');
+        const data = await res.json();
+        if (!Array.isArray(data.routines)) throw new Error('De routines hebben een ongeldig antwoord teruggegeven.');
+        if (version !== loadVersion) return;
+        list = data.routines;
         status = list.length ? '' : opts.emptyText || 'Je hebt nog geen routines.';
-      } catch { status = 'Routines laden lukte niet.'; }
-      drawList();
+      } catch (error) {
+        if (version !== loadVersion) return;
+        status = error.message || 'Routines laden lukte niet.';
+      }
+      if (version === loadVersion) drawList();
     };
 
     // ---------- lijst ----------

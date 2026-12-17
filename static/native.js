@@ -112,7 +112,7 @@
       if (pa && !pa.hidden) pa.click();
       return;
     }
-    if (id.startsWith('p:')) return popupEls[+id.slice(2)]?.click();
+    if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
     acties[id]?.();
   };
 
@@ -148,9 +148,9 @@
   const ui = () => {
     const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
     const knoppen = [
-      { id: 'werk', icoon: 'dumbbell.fill', label: '', actief: location.pathname.startsWith('/workouts') },
-      { id: 'agenda', icoon: 'calendar', label: '', actief: agenda },
-      { id: 'plus', icoon: 'plus', label: '', actief: isIndex && open() },
+      { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
+      { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
+      { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
     ];
     // de start/timer-knop staat alleen op de agenda
     const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
@@ -159,6 +159,10 @@
     uiSig = sig;
     bridge.postMessage({ kind: 'ui', knoppen, timer });
   };
+
+  // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
+  new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
+    { subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
 
   const alles = () => { sessie(); workout(); ui(); popup(); };
   setInterval(alles, 1000);

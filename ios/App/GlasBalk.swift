@@ -1,5 +1,13 @@
 import SwiftUI
 
+/// Maten die gelijk zijn aan de website: de profielknop (.account in style.css) staat 8 pt onder de veilige rand en is 44 pt hoog.
+enum Maat {
+    static let knopTop: CGFloat = 8
+    static let knopHoogte: CGFloat = 44
+    static let balkHoogte: CGFloat = 64
+    static let balkOnder: CGFloat = 4
+}
+
 struct NativeKnop: Identifiable, Equatable {
     let id: String
     let icoon: String
@@ -45,7 +53,6 @@ final class NativeBalk: ObservableObject {
 
 struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
-    @Namespace private var ruimte
     @State private var aanraking: Int?
 
     private var markeer: Int? {
@@ -68,11 +75,11 @@ struct GlasBalk: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(Color.white)
                         .padding(.horizontal, 22)
-                        .frame(minHeight: 46)
+                        .frame(height: Maat.knopHoogte)
                     }
                     .buttonStyle(.plain)
                     .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
-                    .padding(.top, 6)
+                    .padding(.top, Maat.knopTop)  // dezelfde rij en hoogte als de profielknop rechtsboven
                     .transition(.scale.combined(with: .opacity))
                 }
                 Spacer()
@@ -85,19 +92,33 @@ struct GlasBalk: View {
         .animation(.spring(duration: 0.3), value: balk.timer.isEmpty)
     }
 
-    // één glazen balk; de markering schuift mee met je vinger en je kunt er overheen vegen
+    // één brede glazen balk zoals de iOS 26-tabbalk: icoon met tekst, een donkere markering die meeschuift
+    // en bij vegen een vergrotende glazen lens
     private var menubalk: some View {
-        GlasGroep {
+        let n = max(balk.knoppen.count, 1)
+        return GlasGroep {
             GeometryReader { geo in
-                HStack(spacing: 0) {
-                    ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
-                        ZStack {
-                            if markeer == i { Markeer(ruimte: ruimte) }
-                            Image(systemName: knop.icoon)
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.7))
+                let cel = geo.size.width / CGFloat(n)
+                ZStack(alignment: .topLeading) {
+                    if let m = markeer {
+                        Markeer(lens: aanraking != nil)
+                            .frame(width: cel, height: geo.size.height)
+                            .offset(x: cel * CGFloat(m))
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
+                            VStack(spacing: 3) {
+                                Image(systemName: knop.icoon)
+                                    .font(.system(size: 23, weight: .semibold))
+                                if !knop.label.isEmpty {
+                                    Text(knop.label)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .lineLimit(1)
+                                }
+                            }
+                            .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.8))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
                 .contentShape(Rectangle())
@@ -117,14 +138,14 @@ struct GlasBalk: View {
                         }
                 )
             }
-            .frame(height: 56)
+            .frame(height: Maat.balkHoogte - 12)
             .padding(6)
             .modifier(GlasVorm(tint: nil))
         }
-        .frame(maxWidth: 300)
         .padding(.horizontal, 16)
-        .padding(.bottom, 4)
+        .padding(.bottom, Maat.balkOnder)
         .animation(.spring(duration: 0.4, bounce: 0.25), value: markeer)
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: aanraking != nil)
     }
 
     private func index(_ x: CGFloat, _ breedte: CGFloat) -> Int {
@@ -133,22 +154,32 @@ struct GlasBalk: View {
     }
 }
 
-/// De glazen markering van het gekozen tabblad; schuift (en vervormt) naar het volgende.
+/// De markering van het gekozen tabblad: donker en rustig; tijdens het vegen een grotere, heldere glazen lens.
 struct Markeer: View {
-    let ruimte: Namespace.ID
+    let lens: Bool
 
     var body: some View {
+        ZStack {
+            Capsule()
+                .fill(Color.black.opacity(0.28))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+                .opacity(lens ? 0 : 1)
+            lensGlas
+                .opacity(lens ? 1 : 0)
+        }
+        .scaleEffect(lens ? 1.22 : 1)
+    }
+
+    @ViewBuilder
+    private var lensGlas: some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            Capsule()
-                .fill(Color.clear)
-                .glassEffect(.regular.tint(Color.white.opacity(0.18)), in: Capsule())
-                .glassEffectID("markeer", in: ruimte)
+            Capsule().fill(Color.clear).glassEffect(.clear, in: Capsule())
         } else {
-            Capsule().fill(Color.white.opacity(0.18)).matchedGeometryEffect(id: "markeer", in: ruimte)
+            Capsule().fill(Color.white.opacity(0.2))
         }
         #else
-        Capsule().fill(Color.white.opacity(0.18)).matchedGeometryEffect(id: "markeer", in: ruimte)
+        Capsule().fill(Color.white.opacity(0.2))
         #endif
     }
 }
@@ -212,25 +243,61 @@ struct GlasPopup: View {
     var body: some View {
         ZStack(alignment: balk.popup?.onder == false ? .topTrailing : .bottom) {
             if let popup = balk.popup {
-                Color.black.opacity(0.35)
+                Color.black.opacity(0.3)
                     .ignoresSafeArea()
                     .onTapGesture { balk.tik("p:sluit") }
-                kaart(popup)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, popup.onder ? 112 : 0)
-                    .padding(.top, popup.onder ? 0 : 64)
-                    .transition(.move(edge: popup.onder ? .bottom : .top).combined(with: .opacity))
+                if popup.onder { blad(popup) } else { menu(popup) }
             }
         }
-        .animation(.spring(duration: 0.35), value: balk.popup)
+        .animation(.spring(duration: 0.35, bounce: 0.15), value: balk.popup)
     }
 
-    private func kaart(_ popup: NativePopup) -> some View {
+    // profielmenu: klapt open onder de profielknop, rijen met icoon en dunne scheidingslijnen
+    private func menu(_ popup: NativePopup) -> some View {
+        VStack(spacing: 0) {
+            ForEach(popup.items) { rij in
+                if rij.id > 0 {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.14))
+                        .frame(height: 0.5)
+                        .padding(.horizontal, 16)
+                }
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    balk.tik("p:\(rij.id)")
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: rij.icoon.isEmpty ? "circle" : rij.icoon)
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 26)
+                        Text(rij.label)
+                            .font(.system(size: 17, weight: .medium))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(rij.gevaar ? Color.red : Color.white)
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RijStijl())
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .frame(width: 250)
+        .modifier(GlasKaart(radius: 28))
+        .padding(.trailing, 12)
+        .padding(.top, Maat.knopTop + Maat.knopHoogte + 10)
+        .transition(.scale(scale: 0.8, anchor: .topTrailing).combined(with: .opacity))
+    }
+
+    // sessiepaneel: blad boven de menubalk
+    private func blad(_ popup: NativePopup) -> some View {
         VStack(spacing: 10) {
             if !popup.titel.isEmpty {
                 Text(popup.titel)
-                    .font(.headline)
-                    .foregroundStyle(Color.white.opacity(0.85))
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity)
                     .padding(.bottom, 2)
             }
             ForEach(popup.items) { rij in
@@ -239,7 +306,6 @@ struct GlasPopup: View {
                     balk.tik("p:\(rij.id)")
                 } label: {
                     HStack(spacing: 10) {
-                        if !rij.icoon.isEmpty { Image(systemName: rij.icoon) }
                         Text(rij.label)
                         Spacer(minLength: 8)
                         if !rij.sub.isEmpty { Text(rij.sub).foregroundStyle(Color.white.opacity(0.65)) }
@@ -248,29 +314,43 @@ struct GlasPopup: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(rij.gevaar ? Color.red : Color.white)
                     .padding(.horizontal, 18)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .background(rij.klaar ? Color.green.opacity(0.3) : Color.white.opacity(0.08), in: Capsule())
+                    .frame(maxWidth: .infinity, minHeight: 50, alignment: rij.gevaar ? .center : .leading)
+                    .background(rij.klaar ? Color.green.opacity(0.3) : Color.white.opacity(0.1), in: Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RijStijl())
             }
         }
         .padding(16)
-        .frame(maxWidth: popup.onder ? .infinity : 260)
-        .modifier(GlasKaart())
+        .frame(maxWidth: 560)
+        .modifier(GlasKaart(radius: 32))
+        .padding(.horizontal, 16)
+        .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 12)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// Eigen indrukeffect voor rijen: licht oplichten, geen systeemstijl.
+struct RijStijl: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }
 
 struct GlasKaart: ViewModifier {
+    var radius: CGFloat = 30
+
     @ViewBuilder
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30))
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius))
         } else {
-            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
+            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius))
         }
         #else
-        content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
+        content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius))
         #endif
     }
 }

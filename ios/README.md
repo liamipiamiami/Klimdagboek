@@ -16,7 +16,7 @@ Agenda, sessies, trainingen, workouts, routines, fases, de AI-coach, wachtwoord 
 
 ## Bouwen
 
-De workflow **iPhone-app bouwen** draait bij een push naar `iphone_app_grok_v3` die `ios/` of `api.py` raakt. Download daarna `Klimdagboek.ipa` bij de release `iphone-grok-v3`.
+De workflow **iPhone-app bouwen** draait bij een push naar `iphone_app_grok_v3` die `ios/` of `api.py` raakt. Download daarna `Klimdagboek.ipa` bij Releases: `iphone-grok-v3`, of `iphone-polished` voor de branch `iphone_app_polished`.
 
 Een lopende sessie zet een Live Activity op het toegangsscherm: de timer loopt door en daaronder staat hoe de minuten over de blokken verdeeld zijn. Die verschijnt pas na het installeren van deze IPA.
 

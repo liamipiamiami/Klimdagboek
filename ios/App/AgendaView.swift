@@ -35,68 +35,36 @@ struct AgendaScherm: View {
     var body: some View {
         GeometryReader { geo in
             ScrollViewReader { proxy in
-                ZStack {
-                    ScrollView {
-                        LazyVStack(spacing: 22) {
-                            Color.clear.frame(height: 1).id("ouder").onAppear {
-                                guard magBijladen else { return }
-                                Task { await meer(vooruit: false, proxy: proxy) }
-                            }
-                            ForEach(maanden) { maand in
-                                MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
-                                    .id(maand.id)
-                                    .onAppear {
-                                        if magBijladen, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
-                                    }
-                            }
+                ScrollView {
+                    LazyVStack(spacing: 22) {
+                        Color.clear.frame(height: 1).id("ouder").onAppear {
+                            guard magBijladen else { return }
+                            Task { await meer(vooruit: false, proxy: proxy) }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.top, 70)
-                        .padding(.bottom, 130)
-                    }
-                    .coordinateSpace(name: "agenda")
-                    .onPreferenceChange(MaandYKey.self) { metingen = $0; herberekenVandaag() }
-                    .task {
-                        await laad()
-                        if let id = vandaagMaandId {
-                            proxy.scrollTo(id, anchor: .top)
-                        }
-                        try? await Task.sleep(for: .milliseconds(400))
-                        if let id = vandaagMaandId {
-                            proxy.scrollTo(id, anchor: .top)
-                        }
-                        magBijladen = true
-                        startKlaar = true
-                        herberekenVandaag()
-                    }
-
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Menu {
-                                Button("Account", systemImage: "person") { bestemming = .account }
-                                Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
-                                Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
-                                Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
-                                Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                                    Task { await staat.uitloggen() }
+                        ForEach(maanden) { maand in
+                            MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
+                                .id(maand.id)
+                                .onAppear {
+                                    if magBijladen, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
                                 }
-                            } label: {
-                                if let foto = staat.avatar {
-                                    Image(uiImage: foto).resizable().scaledToFill()
-                                        .frame(width: 50, height: 50).clipShape(Circle())
-                                } else {
-                                    Image(systemName: "person.crop.circle.fill")
-                                        .font(.title2)
-                                        .frame(width: 50, height: 50)
-                                }
-                            }
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.circle)
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.top, 8)
-                        Spacer()
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .padding(.bottom, 16)
+                }
+                .coordinateSpace(name: "agenda")
+                .onPreferenceChange(MaandYKey.self) { metingen = $0; herberekenVandaag() }
+                .background {
+                    GeometryReader { zicht in
+                        Color.clear
+                            .onAppear { venster = zicht.size.height }
+                            .onChange(of: zicht.size.height) { _, hoogte in venster = hoogte; herberekenVandaag() }
+                    }
+                }
+                .safeAreaInset(edge: .top, spacing: 0) { profiel }
+                .safeAreaInset(edge: .bottom, spacing: 4) {
+                    VStack(spacing: 8) {
                         if toonVandaag {
                             Button {
                                 if let id = vandaagMaandId {
@@ -108,12 +76,23 @@ struct AgendaScherm: View {
                                     .padding(.horizontal, 8)
                             }
                             .buttonStyle(.glass)
-                            .padding(.bottom, 10)
                         }
                         balk
                     }
-
-                    if toonPaneel { paneel }
+                }
+                .overlay { if toonPaneel { paneel } }
+                .task {
+                    await laad()
+                    if let id = vandaagMaandId {
+                        proxy.scrollTo(id, anchor: .top)
+                    }
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if let id = vandaagMaandId {
+                        proxy.scrollTo(id, anchor: .top)
+                    }
+                    magBijladen = true
+                    startKlaar = true
+                    herberekenVandaag()
                 }
             }
             .onAppear { venster = geo.size.height }
@@ -122,20 +101,27 @@ struct AgendaScherm: View {
         .task { await staat.verversIk() }
         .onChange(of: gekozen) { _, nieuw in if nieuw == nil { Task { await laad() } } }
         .onChange(of: bestemming?.id) { _, nieuw in if nieuw == nil { Task { await laad() } } }
-        .sheet(isPresented: Binding(get: { gekozen != nil }, set: { if !$0 { gekozen = nil } })) {
-            if let gekozen {
-                let sessieDag = staat.sessieStart.map { iso($0) }
-                SessieScherm(
-                    datum: gekozen,
-                    nieuw: nieuweSessie,
-                    blokkenVanSessie: sessieDag == gekozen ? staat.sessieBlokken : [:],
-                    concept: sessieDag == gekozen ? staat.sessieId : nil
-                ) {
-                    staat.sessieStart = nil
-                    staat.sessieId = nil
-                    staat.sessieBlokken = [:]
+        .sheet(isPresented: Binding(get: { gekozen != nil }, set: { if !$0 { gekozen = nil; nieuweSessie = false } })) {
+            NavigationStack {
+                if let gekozen {
+                    if nieuweSessie {
+                        let sessieDag = staat.sessieStart.map { iso($0) }
+                        SessieScherm(
+                            datum: gekozen,
+                            nieuw: true,
+                            blokkenVanSessie: sessieDag == gekozen ? staat.sessieBlokken : [:],
+                            concept: sessieDag == gekozen ? staat.sessieId : nil
+                        ) {
+                            staat.sessieStart = nil
+                            staat.sessieId = nil
+                            staat.sessieBlokken = [:]
+                        }
+                    } else {
+                        DagLijst(datum: gekozen)
+                    }
                 }
             }
+            .presentationDetents([.large])
         }
         .sheet(item: $bestemming) { doel in
             switch doel {
@@ -164,18 +150,46 @@ struct AgendaScherm: View {
         }
     }
 
+    private var profiel: some View {
+        HStack {
+            Spacer()
+            Menu {
+                Button("Account", systemImage: "person") { bestemming = .account }
+                Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
+                Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
+                Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
+                Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    Task { await staat.uitloggen() }
+                }
+            } label: {
+                if let foto = staat.avatar {
+                    Image(uiImage: foto).resizable().scaledToFill()
+                        .frame(width: 44, height: 44).clipShape(Circle())
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                }
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 2)
+        .padding(.bottom, 4)
+    }
+
+    /// Past op een iPhone 13 mini, ook met Display Zoom: de zijknoppen blijven binnen het scherm.
     private var balk: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 6) {
             Button { bestemming = .workouts } label: {
                 Image(systemName: "dumbbell.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 66, height: 58)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: UnevenRoundedRectangle(bottomTrailingRadius: 29, topTrailingRadius: 29, style: .continuous))
-
-            Spacer(minLength: 8)
+            .glassEffect(.regular.interactive(), in: Circle())
 
             Button {
                 if staat.sessieStart == nil {
@@ -185,30 +199,31 @@ struct AgendaScherm: View {
                 }
             } label: {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 6) {
                         Image(systemName: staat.sessieStart == nil ? "play.fill" : "timer")
-                        Text(timerTekst).monospacedDigit().lineLimit(1).fixedSize()
+                        Text(timerTekst)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
-                    .font(.system(size: 20, weight: .semibold))
-                    .padding(.horizontal, 22)
-                    .frame(minWidth: 180, minHeight: 58)
+                    .font(.system(size: 16, weight: .semibold))
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                 }
             }
             .buttonStyle(.glassProminent)
             .tint(staat.sessieStart == nil ? KlimTint.accent : .red)
 
-            Spacer(minLength: 8)
-
             Button { nieuweSessie = true; gekozen = vandaag.isEmpty ? iso(Date()) : vandaag } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 26, weight: .medium))
-                    .frame(width: 66, height: 58)
+                    .font(.system(size: 22, weight: .medium))
+                    .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: UnevenRoundedRectangle(topLeadingRadius: 29, bottomLeadingRadius: 29, style: .continuous))
+            .glassEffect(.regular.interactive(), in: Circle())
         }
-        .padding(.bottom, 6)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
     }
 
     private static let blokKleuren: [Color] = [
@@ -272,7 +287,7 @@ struct AgendaScherm: View {
                 .padding(16)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .padding(.horizontal, 16)
-                .padding(.bottom, 88)
+                .padding(.bottom, 16)
             }
         }
     }
@@ -381,7 +396,7 @@ struct AgendaScherm: View {
             toonVandaag = !metingen.isEmpty
             return
         }
-        toonVandaag = f.minY + f.hoogte < 72 || f.minY > venster - 150
+        toonVandaag = f.minY + f.hoogte < 8 || f.minY > venster - 12
     }
 
     private func iso(_ date: Date) -> String {

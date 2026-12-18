@@ -5,6 +5,7 @@ struct SessieScherm: View {
     @Environment(\.dismiss) private var dismiss
     var datum: String
     var nieuw: Bool = false
+    var bewerkId: Int? = nil
     var blokkenVanSessie: [String: Int]
     var concept: Int?
     var naOpslaan: () -> Void
@@ -34,8 +35,7 @@ struct SessieScherm: View {
     @State private var bezig = false
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
                 Picker("Onderdeel", selection: $stap) {
                     Text("Sessie").tag(1)
                     Text("Conditie").tag(2)
@@ -73,9 +73,14 @@ struct SessieScherm: View {
                 .padding(.bottom, 12)
             }
             .background(KlimAchtergrond())
-            .navigationTitle(gekozenId == nil ? "Nieuwe sessie" : "Sessie")
+            .navigationTitle(nieuw ? "Nieuwe sessie" : "Sessie")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if nieuw {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Sluit") { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Bewaar") { Task { await bewaar() } }.buttonStyle(.glassProminent).disabled(bezig)
                 }
@@ -86,9 +91,7 @@ struct SessieScherm: View {
                     }
                 }
             }
-        }
         .task { await laad() }
-        .presentationDetents([.large])
     }
 
     private var sessie: some View {
@@ -129,18 +132,14 @@ struct SessieScherm: View {
                     }
                 }
             }
-            if let climbs = bundel?.boardsesh, !climbs.isEmpty {
-                Text("Boardsesh").font(.headline)
-                ForEach(climbs) { b in
-                    HStack {
-                        Text(b.graad ?? "?").bold()
-                        Text(b.naam ?? "").foregroundStyle(KlimTint.muted)
-                        Spacer()
-                        Text(b.status ?? "").font(.caption)
-                    }
-                }
-            }
             Text("Boulders").font(.headline).padding(.top, 6)
+            if let climbs = bundel?.boardsesh, !climbs.isEmpty {
+                ForEach(climbs) { b in
+                    BoulderKaart(graad: b.graad ?? "", naam: b.naam ?? "", status: b.status ?? "getopt",
+                                 pogingen: b.pogingen, hoek: b.hoek, opmerking: b.opmerking)
+                }
+                BoulderLegenda()
+            }
             ForEach($boulders) { $b in
                 HStack(spacing: 8) {
                     TextField("graad", text: $b.graad).frame(width: 64)
@@ -154,12 +153,16 @@ struct SessieScherm: View {
                     Button { boulders.removeAll { $0.id == b.id } } label: {
                         Image(systemName: "xmark")
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(KlimTint.muted)
                 }
                 .padding(.horizontal, 10)
                 .frame(minHeight: 48)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(BoulderKleur.van(b.status).opacity(0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(BoulderKleur.van(b.status)).frame(width: 4).padding(.vertical, 8)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             Button {
                 boulders.append(BoulderInvoer())
@@ -256,7 +259,11 @@ struct SessieScherm: View {
         do {
             let dag = try await api.dag(datum)
             bundel = dag
-            if !nieuw, let laatste = dag.trainingen.last(where: { $0.concept != 1 }) {
+            if let id = bewerkId, let gekozen = dag.trainingen.first(where: { $0.id == id && $0.concept != 1 }) {
+                vul(gekozen)
+            } else if nieuw {
+                leeg()
+            } else if let laatste = dag.trainingen.last(where: { $0.concept != 1 }) {
                 vul(laatste)
             } else {
                 leeg()
@@ -369,4 +376,192 @@ private struct BoulderInvoer: Identifiable {
     var graad = ""
     var naam = ""
     var status = "getopt"
+}
+
+enum BoulderKleur {
+    static func van(_ status: String) -> Color {
+        switch status {
+        case "flash": return Color(red: 125 / 255, green: 220 / 255, blue: 154 / 255)
+        case "getopt": return Color(red: 195 / 255, green: 212 / 255, blue: 92 / 255)
+        default: return Color(red: 142 / 255, green: 139 / 255, blue: 153 / 255)
+        }
+    }
+
+    static func detail(status: String, pogingen: Int?, hoek: Double?, opmerking: String?) -> String {
+        var delen: [String] = []
+        switch status {
+        case "flash": delen.append("flash")
+        case "poging": delen.append("poging")
+        case "getopt": delen.append("gedaan")
+        default: if !status.isEmpty { delen.append(status) }
+        }
+        if let pogingen, pogingen > 0 { delen.append("\(pogingen)×") }
+        if let hoek {
+            let rond = abs(hoek - hoek.rounded()) < 0.05
+            delen.append("\(rond ? String(Int(hoek.rounded())) : String(format: "%g", hoek))°")
+        }
+        if let opmerking, !opmerking.isEmpty { delen.append(opmerking) }
+        return delen.joined(separator: " · ")
+    }
+}
+
+struct BoulderKaart: View {
+    var graad: String
+    var naam: String
+    var status: String
+    var pogingen: Int? = nil
+    var hoek: Double? = nil
+    var opmerking: String? = nil
+
+    var body: some View {
+        let kleur = BoulderKleur.van(status)
+        HStack(alignment: .center, spacing: 10) {
+            Text(graad.isEmpty ? "–" : graad)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Color(red: 0.08, green: 0.07, blue: 0.10))
+                .multilineTextAlignment(.center)
+                .frame(minWidth: 44)
+                .padding(.vertical, 4)
+                .padding(.horizontal, 6)
+                .background(kleur, in: Capsule())
+            VStack(alignment: .leading, spacing: 2) {
+                if !naam.isEmpty {
+                    Text(naam).font(.system(size: 16, weight: .semibold))
+                }
+                let regel = BoulderKleur.detail(status: status, pogingen: pogingen, hoek: hoek, opmerking: opmerking)
+                if !regel.isEmpty {
+                    Text(regel).font(.system(size: 13)).foregroundStyle(KlimTint.muted)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(kleur.opacity(0.13), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(alignment: .leading) {
+            Capsule().fill(kleur).frame(width: 4).padding(.vertical, 10)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+struct BoulderLegenda: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            stuk("flash", "flash")
+            stuk("getopt", "gedaan")
+            stuk("poging", "poging")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func stuk(_ status: String, _ naam: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(BoulderKleur.van(status)).frame(width: 10, height: 10)
+            Text(naam).font(.system(size: 13)).foregroundStyle(KlimTint.muted)
+        }
+    }
+}
+
+/// Sessies van één dag. Tikken opent die sessie om te bewerken, het maakt geen nieuwe.
+struct DagLijst: View {
+    @Environment(AppStaat.self) private var staat
+    @Environment(\.dismiss) private var dismiss
+    var datum: String
+    @State private var bundel: DagBundel?
+    @State private var fout: String?
+
+    private var sessies: [Training] {
+        (bundel?.trainingen ?? []).filter { $0.concept != 1 }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if bundel != nil, sessies.isEmpty {
+                    Text("Geen sessies op deze dag.")
+                        .foregroundStyle(KlimTint.muted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 28)
+                }
+                ForEach(sessies) { t in
+                    NavigationLink {
+                        SessieScherm(datum: datum, bewerkId: t.id, blokkenVanSessie: [:], concept: nil, naOpslaan: {})
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(t.type).font(.system(size: 18, weight: .bold))
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(KlimTint.muted)
+                            }
+                            Text(tijdVan(t)).font(.system(size: 15)).foregroundStyle(KlimTint.muted)
+                            if let notities = t.notities, !notities.isEmpty {
+                                Text(notities).font(.system(size: 15)).foregroundStyle(KlimTint.muted).lineLimit(2)
+                            }
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .modifier(KlimKaart(radius: 18))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let climbs = bundel?.boardsesh, !climbs.isEmpty {
+                    Text("Boulders").font(.headline).padding(.top, 8)
+                    ForEach(climbs) { b in
+                        BoulderKaart(graad: b.graad ?? "", naam: b.naam ?? "", status: b.status ?? "getopt",
+                                     pogingen: b.pogingen, hoek: b.hoek, opmerking: b.opmerking)
+                    }
+                    BoulderLegenda()
+                }
+                if let fout {
+                    Text(fout).foregroundStyle(.red).font(.footnote)
+                }
+            }
+            .padding(16)
+        }
+        .background(KlimAchtergrond())
+        .navigationTitle(dagTitel(datum))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Sluit") { dismiss() }
+            }
+        }
+        .task { await laad() }
+        .onAppear { Task { await laad() } }
+    }
+
+    private func laad() async {
+        guard let api = staat.api else { return }
+        do {
+            bundel = try await api.dag(datum)
+            fout = nil
+        } catch {
+            fout = error.localizedDescription
+        }
+    }
+
+    private func tijdVan(_ t: Training) -> String {
+        var delen: [String] = []
+        let van = t.start_tijd ?? ""
+        let tot = t.eind_tijd ?? ""
+        if !van.isEmpty || !tot.isEmpty { delen.append([van, tot].filter { !$0.isEmpty }.joined(separator: " – ")) }
+        if let minuten = t.duur_min { delen.append("\(minuten) min") }
+        return delen.isEmpty ? t.datum : delen.joined(separator: " · ")
+    }
+
+    private func dagTitel(_ iso: String) -> String {
+        let inF = DateFormatter()
+        inF.calendar = Calendar(identifier: .gregorian)
+        inF.timeZone = TimeZone(identifier: "Europe/Amsterdam")
+        inF.dateFormat = "yyyy-MM-dd"
+        guard let datum = inF.date(from: iso) else { return iso }
+        let uit = DateFormatter()
+        uit.locale = Locale(identifier: "nl_NL")
+        uit.timeZone = inF.timeZone
+        uit.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
+        return uit.string(from: datum)
+    }
 }

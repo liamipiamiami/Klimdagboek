@@ -22,11 +22,7 @@ struct SessieLiveWidget: Widget {
                         .monospacedDigit()
                         .multilineTextAlignment(.trailing)
                 }
-                if context.state.regels.isEmpty {
-                    Text("Nog niets verdeeld")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
+                if !context.state.regels.isEmpty {
                     ForEach(context.state.regels) { regel in
                         HStack {
                             Text(regel.naam)
@@ -52,11 +48,11 @@ struct SessieLiveWidget: Widget {
                         .font(.title3.bold())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.regels.isEmpty
-                         ? "Nog niets verdeeld"
-                         : context.state.regels.map { "\($0.naam) \($0.minuten) min" }.joined(separator: " · "))
-                        .font(.caption)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !context.state.regels.isEmpty {
+                        Text(context.state.regels.map { "\($0.naam) \($0.minuten) min" }.joined(separator: " · "))
+                            .font(.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             } compactLeading: {
                 Image(systemName: "figure.climbing")

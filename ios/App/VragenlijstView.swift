@@ -160,22 +160,17 @@ struct VragenlijstScherm: View {
                 .foregroundStyle(KlimTint.muted)
             if boulders.isEmpty { Text("Geen boulders gevonden voor deze dag.").foregroundStyle(KlimTint.muted) }
             ForEach(boulders) { b in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(b.graad.isEmpty ? b.naam : b.graad).font(.system(size: 17, weight: .bold))
-                        Text([b.naam, statusNaam(b.status)].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.system(size: 14)).foregroundStyle(KlimTint.muted)
-                    }
-                    Spacer()
+                HStack(alignment: .center, spacing: 8) {
+                    BoulderKaart(graad: b.graad, naam: b.naam, status: b.status,
+                                 pogingen: b.pogingen, hoek: b.hoek, opmerking: b.opmerking)
                     Button { boulders.removeAll { $0.id == b.id } } label: {
                         Image(systemName: "xmark").frame(width: 36, height: 36)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(KlimTint.muted)
                 }
-                .padding(12)
-                .modifier(KlimKaart(radius: 16))
             }
+            if !boulders.isEmpty { BoulderLegenda() }
             if nieuweBoulder {
                 veld("Graad", text: $boulderGraad)
                 veld("Naam", text: $boulderNaam)
@@ -327,7 +322,8 @@ struct VragenlijstScherm: View {
         if let bundel = try? await api.dag(dag(context.start)) {
             if boulders.isEmpty {
                 boulders = bundel.boardsesh.map {
-                    VraagBoulder(graad: $0.graad ?? "", naam: $0.naam ?? "", status: $0.status ?? "getopt")
+                    VraagBoulder(graad: $0.graad ?? "", naam: $0.naam ?? "", status: $0.status ?? "getopt",
+                                 pogingen: $0.pogingen, hoek: $0.hoek, opmerking: $0.opmerking)
                 }
             }
             if let id = context.concept, let training = bundel.trainingen.first(where: { $0.id == id }) {
@@ -410,14 +406,6 @@ struct VragenlijstScherm: View {
         return (0...23).contains(uur) && (0...59).contains(min)
     }
 
-    private func statusNaam(_ status: String) -> String {
-        switch status {
-        case "flash": return "flash"
-        case "poging": return "poging"
-        default: return "gedaan"
-        }
-    }
-
     private func sterTekst(_ waarde: Double) -> String {
         let tekst = waarde == waarde.rounded() ? String(Int(waarde)) : String(waarde)
         return "\(tekst) sterren"
@@ -440,6 +428,9 @@ private struct VraagBoulder: Identifiable {
     var graad: String
     var naam: String
     var status: String
+    var pogingen: Int? = nil
+    var hoek: Double? = nil
+    var opmerking: String? = nil
 }
 
 private struct VraagWerk: Identifiable {

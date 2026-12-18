@@ -8,6 +8,7 @@ struct InstellingenScherm: View {
     @AppStorage("agenda") private var agenda = "vuur"
     @State private var keuze: PhotosPickerItem?
     @State private var melding: String?
+    @State private var faseNamen: [String: String] = [:]
 
     private let accenten: [(String, String, Color)] = [
         ("paars", "Paars", Color(red: 0.545, green: 0.361, blue: 0.965)),
@@ -80,6 +81,23 @@ struct InstellingenScherm: View {
 
                     kop("Account")
                     Text(staat.ik?.naam ?? "").font(.system(size: 18)).foregroundStyle(KlimTint.muted)
+
+                    kop("Namen van de fases")
+                    ForEach(staat.ik?.fasen ?? []) { fase in
+                        HStack {
+                            Circle().fill(KlimTint.fase(fase.id)).frame(width: 12, height: 12)
+                            TextField(fase.naam, text: Binding(
+                                get: { faseNamen[fase.id] ?? fase.naam },
+                                set: { faseNamen[fase.id] = $0 }
+                            ))
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 48)
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    Button("Namen bewaren") { Task { await bewaarNamen() } }
+                        .buttonStyle(.glass)
+
                     if let melding { Text(melding).font(.footnote).foregroundStyle(.red) }
                 }
                 .padding(16)
@@ -110,6 +128,18 @@ struct InstellingenScherm: View {
             try await staat.api?.zetAvatar(jpeg)
             melding = nil
             await staat.verversIk()
+        } catch { melding = error.localizedDescription }
+    }
+
+    private func bewaarNamen() async {
+        var namen: [String: String] = [:]
+        for fase in staat.ik?.fasen ?? [] {
+            namen[fase.id] = faseNamen[fase.id] ?? fase.naam
+        }
+        do {
+            try await staat.api?.faseNamen(namen)
+            await staat.verversIk()
+            melding = "Namen bewaard."
         } catch { melding = error.localizedDescription }
     }
 }

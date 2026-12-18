@@ -73,6 +73,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(fases.status_code, 200, fases.get_data(as_text=True))
         self.assertEqual(fases.get_json()["perioden"][0]["fase"], "kracht")
         self.assertIn("mijn", self.client.get("/api/v1/routines", headers=headers).get_json())
+        export = self.client.get("/api/v1/export", headers=headers)
+        self.assertEqual(export.status_code, 200, export.get_data(as_text=True))
+        self.assertEqual(export.get_json()["trainingen"][0]["datum"], "2026-12-17")
+        self.assertEqual(self.client.get("/api/v1/export.csv", headers=headers).status_code, 200)
+        koppel = self.client.get("/api/v1/koppelingen", headers=headers).get_json()
+        self.assertFalse(koppel["verbonden"])
+        self.assertEqual(self.client.get("/api/v1/beheer", headers=headers).status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/beheer/categorie", headers=headers, json={"naam": "Hangboard"}).status_code, 403)
 
 
 if __name__ == "__main__":

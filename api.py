@@ -3,6 +3,7 @@
 Authenticatie: POST /api/v1/login geeft een token. Daarna Authorization: Bearer <token>.
 Het token wordt als sha256-hash in api_tokens bewaard.
 """
+import csv
 import hashlib
 import io
 import os
@@ -12,7 +13,7 @@ import secrets
 import time
 from datetime import datetime, timedelta
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -752,3 +753,328 @@ def avatar_weg():
     if os.path.exists(k.avatar_path()):
         os.remove(k.avatar_path())
     return jsonify(ok=True)
+
+
+def _beheerder():
+    if not g.user["beheerder"]:
+        raise ApiFout("Alleen de beheerder kan dit.", 403)
+
+
+def _routine_json(items):
+    k = klim()
+    try:
+        return k.routines.lees_sets(json.dumps(items or []))
+    except (ValueError, TypeError, KeyError, AttributeError, json.JSONDecodeError):
+        raise ApiFout("Controleer de oefeningen: reps of tijd, sets, gewicht en rust.")
+
+
+@bp.get("/export")
+def export():
+    """Het hele dagboek, zoals /export.json op de website."""
+    k = klim()
+    ticks = [json.loads(r["data"]) for r in k.db().execute(
+        "SELECT data FROM boardsesh_ticks WHERE gebruiker=? ORDER BY datum", (k.uid(),))]
+    return jsonify(trainingen=k.all_rows(), boardsesh=ticks)
+
+
+@bp.get("/export.csv")
+def export_csv():
+    k = klim()
+    safe = lambda v: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v
+    out = io.StringIO()
+    writer = csv.writer(out)
+    cols = ["id"] + k.FIELDS
+    writer.writerow(cols)
+    for row in k.all_rows():
+        writer.writerow([safe(row.get(c)) for c in cols])
+    return Response(out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=klimdagboek.csv"})
+
+
+@bp.get("/koppelingen")
+def koppelingen():
+    k = klim()
+    settings = k.boardsesh.load(k.DB_PATH, k.uid())
+    state = k.db().execute("SELECT tijd, fout FROM boardsesh_sync WHERE gebruiker=?", (k.uid(),)).fetchone()
+    when = datetime.fromtimestamp(state["tijd"], k.TZ).strftime("%d-%m %H:%M") if state and state["tijd"] else None
+    aantal = k.db().execute("SELECT COUNT(*) AS n FROM boardsesh_ticks WHERE gebruiker=?", (k.uid(),)).fetchone()["n"]
+    return jsonify(
+        heeft_app=bool(settings.get("client_id")),
+        verbonden=bool(settings.get("refresh")),
+        aantal=aantal, laatst=when, fout=state["fout"] if state else None,
+        redirect_uri=k.redirect_uri())
+
+
+@bp.post("/routines/catalogus")
+def routine_catalogus_opslaan():
+    """Beheerder: gedeelde routine maken of wijzigen. Zelfde regels als /routines/opslaan."""
+    _beheerder()
+    k = klim()
+    data = _json()
+    name = " ".join(str(data.get("naam") or "").split())[:60]
+    items = _routine_json(data.get("oefeningen"))
+    if not name:
+        raise ApiFout("Geef de routine een naam.")
+    rid = str(data.get("id") or "")
+    old = None
+    if rid:
+        old = k.db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (rid,)).fetchone()
+        if not old:
+            raise ApiFout("Die routine bestaat niet meer.", 404)
+    elif k.db().execute("SELECT COUNT(*) AS n FROM routines WHERE gebruiker=0").fetchone()["n"] >= k.routines.MAX_ROUTINES:
+        raise ApiFout("Je hebt al 50 routines.")
+    if k.db().execute("SELECT 1 FROM routines WHERE gebruiker=0 AND naam=? AND id IS NOT ?",
+                      (name, old["id"] if old else None)).fetchone():
+        raise ApiFout("Je hebt al een routine met die naam.")
+    if old:
+        k.db().execute("UPDATE routines SET naam=?, modus='reps', sets=? WHERE id=? AND gebruiker=0",
+                       (name, json.dumps(items), old["id"]))
+    else:
+        k.db().execute("INSERT INTO routines (gebruiker, naam, modus, sets) VALUES (0,?,?,?)",
+                       (name, "reps", json.dumps(items)))
+    k.db().commit()
+    return jsonify(k.routine_list())
+
+
+@bp.delete("/routines/catalogus/<int:routine_id>")
+def routine_catalogus_weg(routine_id):
+    _beheerder()
+    k = klim()
+    row = k.db().execute("SELECT * FROM routines WHERE id=? AND gebruiker=0", (routine_id,)).fetchone()
+    if row:
+        k.db().execute("DELETE FROM routines WHERE id=?", (routine_id,))
+        k.db().commit()
+    return jsonify(k.routine_list())
+
+
+@bp.get("/beheer")
+def beheer():
+    """Alles van de instellingenpagina dat de beheerder op de website kan zien, zonder geheime sleutels."""
+    _beheerder()
+    k = klim()
+    beheer_data = k.oefening_beheer()
+    settings = k.ai.load(k.DB_PATH)
+    data_dir = os.path.dirname(os.path.abspath(k.DB_PATH))
+    try:
+        with open(os.path.join(data_dir, "versie")) as f:
+            version = f.read().strip()
+            version = version[:40] if re.fullmatch(r"[0-9a-f]{40}", version) else "Onbekend"
+    except OSError:
+        version = "Onbekend"
+    try:
+        with open(os.path.join(data_dir, "versie-branch")) as f:
+            branch = f.read().strip()
+            if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", branch):
+                branch = "main"
+    except OSError:
+        branch = "main"
+    try:
+        with open(os.path.join(data_dir, "update-status")) as f:
+            status = f.read().strip()[:500]
+    except OSError:
+        status = "Nog geen website-update aangevraagd."
+    cats = [{"id": r["id"], "naam": r["naam"]} for r in beheer_data["categorieen"]]
+    return jsonify(
+        oefeningen=beheer_data["items"], categorieen=cats,
+        ai=k.ai.status(settings), providers=k.ai.available(settings),
+        prompts={kind: (settings.get("prompts") or {}).get(kind) or k.ai.PROMPTS[kind]
+                 if isinstance(settings.get("prompts"), dict) else k.ai.PROMPTS[kind]
+                 for kind in k.ai.PROMPTS},
+        onderzoeken=k.ai.research_studies(settings),
+        gekozen_onderzoeken=[s["id"] for _, s in k.ai.selected_sources(settings)],
+        versie=version, branch=branch, update=status)
+
+
+@bp.post("/beheer/categorie")
+def categorie_nieuw():
+    _beheerder()
+    k = klim()
+    name = " ".join(str(_json().get("naam") or "").split())[:30]
+    if not name or name.lower() in ("alles", "fingers", "vingers", "overig"):
+        raise ApiFout("Kies een andere naam voor de categorie.")
+    if k.db().execute("SELECT 1 FROM oefening_categorieen WHERE naam=?", (name,)).fetchone():
+        raise ApiFout("Die categorie bestaat al.")
+    k.db().execute("INSERT INTO oefening_categorieen (naam) VALUES (?)", (name,))
+    k.db().commit()
+    return jsonify(ok=True, naam=name)
+
+
+@bp.delete("/beheer/categorie/<int:cat_id>")
+def categorie_weg(cat_id):
+    _beheerder()
+    k = klim()
+    k.db().execute("UPDATE oefeningen_extra SET categorie=NULL WHERE categorie=?", (cat_id,))
+    k.db().execute("UPDATE oefening_aanpassingen SET categorie=NULL WHERE categorie=?", (f"c{cat_id}",))
+    k.db().execute("DELETE FROM oefening_aanpassingen WHERE nieuwe_naam IS NULL AND tekst IS NULL AND foto IS NULL AND categorie IS NULL")
+    k.db().execute("DELETE FROM oefening_categorieen WHERE id=?", (cat_id,))
+    k.db().commit()
+    return jsonify(ok=True)
+
+
+@bp.post("/beheer/oefening")
+def oefening_zet():
+    """Zelfde acties als het beheerformulier: opslaan, verwijderen of een standaardoefening terugzetten."""
+    _beheerder()
+    k = klim()
+    data = _json()
+    target, action = str(data.get("oefening") or "nieuw"), str(data.get("actie") or "opslaan")
+    kind, _, key = target.partition(":")
+    conn = k.db()
+    extra_row = built_in = None
+    if target == "nieuw":
+        kind = "nieuw"
+    elif kind == "e" and key.isdigit():
+        extra_row = conn.execute("SELECT * FROM oefeningen_extra WHERE id=?", (int(key),)).fetchone()
+        if not extra_row:
+            raise ApiFout("Onbekende oefening.")
+    elif kind == "k" and key in {e["naam"] for e in k.klimmen.OEFENINGEN}:
+        built_in = conn.execute("SELECT * FROM oefening_aanpassingen WHERE naam=?", (key,)).fetchone()
+    else:
+        raise ApiFout("Kies een oefening.")
+    shown = extra_row["naam"] if extra_row else (built_in["nieuwe_naam"] if built_in and built_in["nieuwe_naam"] else key)
+    old_photo = extra_row["foto"] if extra_row else (built_in["foto"] if built_in else None)
+    if action == "verwijder" and extra_row:
+        conn.execute("DELETE FROM oefeningen_extra WHERE id=?", (extra_row["id"],))
+        conn.commit()
+        k.verwijder_foto(old_photo)
+        return jsonify(ok=True)
+    if action == "terugzetten" and built_in is not None:
+        k.rename_saved(shown, key)
+        conn.execute("DELETE FROM oefening_aanpassingen WHERE naam=?", (key,))
+        conn.commit()
+        k.verwijder_foto(old_photo)
+        return jsonify(ok=True)
+    name = " ".join(str(data.get("naam") or shown or "").split())[:80]
+    lines = [" ".join(x.split())[:600] for x in str(data.get("tekst") or "").splitlines() if x.strip()][:12]
+    taken = {n.lower() for n in k.bibliotheek.namen(k.DB_PATH)}
+    if kind != "nieuw" and shown:
+        taken.discard(shown.lower())
+    if not name or name.lower() in taken:
+        raise ApiFout("Geef de oefening een naam die nog niet bestaat.")
+    raw_cat = str(data.get("categorie") or "")
+    cat_id = int(raw_cat) if raw_cat.isdigit() and conn.execute(
+        "SELECT 1 FROM oefening_categorieen WHERE id=?", (int(raw_cat),)).fetchone() else None
+    if kind == "k":
+        built_cat = None if raw_cat == "klimmen" else f"c{cat_id}" if cat_id else "overig"
+        default = "\n".join(next(e["uitleg"] for e in k.klimmen.OEFENINGEN if e["naam"] == key))
+        text = None if "\n".join(lines) == default else "\n".join(lines)
+        new_name = name if name != key else None
+        if new_name is None and text is None and old_photo is None and built_cat is None:
+            conn.execute("DELETE FROM oefening_aanpassingen WHERE naam=?", (key,))
+        else:
+            conn.execute("INSERT OR REPLACE INTO oefening_aanpassingen (naam, nieuwe_naam, tekst, foto, categorie) VALUES (?,?,?,?,?)",
+                         (key, new_name, text, old_photo, built_cat))
+        k.rename_saved(shown, name)
+    else:
+        cat = 0 if raw_cat == "klimmen" else cat_id
+        if extra_row:
+            conn.execute("UPDATE oefeningen_extra SET naam=?, uitleg=?, categorie=? WHERE id=?",
+                         (name, "\n".join(lines), cat, extra_row["id"]))
+            k.rename_saved(shown, name)
+        else:
+            conn.execute("INSERT INTO oefeningen_extra (naam, categorie, uitleg, foto) VALUES (?,?,?,?)",
+                         (name, cat, "\n".join(lines), None))
+    conn.commit()
+    return jsonify(ok=True, naam=name)
+
+
+@bp.post("/beheer/ai")
+def ai_zet():
+    _beheerder()
+    k = klim()
+    data = _json()
+    settings = k.ai.load(k.DB_PATH)
+    provider = str(data.get("provider") or "")
+    if provider and (provider not in k.ai.PROVIDERS or not k.ai.key_for(settings, provider)):
+        raise ApiFout("Kies een AI-provider met een ingestelde sleutel.")
+    prompts_in = data.get("prompts") if isinstance(data.get("prompts"), dict) else {}
+    stored = settings.get("prompts") if isinstance(settings.get("prompts"), dict) else {}
+    clean = {}
+    for kind in k.ai.PROMPTS:
+        prompt = str(prompts_in.get(kind) or stored.get(kind) or k.ai.PROMPTS[kind]).strip()
+        if not prompt or len(prompt) > 12000:
+            raise ApiFout("Elke AI-instructie moet 1 tot 12.000 tekens bevatten.")
+        clean[kind] = prompt
+    studies = k.ai.research_studies(settings)
+    allowed = {s["id"] for s in studies}
+    selected = data.get("onderzoeken") if isinstance(data.get("onderzoeken"), list) else []
+    selected = [str(s) for s in selected]
+    if any(s not in allowed for s in selected):
+        raise ApiFout("Een gekozen onderzoek is ongeldig.")
+    settings["provider"] = provider
+    settings["prompts"] = clean
+    settings["research_study_ids"] = list(dict.fromkeys(selected))
+    k.ai.save(k.DB_PATH, settings)
+    return jsonify(ok=True)
+
+
+@bp.post("/beheer/onderzoek")
+def onderzoek_nieuw():
+    _beheerder()
+    k = klim()
+    from urllib.parse import urlsplit
+    data = _json()
+    title, url, summary = str(data.get("titel") or "").strip(), str(data.get("url") or "").strip(), str(data.get("samenvatting") or "").strip()
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        raise ApiFout("Vul een geldige http- of https-link in.")
+    if not title or len(title) > 200:
+        raise ApiFout("Vul een titel in van maximaal 200 tekens.")
+    if (len(url) > 2000 or parsed.scheme not in ("http", "https") or not parsed.hostname
+            or parsed.username or parsed.password):
+        raise ApiFout("Vul een geldige http- of https-link in.")
+    if len(summary) > 4000:
+        raise ApiFout("De samenvatting mag maximaal 4.000 tekens bevatten.")
+    settings = k.ai.load(k.DB_PATH)
+    studies = k.ai.research_studies(settings)
+    if len(studies) >= 100:
+        raise ApiFout("Je kunt maximaal 100 onderzoeken toevoegen.")
+    study = {"id": secrets.token_hex(12), "titel": title, "url": url, "samenvatting": summary}
+    studies.append(study)
+    settings["research_studies"] = studies
+    selected = settings.get("research_study_ids")
+    selected = selected if isinstance(selected, list) else []
+    if data.get("gebruiken"):
+        settings["research_study_ids"] = [*selected, study["id"]]
+    k.ai.save(k.DB_PATH, settings)
+    return jsonify(ok=True, id=study["id"])
+
+
+@bp.delete("/beheer/onderzoek/<study_id>")
+def onderzoek_weg(study_id):
+    _beheerder()
+    k = klim()
+    if not re.fullmatch(r"[0-9a-f]{24}", study_id):
+        raise ApiFout("Onbekend onderzoek.", 404)
+    settings = k.ai.load(k.DB_PATH)
+    studies = k.ai.research_studies(settings)
+    if not any(s["id"] == study_id for s in studies):
+        raise ApiFout("Onbekend onderzoek.", 404)
+    settings["research_studies"] = [s for s in studies if s["id"] != study_id]
+    selected = settings.get("research_study_ids")
+    if isinstance(selected, list):
+        settings["research_study_ids"] = [s for s in selected if s != study_id]
+    k.ai.save(k.DB_PATH, settings)
+    return jsonify(ok=True)
+
+
+@bp.post("/beheer/update")
+def website_update():
+    """Zelfde als de updateknop op de website: schrijft de gevraagde branch naar de datamap."""
+    _beheerder()
+    k = klim()
+    branch = str(_json().get("branch") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._/-]{1,100}", branch):
+        raise ApiFout("Vul een geldige GitHub-branchnaam in.")
+    request_path = os.path.join(os.path.dirname(os.path.abspath(k.DB_PATH)), "update-request")
+    try:
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(request_path, flags, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(branch + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+    except OSError as error:
+        raise ApiFout(f"Update aanvragen is mislukt: {error.strerror or 'controleer de datamap.'}")
+    return jsonify(ok=True, branch=branch)

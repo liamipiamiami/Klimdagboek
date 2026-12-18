@@ -206,6 +206,14 @@ struct CoachActie: Decodable, Identifiable {
     var id: String { tekst }
 }
 
+struct Koppelingen: Decodable {
+    var heeft_app: Bool
+    var verbonden: Bool
+    var aantal: Int
+    var laatst: String?
+    var fout: String?
+}
+
 struct FoutBericht: Decodable {
     var fout: String
 }

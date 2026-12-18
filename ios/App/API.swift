@@ -140,8 +140,45 @@ final class API {
         _ = try await vraag("POST", "koppelingen/boardsesh/sync", leeg: true) as Leeg
     }
 
+    func koppelingen() async throws -> Koppelingen { try await vraag("GET", "koppelingen") }
+
+    func exporteer() async throws -> Data {
+        try await ruw("GET", "export")
+    }
+
+    func faseNamen(_ namen: [String: String]) async throws {
+        _ = try await vraag("POST", "fases/namen", leeg: true, body: ["namen": namen]) as Leeg
+    }
+
+    func routineOpslaan(id: Int?, naam: String, oefeningen: [[String: Any]]) async throws {
+        var body: [String: Any] = ["naam": naam, "oefeningen": oefeningen]
+        if let id { body["id"] = id }
+        _ = try await vraag("POST", "routines/mijn/opslaan", leeg: true, body: body) as Leeg
+    }
+
     private struct Status: Decodable { var api: Int }
     private struct Leeg: Decodable {}
+
+    private func ruw(_ methode: String, _ pad: String) async throws -> Data {
+        var root = basis.absoluteString
+        if !root.hasSuffix("/") { root += "/" }
+        guard let url = URL(string: "api/v1/" + pad, relativeTo: URL(string: root))?.absoluteURL else {
+            throw KlimFout.tekst("Ongeldig adres.")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = methode
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if !(200..<300).contains(code) {
+            if let fout = try? JSONDecoder().decode(FoutBericht.self, from: data) {
+                throw KlimFout.tekst(fout.fout)
+            }
+            throw KlimFout.tekst(code == 401 ? "Niet ingelogd." : "De server antwoordde met \(code).")
+        }
+        return data
+    }
 
     private func vraag<T: Decodable>(_ methode: String, _ pad: String, auth: Bool = true, leeg: Bool = false, body: [String: Any]? = nil) async throws -> T {
         var root = basis.absoluteString

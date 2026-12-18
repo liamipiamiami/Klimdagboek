@@ -27,6 +27,9 @@ struct SessieScherm: View {
     @State private var gevoel = 0.0
     @State private var plezier = 0.0
     @State private var minuten: [String: Int] = [:]
+    @State private var info: [String: String] = [:]
+    @State private var oefeningen = ""
+    @State private var boulders: [BoulderInvoer] = []
     @State private var fout: String?
     @State private var bezig = false
 
@@ -137,6 +140,51 @@ struct SessieScherm: View {
                     }
                 }
             }
+            Text("Boulders").font(.headline).padding(.top, 6)
+            ForEach($boulders) { $b in
+                HStack(spacing: 8) {
+                    TextField("graad", text: $b.graad).frame(width: 64)
+                    TextField("naam", text: $b.naam)
+                    Picker("Resultaat", selection: $b.status) {
+                        Text("Flash").tag("flash")
+                        Text("Gedaan").tag("getopt")
+                        Text("Poging").tag("poging")
+                    }
+                    .pickerStyle(.menu)
+                    Button { boulders.removeAll { $0.id == b.id } } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                }
+                .padding(.horizontal, 10)
+                .frame(minHeight: 48)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            Button {
+                boulders.append(BoulderInvoer())
+            } label: {
+                Label("Boulder toevoegen", systemImage: "plus")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.glass)
+            Text("Workouts").font(.headline).padding(.top, 6)
+            TextField("Eén oefening per regel", text: $oefeningen, axis: .vertical)
+                .lineLimit(2...6)
+                .padding(12)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if let blokken = staat.ik?.blokken, blokken.contains(where: { (minuten[$0.id] ?? 0) > 0 }) {
+                Text("Extra bij een blok").font(.headline).padding(.top, 6)
+                ForEach(blokken.filter { (minuten[$0.id] ?? 0) > 0 }) { blok in
+                    TextField("Extra info over \(blok.naam)", text: Binding(
+                        get: { info[blok.id] ?? "" },
+                        set: { info[blok.id] = $0 }
+                    ), axis: .vertical)
+                    .lineLimit(1...3)
+                    .padding(12)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+            }
         }
     }
 
@@ -243,7 +291,15 @@ struct SessieScherm: View {
         slaapTot = t.slaap_tot ?? ""
         gevoel = t.gevoel ?? 0
         plezier = t.plezier ?? 0
+        oefeningen = t.oefeningen ?? ""
         minuten = Dictionary(uniqueKeysWithValues: (t.blokken ?? [:]).map { ($0.key, $0.value.min ?? 0) })
+        info = Dictionary(uniqueKeysWithValues: (t.blokken ?? [:]).compactMap { key, value in
+            guard let tekst = value.info, !tekst.isEmpty else { return nil }
+            return (key, tekst)
+        })
+        boulders = (t.boulders ?? []).map {
+            BoulderInvoer(graad: $0.graad ?? "", naam: $0.naam ?? "", status: $0.status ?? "getopt")
+        }
     }
 
     private func leeg() {
@@ -252,6 +308,9 @@ struct SessieScherm: View {
         notities = ""
         pijn = ""
         gewicht = ""
+        oefeningen = ""
+        boulders = []
+        info = [:]
         gevoel = 0
         plezier = 0
     }
@@ -259,13 +318,19 @@ struct SessieScherm: View {
     private func bodyJSON(conceptId: Int?) -> [String: Any] {
         var blokken: [String: Any] = [:]
         for (key, value) in minuten where value > 0 {
-            blokken[key] = ["min": value]
+            var blok: [String: Any] = ["min": value]
+            if let extra = info[key], !extra.isEmpty { blok["info"] = extra }
+            blokken[key] = blok
         }
         var body: [String: Any] = [
             "datum": datum, "type": type, "start_tijd": start, "eind_tijd": eind,
             "notities": notities, "pijn": pijn, "cafeine": cafeine,
             "eten_voor": etenVoor, "eten_na": etenNa, "supplementen": supplementen,
             "slaap_van": slaapVan, "slaap_tot": slaapTot, "blokken": blokken,
+            "oefeningen": oefeningen,
+            "boulders": boulders.filter { !$0.graad.isEmpty || !$0.naam.isEmpty }.map {
+                ["graad": $0.graad, "naam": $0.naam, "status": $0.status]
+            },
         ]
         if gevoel > 0 { body["gevoel"] = gevoel }
         if plezier > 0 { body["plezier"] = plezier }
@@ -297,4 +362,11 @@ struct SessieScherm: View {
             fout = error.localizedDescription
         }
     }
+}
+
+private struct BoulderInvoer: Identifiable {
+    var id = UUID()
+    var graad = ""
+    var naam = ""
+    var status = "getopt"
 }

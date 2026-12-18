@@ -11,6 +11,10 @@ struct AgendaScherm: View {
     @State private var nieuweSessie = false
     @State private var bezigMeer = false
     @State private var startKlaar = false
+    @State private var toonVandaag = false
+    @State private var vandaagMaandId: String?
+    @State private var venster: CGFloat = 800
+    @State private var metingen: [MaandMeet] = []
 
     enum Bestemming: Identifiable {
         case workouts, fases, coach, account, instellingen
@@ -26,64 +30,84 @@ struct AgendaScherm: View {
     }
 
     var body: some View {
-        ZStack {
+        GeometryReader { geo in
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 22) {
-                        ForEach(maanden) { maand in
-                            MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
-                                .id(maand.id)
-                                .onAppear {
-                                    if startKlaar, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
-                                    if startKlaar, maand.id == maanden.first?.id { Task { await meer(vooruit: false, proxy: proxy) } }
+                ZStack {
+                    ScrollView {
+                        LazyVStack(spacing: 22) {
+                            ForEach(maanden) { maand in
+                                MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
+                                    .id(maand.id)
+                                    .onAppear {
+                                        if startKlaar, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
+                                        if startKlaar, maand.id == maanden.first?.id { Task { await meer(vooruit: false, proxy: proxy) } }
+                                    }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 70)
+                        .padding(.bottom, 130)
+                    }
+                    .coordinateSpace(name: "agenda")
+                    .onPreferenceChange(MaandYKey.self) { metingen = $0; herberekenVandaag() }
+                    .task {
+                        await laad()
+                        if let id = vandaagMaandId {
+                            proxy.scrollTo(id, anchor: .center)
+                        }
+                        try? await Task.sleep(for: .milliseconds(600))
+                        startKlaar = true
+                        herberekenVandaag()
+                    }
+
+                    VStack {
+                        HStack {
+                            Spacer()
+                            Menu {
+                                Button("Account", systemImage: "person") { bestemming = .account }
+                                Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
+                                Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
+                                Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
+                                Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                                    Task { await staat.uitloggen() }
                                 }
+                            } label: {
+                                if let foto = staat.avatar {
+                                    Image(uiImage: foto).resizable().scaledToFill()
+                                        .frame(width: 50, height: 50).clipShape(Circle())
+                                } else {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .font(.title2)
+                                        .frame(width: 50, height: 50)
+                                }
+                            }
+                            .buttonStyle(.glass)
+                            .buttonBorderShape(.circle)
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        Spacer()
+                        if toonVandaag {
+                            Button {
+                                if let id = vandaagMaandId {
+                                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .center) }
+                                }
+                            } label: {
+                                Text("Vandaag")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .padding(.horizontal, 8)
+                            }
+                            .buttonStyle(.glass)
+                            .padding(.bottom, 10)
+                        }
+                        balk
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 70)
-                    .padding(.bottom, 120)
-                }
-                .task {
-                    await laad()
-                    if let id = maanden.first(where: { $0.weken.flatMap { $0 }.contains(where: \.vandaag) })?.id {
-                        proxy.scrollTo(id, anchor: .center)
-                    }
-                    try? await Task.sleep(for: .milliseconds(600))
-                    startKlaar = true
+
+                    if toonPaneel { paneel }
                 }
             }
-
-            VStack {
-                HStack {
-                    Spacer()
-                    Menu {
-                        Button("Account", systemImage: "person") { bestemming = .account }
-                        Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
-                        Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
-                        Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
-                        Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            Task { await staat.uitloggen() }
-                        }
-                    } label: {
-                        if let foto = staat.avatar {
-                            Image(uiImage: foto).resizable().scaledToFill()
-                                .frame(width: 50, height: 50).clipShape(Circle())
-                        } else {
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.title2)
-                                .frame(width: 50, height: 50)
-                        }
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                Spacer()
-                balk
-            }
-
-            if toonPaneel { paneel }
+            .onAppear { venster = geo.size.height }
+            .onChange(of: geo.size.height) { _, hoogte in venster = hoogte }
         }
         .task { await staat.verversIk() }
         .onChange(of: gekozen) { _, nieuw in if nieuw == nil { Task { await laad() } } }
@@ -297,6 +321,8 @@ struct AgendaScherm: View {
             var alle = eerste.maanden
             for m in vervolg.maanden where !alle.contains(where: { $0.id == m.id }) { alle.append(m) }
             maanden = alle
+            vandaagMaandId = alle.first { $0.weken.flatMap { $0 }.contains(where: \.vandaag) }?.id
+            herberekenVandaag()
         } catch {
             staat.fout = error.localizedDescription
         }
@@ -327,12 +353,49 @@ struct AgendaScherm: View {
         } catch {}
     }
 
+    /// De knop verschijnt zodra de maand van vandaag uit beeld is, ook als die door lui scrollen niet meer geladen is.
+    private func herberekenVandaag() {
+        guard startKlaar, let id = vandaagMaandId else { return }
+        guard let f = metingen.first(where: { $0.id == id }) else {
+            toonVandaag = !metingen.isEmpty
+            return
+        }
+        toonVandaag = f.minY + f.hoogte < 72 || f.minY > venster - 150
+    }
+
     private func iso(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.timeZone = TimeZone(identifier: "Europe/Amsterdam")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
+    }
+}
+
+struct MaandMeet: Equatable {
+    var id: String
+    var minY: CGFloat
+    var hoogte: CGFloat
+}
+
+struct MaandYKey: PreferenceKey {
+    static var defaultValue: [MaandMeet] = []
+    static func reduce(value: inout [MaandMeet], nextValue: () -> [MaandMeet]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
+/// Draait een label een kwartslag en laat het in de layout alleen de hoogte van de tekst breed zijn.
+struct Gekanteld: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let size = child.sizeThatFits(.unspecified)
+        return CGSize(width: size.height, height: size.width)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified)
     }
 }
 
@@ -350,35 +413,46 @@ struct MaandRij: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(spacing: 5) {
-                ForEach(Array(rijen.enumerated()), id: \.offset) { _, rij in
-                    HStack(spacing: 5) {
-                        ForEach(rij) { dag in cel(dag) }
-                        ForEach(0..<(7 - rij.count), id: \.self) { _ in
-                            Color.clear.frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
-                        }
+        HStack(alignment: .top, spacing: 6) {
+            raster
+                .padding(7)
+                .frame(maxWidth: .infinity)
+                .modifier(KlimKaart(radius: 20))
+            Gekanteld {
+                HStack(spacing: 5) {
+                    Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(String(maand.jaar))
+                        .font(.system(size: 15))
+                        .foregroundStyle(KlimTint.muted)
+                }
+                .fixedSize()
+                .rotationEffect(.degrees(90))
+            }
+            .padding(.top, 6)
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear.preference(
+                    key: MaandYKey.self,
+                    value: [MaandMeet(id: maand.id, minY: geo.frame(in: .named("agenda")).minY, hoogte: geo.size.height)]
+                )
+            }
+        }
+    }
+
+    /// Zeven gelijke vierkanten per rij, met dezelfde afronding als de website (13 pt, niet rond).
+    private var raster: some View {
+        VStack(spacing: 5) {
+            ForEach(Array(rijen.enumerated()), id: \.offset) { _, rij in
+                HStack(spacing: 5) {
+                    ForEach(rij) { dag in cel(dag) }
+                    ForEach(0..<(7 - rij.count), id: \.self) { _ in
+                        Color.clear.aspectRatio(1, contentMode: .fit)
                     }
                 }
             }
-            .padding(7)
-            .frame(maxWidth: .infinity)
-            .modifier(KlimKaart())
-            // de maandnaam staat verticaal; als overlay, zodat hij de indeling niet beïnvloedt
-            Color.clear
-                .frame(width: 24, height: 1)
-                .overlay(alignment: .topLeading) {
-                    HStack(spacing: 5) {
-                        Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
-                            .font(.system(size: 19, weight: .semibold))
-                        Text(String(maand.jaar)).font(.system(size: 17)).foregroundStyle(KlimTint.muted)
-                    }
-                    .fixedSize()
-                    .rotationEffect(.degrees(90), anchor: .topLeading)
-                    .offset(x: 24, y: 6)
-                }
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func cel(_ dag: DagCel) -> some View {
@@ -386,14 +460,16 @@ struct MaandRij: View {
         let basis = level > 0 ? KlimTint.hitte(level).opacity(Self.dekking[level]) : Color.white.opacity(0.05)
         let faseKleur = KlimTint.fase(dag.fase)
         return Button { kies(dag.datum) } label: {
-            Text("\(dag.dag)")
-                .font(.system(size: 17, weight: dag.vandaag ? .bold : .regular))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(dag.vandaag ? Self.vandaagBlauw : (level >= 5 ? Color.white : KlimTint.tekst))
-                .shadow(color: dag.vandaag ? Self.vandaagBlauw.opacity(0.9) : .clear, radius: 6)
-                .frame(maxWidth: .infinity)
+            Color.clear
                 .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    Text("\(dag.dag)")
+                        .font(.system(size: 15, weight: dag.vandaag ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(dag.vandaag ? Self.vandaagBlauw : (level >= 5 ? Color.white : KlimTint.tekst))
+                        .shadow(color: dag.vandaag ? Self.vandaagBlauw.opacity(0.9) : .clear, radius: 6)
+                }
                 .background(basis, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 13, style: .continuous)

@@ -166,6 +166,8 @@ struct AccountScherm: View {
     @State private var nieuw = ""
     @State private var melding: String?
     @State private var bezig = false
+    @State private var koppeling: Koppelingen?
+    @State private var exportBestand: URL?
 
     var body: some View {
         NavigationStack {
@@ -174,7 +176,13 @@ struct AccountScherm: View {
                     Text(staat.ik?.naam ?? "").font(.title.bold())
                     HStack {
                         Image(systemName: "link")
-                        Text(staat.ik?.boardsesh == true ? "Boardsesh gekoppeld" : "Boardsesh niet gekoppeld")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(staat.ik?.boardsesh == true ? "Boardsesh gekoppeld" : "Boardsesh niet gekoppeld")
+                            if let koppeling {
+                                Text("\(koppeling.aantal) beklimmingen\(koppeling.laatst.map { " · \($0)" } ?? "")")
+                                    .font(.caption).foregroundStyle(KlimTint.muted)
+                            }
+                        }
                         Spacer()
                     }
                     .padding(14)
@@ -196,6 +204,14 @@ struct AccountScherm: View {
                     Button("Wachtwoord bewaren") { Task { await wachtwoord() } }
                         .buttonStyle(.glassProminent)
                         .disabled(bezig)
+                    Button("Dagboek exporteren") { Task { await exporteer() } }
+                        .buttonStyle(.glass)
+                    if let exportBestand {
+                        ShareLink(item: exportBestand) {
+                            Label("Deel klimdagboek.json", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.glassProminent)
+                    }
                     if let melding { Text(melding).font(.footnote).foregroundStyle(KlimTint.muted) }
                     Button("Uitloggen", role: .destructive) { Task { await staat.uitloggen() } }
                         .buttonStyle(.glass)
@@ -211,7 +227,10 @@ struct AccountScherm: View {
                 }
             }
         }
-        .task { await staat.verversIk() }
+        .task {
+            await staat.verversIk()
+            koppeling = try? await staat.api?.koppelingen()
+        }
     }
 
     private func sync() async {
@@ -234,6 +253,18 @@ struct AccountScherm: View {
             huidig = ""
             nieuw = ""
             melding = "Wachtwoord aangepast."
+        } catch { melding = error.localizedDescription }
+    }
+
+    private func exporteer() async {
+        bezig = true
+        defer { bezig = false }
+        do {
+            guard let data = try await staat.api?.exporteer() else { return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("klimdagboek.json")
+            try data.write(to: url, options: .atomic)
+            exportBestand = url
+            melding = "Export klaar. Je kunt het bestand delen."
         } catch { melding = error.localizedDescription }
     }
 }

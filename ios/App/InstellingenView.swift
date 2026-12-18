@@ -9,6 +9,7 @@ struct InstellingenScherm: View {
     @State private var keuze: PhotosPickerItem?
     @State private var melding: String?
     @State private var faseNamen: [String: String] = [:]
+    @State private var uitloggenVragen = false
 
     private let accenten: [(String, String, Color)] = [
         ("paars", "Paars", Color(red: 0.545, green: 0.361, blue: 0.965)),
@@ -99,11 +100,21 @@ struct InstellingenScherm: View {
                         .buttonStyle(.glass)
 
                     if let melding { Text(melding).font(.footnote).foregroundStyle(.red) }
+
+                    kop("Uitloggen")
+                    Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                        uitloggenVragen = true
+                    }
+                    .buttonStyle(.glass)
                 }
                 .padding(16)
             }
         }
         .background(KlimAchtergrond())
+        .confirmationDialog("Uitloggen?", isPresented: $uitloggenVragen, titleVisibility: .visible) {
+            Button("Uitloggen", role: .destructive) { Task { await staat.uitloggen() } }
+            Button("Annuleer", role: .cancel) {}
+        }
         .onChange(of: keuze) { _, item in
             guard let item else { return }
             Task { await upload(item) }

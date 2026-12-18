@@ -263,6 +263,12 @@ struct SessieScherm: View {
                 vul(gekozen)
             } else if nieuw {
                 leeg()
+                // een sessie die al loopt (bijvoorbeeld gestart op de website): begin- en eindtijd overnemen
+                if let id = concept, let draft = dag.trainingen.first(where: { $0.id == id }) {
+                    type = draft.type
+                    start = draft.start_tijd ?? start
+                    eind = draft.eind_tijd ?? eind
+                }
             } else if let laatste = dag.trainingen.last(where: { $0.concept != 1 }) {
                 vul(laatste)
             } else {
@@ -477,10 +483,38 @@ struct DagLijst: View {
         (bundel?.trainingen ?? []).filter { $0.concept != 1 }
     }
 
+    /// Een sessie die op de website (of in de app) is gestart maar nog niet is afgerond.
+    private var lopend: [Training] {
+        (bundel?.trainingen ?? []).filter { $0.concept == 1 }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if bundel != nil, sessies.isEmpty {
+                ForEach(lopend) { t in
+                    NavigationLink {
+                        SessieScherm(datum: datum, nieuw: true, blokkenVanSessie: [:], concept: t.id, naOpslaan: {})
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(t.type).font(.system(size: 18, weight: .bold))
+                                Text("Niet afgerond")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(Color.orange.opacity(0.35), in: Capsule())
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(KlimTint.muted)
+                            }
+                            Text(tijdVan(t)).font(.system(size: 15)).foregroundStyle(KlimTint.muted)
+                            Text("Tik om af te ronden en te bewaren.").font(.system(size: 14)).foregroundStyle(KlimTint.muted)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .modifier(KlimKaart(radius: 18))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if bundel != nil, sessies.isEmpty, lopend.isEmpty {
                     Text("Geen sessies op deze dag.")
                         .foregroundStyle(KlimTint.muted)
                         .frame(maxWidth: .infinity)

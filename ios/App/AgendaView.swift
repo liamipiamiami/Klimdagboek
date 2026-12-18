@@ -158,9 +158,6 @@ struct AgendaScherm: View {
                 Button("Fases", systemImage: "circle.hexagongrid") { bestemming = .fases }
                 Button("Instellingen", systemImage: "gearshape") { bestemming = .instellingen }
                 Button("AI-coach", systemImage: "sparkles") { bestemming = .coach }
-                Button("Uitloggen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    Task { await staat.uitloggen() }
-                }
             } label: {
                 if let foto = staat.avatar {
                     Image(uiImage: foto).resizable().scaledToFill()

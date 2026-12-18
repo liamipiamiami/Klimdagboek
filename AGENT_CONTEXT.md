@@ -59,3 +59,7 @@
 
 25. Branch `iphone_app_grok_v2`: native iOS 26-app in `ios/` (SwiftUI, Liquid Glass via `.glass` / `.glassProminent` / `glassEffect`). De app laadt de website niet. `api.py` is een JSON-API onder `/api/v1` met een Bearer-token (hash in `api_tokens`). `guard()` slaat `/api/` over zodat er geen formulier-CSRF of HTML-redirect is. Website-routes blijven ongewijzigd in gedrag.
 
+
+## API-dekking en lopende sessies (branch iphone_app_polished)
+- `tests/test_api_dekking.py` faalt als er een websiteroute bijkomt zonder API-tegenhanger (zet hem in API_TEGENHANGER of BEWUST_ALLEEN_WEB). `/api/v1/status` geeft `functies`.
+- `absorb_concepts` (app.py): een afgeronde sessie neemt de lopende timer-sessie van die dag op (sets blijven), zodat de app niet "Niet afgerond" toont.

@@ -254,14 +254,23 @@ def _bewaar(values, entry_id=None, concept=None, samen=None):
             (other, k.uid(), day)).fetchone()
         if row and not row["concept"] and not any(row[f] for f in k.LOS_BLIJFT):
             conn.execute("DELETE FROM trainingen WHERE id=?", (other,))
+    k.absorb_concepts(day)
     conn.commit()
     saved = conn.execute("SELECT * FROM trainingen WHERE id=?", (entry_id,)).fetchone()
     return _rij(saved)
 
 
+def bp_regels():
+    from flask import current_app
+    return [r for r in current_app.url_map.iter_rules() if r.endpoint.startswith("api.")]
+
+
 @bp.get("/status")
 def status():
-    return jsonify(app="klimdagboek", api=1)
+    # `functies` wordt vanzelf bijgewerkt als er een endpoint bijkomt: de app kan erop controleren
+    functies = sorted({r.rule.split("/api/v1/", 1)[1].split("/")[0].split("<")[0]
+                       for r in bp_regels() if "/api/v1/" in r.rule} - {""})
+    return jsonify(app="klimdagboek", api=1, functies=functies)
 
 
 @bp.post("/login")
@@ -341,6 +350,8 @@ def dag(dag):
     day = k.parse_date(dag)
     if not day:
         raise ApiFout("Ongeldige datum.")
+    k.absorb_concepts(day.isoformat())  # ruimt een oude 'niet afgeronde' sessie op naast een afgeronde
+    k.db().commit()
     rows = k.db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
                           (k.uid(), day.isoformat())).fetchall()
     k.boardsesh.sync_in_background(k.DB_PATH, k.uid())

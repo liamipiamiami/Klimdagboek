@@ -636,6 +636,33 @@ def merge_live(day):
             db().execute("DELETE FROM trainingen WHERE id=?", (entry_id,))
 
 
+def _minuten(tijd):
+    uur, minuut = str(tijd).split(":")[:2]
+    return int(uur) * 60 + int(minuut)
+
+
+def absorb_concepts(day):
+    """Een sessie die is afgerond (bijvoorbeeld via het formulier op de website) hoort geen 'niet afgeronde' timersessie
+    meer naast zich te hebben: die lopende sessie wordt erin opgenomen (zijn workout-sets blijven bewaard) en verdwijnt.
+    Dezelfde sessie = de tijden overlappen, of de afgeronde sessie is bewaard nadat de timer voor het laatst tikte."""
+    rows = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=?", (uid(), day)).fetchall()
+    klaar = [r for r in rows if not r["concept"]]
+    for open_ in [r for r in rows if r["concept"]]:
+        for f in klaar:
+            try:
+                overlapt = (_minuten(open_["start_tijd"]) <= _minuten(f["eind_tijd"] or f["start_tijd"])
+                            and _minuten(f["start_tijd"]) <= _minuten(open_["eind_tijd"] or open_["start_tijd"]))
+            except (AttributeError, ValueError, TypeError):
+                overlapt = False
+            jonger = (f["gewijzigd"] or "") >= (open_["gewijzigd"] or "")
+            if overlapt or jonger:
+                db().execute("DELETE FROM trainingen WHERE id=?", (open_["id"],))
+                if open_["sets"] and not f["sets"]:
+                    db().execute("UPDATE trainingen SET sets=?, routine=?, live_id=? WHERE id=?",
+                                 (open_["sets"], open_["routine"], open_["live_id"], f["id"]))
+                break
+
+
 @app.post("/opslaan")
 @app.post("/opslaan/<int:entry_id>")
 def save(entry_id=None):
@@ -656,6 +683,7 @@ def save(entry_id=None):
     else:
         db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, "
                      "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [entry_id, uid()])
+    absorb_concepts(values[0])
     db().commit()
     return back(values[0])
 

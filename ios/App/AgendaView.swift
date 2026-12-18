@@ -15,6 +15,9 @@ struct AgendaScherm: View {
     @State private var vandaagMaandId: String?
     @State private var venster: CGFloat = 800
     @State private var metingen: [MaandMeet] = []
+    @State private var magBijladen = false
+    @State private var vragen: VragenContext?
+    @State private var korteSessie = false
 
     enum Bestemming: Identifiable {
         case workouts, fases, coach, account, instellingen
@@ -35,12 +38,15 @@ struct AgendaScherm: View {
                 ZStack {
                     ScrollView {
                         LazyVStack(spacing: 22) {
+                            Color.clear.frame(height: 1).id("ouder").onAppear {
+                                guard magBijladen else { return }
+                                Task { await meer(vooruit: false, proxy: proxy) }
+                            }
                             ForEach(maanden) { maand in
                                 MaandRij(maand: maand) { nieuweSessie = false; gekozen = $0 }
                                     .id(maand.id)
                                     .onAppear {
-                                        if startKlaar, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
-                                        if startKlaar, maand.id == maanden.first?.id { Task { await meer(vooruit: false, proxy: proxy) } }
+                                        if magBijladen, maand.id == maanden.last?.id { Task { await meer(vooruit: true, proxy: nil) } }
                                     }
                             }
                         }
@@ -53,9 +59,13 @@ struct AgendaScherm: View {
                     .task {
                         await laad()
                         if let id = vandaagMaandId {
-                            proxy.scrollTo(id, anchor: .center)
+                            proxy.scrollTo(id, anchor: .top)
                         }
-                        try? await Task.sleep(for: .milliseconds(600))
+                        try? await Task.sleep(for: .milliseconds(400))
+                        if let id = vandaagMaandId {
+                            proxy.scrollTo(id, anchor: .top)
+                        }
+                        magBijladen = true
                         startKlaar = true
                         herberekenVandaag()
                     }
@@ -90,7 +100,7 @@ struct AgendaScherm: View {
                         if toonVandaag {
                             Button {
                                 if let id = vandaagMaandId {
-                                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .center) }
+                                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .top) }
                                 }
                             } label: {
                                 Text("Vandaag")
@@ -135,6 +145,17 @@ struct AgendaScherm: View {
             case .account: AccountScherm()
             case .instellingen: InstellingenScherm()
             }
+        }
+        .fullScreenCover(item: $vragen) { ctx in
+            VragenlijstScherm(context: ctx)
+        }
+        .alert("Korte sessie", isPresented: $korteSessie) {
+            Button("Stoppen zonder vragenlijst", role: .destructive) {
+                Task { await staat.annuleerSessie(); toonPaneel = false }
+            }
+            Button("Doorgaan", role: .cancel) {}
+        } message: {
+            Text("Deze sessie duurt nog geen minuut.")
         }
         .alert("Klimdagboek", isPresented: Binding(get: { staat.fout != nil }, set: { if !$0 { staat.fout = nil } })) {
             Button("Oké", role: .cancel) { staat.fout = nil }
@@ -233,10 +254,15 @@ struct AgendaScherm: View {
                         }
                         .buttonStyle(.glass)
                         Button {
-                            let dag = staat.sessieStart.map { iso($0) } ?? vandaag
-                            toonPaneel = false
-                            nieuweSessie = false
-                            gekozen = dag
+                            guard staat.sessieStart != nil else { return }
+                            if let start = staat.sessieStart, Date().timeIntervalSince(start) < 60 {
+                                korteSessie = true
+                                return
+                            }
+                            if let ctx = staat.pakVoorVragen() {
+                                toonPaneel = false
+                                vragen = ctx
+                            }
                         } label: {
                             Text("Sessie stoppen").font(.system(size: 17, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 50)
                         }
@@ -312,16 +338,11 @@ struct AgendaScherm: View {
         laden = true
         defer { laden = false }
         let nu = Date()
-        let cal = Calendar(identifier: .gregorian)
-        let start = cal.date(byAdding: .month, value: -6, to: nu) ?? nu
         do {
-            let eerste = try await api.agenda(van: sleutel(start), aantal: 18)
-            let vervolg = try await api.agenda(van: sleutel(cal.date(byAdding: .month, value: 12, to: start) ?? nu), aantal: 12)
-            vandaag = eerste.vandaag
-            var alle = eerste.maanden
-            for m in vervolg.maanden where !alle.contains(where: { $0.id == m.id }) { alle.append(m) }
-            maanden = alle
-            vandaagMaandId = alle.first { $0.weken.flatMap { $0 }.contains(where: \.vandaag) }?.id
+            let geladen = try await api.agenda(van: sleutel(nu), aantal: 14)
+            vandaag = geladen.vandaag
+            maanden = geladen.maanden
+            vandaagMaandId = geladen.maanden.first { $0.weken.flatMap { $0 }.contains(where: \.vandaag) }?.id
             herberekenVandaag()
         } catch {
             staat.fout = error.localizedDescription
@@ -413,23 +434,14 @@ struct MaandRij: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst()) \(String(maand.jaar))")
+                .font(.system(size: 22, weight: .bold))
+                .padding(.leading, 6)
             raster
                 .padding(7)
                 .frame(maxWidth: .infinity)
                 .modifier(KlimKaart(radius: 20))
-            Gekanteld {
-                HStack(spacing: 5) {
-                    Text(maand.naam.prefix(1).uppercased() + maand.naam.dropFirst())
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(String(maand.jaar))
-                        .font(.system(size: 15))
-                        .foregroundStyle(KlimTint.muted)
-                }
-                .fixedSize()
-                .rotationEffect(.degrees(90))
-            }
-            .padding(.top, 6)
         }
         .background {
             GeometryReader { geo in

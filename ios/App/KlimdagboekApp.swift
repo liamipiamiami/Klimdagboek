@@ -153,6 +153,7 @@ final class AppStaat {
             sessieId = id
             sessieBlokken = [:]
             laatstBlok = start
+            SessieLive.start(om: start)
         } catch {
             fout = error.localizedDescription
         }
@@ -168,6 +169,25 @@ final class AppStaat {
         sessieStart = nil
         sessieId = nil
         sessieBlokken = [:]
+        SessieLive.stop()
+    }
+
+    /// De timer stopt en de Live Activity verdwijnt; de concept-training blijft voor de vragenlijst.
+    func pakVoorVragen() -> VragenContext? {
+        guard let start = sessieStart else { return nil }
+        let ctx = VragenContext(start: start, eind: Date(), blokken: sessieBlokken, concept: sessieId)
+        sessieStart = nil
+        sessieId = nil
+        sessieBlokken = [:]
+        laatstBlok = nil
+        SessieLive.stop()
+        return ctx
+    }
+
+    func duwLive() {
+        guard sessieStart != nil else { return }
+        let namen = Dictionary(uniqueKeysWithValues: (ik?.blokken ?? []).map { ($0.id, $0.naam) })
+        SessieLive.werkBij(sessieBlokken, namen: namen)
     }
 
     func vink(_ key: String) {
@@ -177,11 +197,21 @@ final class AppStaat {
         let minuten = max(1, Int(nu.timeIntervalSince(vanaf) / 60))
         sessieBlokken[key, default: 0] += minuten
         laatstBlok = nu
+        duwLive()
     }
+}
+
+struct VragenContext: Identifiable {
+    let id = UUID()
+    var start: Date
+    var eind: Date
+    var blokken: [String: Int]
+    var concept: Int?
 }
 
 struct RootView: View {
     @Environment(AppStaat.self) private var staat
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("accent") private var accentKey = "paars"
     @AppStorage("agenda") private var agendaKey = "vuur"
 
@@ -197,6 +227,9 @@ struct RootView: View {
         .foregroundStyle(KlimTint.tekst)
         .tint(KlimTint.accent)
         .id(accentKey + agendaKey)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { staat.duwLive() }
+        }
     }
 }
 

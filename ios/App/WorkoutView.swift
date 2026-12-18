@@ -7,21 +7,34 @@ struct WorkoutScherm: View {
     @State private var lijst: WorkoutLijst?
     @State private var routines: RoutineBundel?
     @State private var zoek = ""
-    @State private var spier = ""
     @State private var actief: WerkStart?
     @State private var fout: String?
+    @State private var catalogus = false
+    @State private var bewerkRoutine: Routine?
+    @State private var bewerkOefening: Oefening?
+    @State private var wegRoutine: Routine?
+    @State private var wegOefening: Oefening?
+
+    private var nogNietBinnen: [Routine] {
+        (routines?.catalogus ?? []).filter { $0.gedownload != true }
+    }
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Workouts")
-                .font(.system(size: 26, weight: .bold))
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.top, 16)
+            if catalogus {
+                kop("Routines toevoegen") { catalogus = false }
+            } else if tab == 1 {
+                kop("Oefeningen toevoegen") { tab = 0 }
+            } else {
+                Text("Workouts")
+                    .font(.system(size: 26, weight: .bold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                webSegment
+            }
 
-            webSegment
-
-            if tab == 1 {
+            if tab == 1 && !catalogus {
                 TextField("Zoeken", text: $zoek)
                     .padding(12)
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -32,23 +45,28 @@ struct WorkoutScherm: View {
 
             ScrollView {
                 VStack(spacing: 12) {
-                    if tab == 2 {
-                        ForEach(routines?.mijn ?? []) { r in routineKaart(r, vanMij: true) }
-                        if !(routines?.catalogus ?? []).isEmpty {
-                            Text("Routines toevoegen")
-                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted)
-                                .underline().padding(.top, 14)
-                            ForEach(routines?.catalogus ?? []) { r in routineKaart(r, vanMij: false) }
+                    if catalogus {
+                        if nogNietBinnen.isEmpty {
+                            Text("Je hebt alle routines al.").foregroundStyle(KlimTint.muted).padding(.top, 20)
                         }
+                        ForEach(nogNietBinnen) { r in catalogusKaart(r) }
+                    } else if tab == 2 {
+                        if (routines?.mijn ?? []).isEmpty {
+                            Text("Je hebt nog geen routines.").foregroundStyle(KlimTint.muted).padding(.top, 12)
+                        }
+                        ForEach(routines?.mijn ?? []) { r in routineKaart(r) }
+                        Button("Routines toevoegen") { catalogus = true }
+                            .font(.system(size: 17)).foregroundStyle(KlimTint.muted)
+                            .underline().padding(.top, 14)
+                    } else if tab == 0 {
+                        if zichtbaar.isEmpty {
+                            Text("Je hebt nog geen oefeningen.").foregroundStyle(KlimTint.muted).padding(.top, 12)
+                        }
+                        ForEach(zichtbaar) { oef in oefeningKaart(oef, vanMij: true) }
+                        Button("Oefeningen toevoegen") { tab = 1 }
+                            .font(.system(size: 17)).foregroundStyle(KlimTint.muted).underline().padding(.top, 14)
                     } else {
-                        ForEach(zichtbaar) { oef in oefeningKaart(oef) }
-                        if tab == 0 {
-                            Button("Oefeningen toevoegen") { tab = 1 }
-                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted).underline().padding(.top, 14)
-                        } else {
-                            Button("Klaar") { tab = 0 }
-                                .font(.system(size: 17)).foregroundStyle(KlimTint.muted).underline().padding(.top, 14)
-                        }
+                        ForEach(zichtbaar) { oef in oefeningKaart(oef, vanMij: false) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -61,9 +79,37 @@ struct WorkoutScherm: View {
         .fullScreenCover(item: $actief) { werk in
             TimerScherm(titel: werk.titel, items: werk.items, routine: werk.routine)
         }
+        .sheet(item: $bewerkRoutine) { routine in
+            RoutineEditor(routine: routine) { await laad() }
+        }
+        .sheet(item: $bewerkOefening) { oef in
+            OefeningEditor(oefening: oef) { await laad() }
+        }
+        .alert("Verwijderen uit mijn routines?", isPresented: Binding(get: { wegRoutine != nil }, set: { if !$0 { wegRoutine = nil } }), presenting: wegRoutine) { r in
+            Button("Verwijderen", role: .destructive) { Task { await weg(r) } }
+            Button("Annuleer", role: .cancel) {}
+        } message: { r in
+            Text("\(r.naam) verdwijnt uit je lijst. Je aanpassingen gaan verloren.")
+        }
+        .alert("Verwijderen uit mijn oefeningen?", isPresented: Binding(get: { wegOefening != nil }, set: { if !$0 { wegOefening = nil } }), presenting: wegOefening) { oef in
+            Button("Verwijderen", role: .destructive) { Task { await zetSter(oef, aan: false) } }
+            Button("Annuleer", role: .cancel) {}
+        } message: { oef in
+            Text("Je aanpassingen aan \(oef.naam) gaan verloren.")
+        }
     }
 
-    // Routines | Oefeningen, zoals op de website (tab 0 en 1 zijn "Oefeningen")
+    private func kop(_ titel: String, klaar: @escaping () -> Void) -> some View {
+        HStack {
+            Text(titel).font(.system(size: 22, weight: .bold))
+            Spacer()
+            Button("Klaar", action: klaar).buttonStyle(.glass)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+    }
+
+    /// Eén kleur, niet de paars-naar-accent verloop.
     private var webSegment: some View {
         HStack(spacing: 0) {
             ForEach([("Routines", 2), ("Oefeningen", 0)], id: \.1) { naam, waarde in
@@ -73,12 +119,7 @@ struct WorkoutScherm: View {
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(aan ? Color.white : KlimTint.muted)
                         .frame(maxWidth: .infinity, minHeight: 46)
-                        .background {
-                            if aan {
-                                Capsule().fill(LinearGradient(colors: [Color(red: 0.62, green: 0.47, blue: 1), KlimTint.accent],
-                                                              startPoint: .top, endPoint: .bottom))
-                            }
-                        }
+                        .background { if aan { Capsule().fill(KlimTint.accent) } }
                 }
                 .buttonStyle(.plain)
             }
@@ -89,9 +130,9 @@ struct WorkoutScherm: View {
         .padding(.horizontal, 16)
     }
 
-    private func routineKaart(_ r: Routine, vanMij: Bool) -> some View {
+    private func routineKaart(_ r: Routine) -> some View {
         let aantal = r.oefeningen.filter { $0.pauze != true }.count
-        return HStack(spacing: 12) {
+        return HStack(spacing: 8) {
             Button { start(r) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(r.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
@@ -101,27 +142,43 @@ struct WorkoutScherm: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!vanMij)
-            if vanMij {
-                Button { start(r) } label: {
-                    Image(systemName: "play.fill").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                Menu {
-                    Button("Start", systemImage: "play.fill") { start(r) }
-                    Button("Weg", systemImage: "trash", role: .destructive) { Task { await weg(r) } }
-                } label: {
-                    Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(KlimTint.muted).frame(width: 40, height: 44)
-                }
-            } else if r.gedownload == true {
-                Text("Binnen").font(.system(size: 16)).foregroundStyle(KlimTint.muted)
-            } else {
-                Button("Download") { Task { await download(r) } }.buttonStyle(.glass)
+            Menu {
+                Button("Aanpassen", systemImage: "slider.horizontal.3") { bewerkRoutine = r }
+                Button("Verwijderen uit mijn routines", systemImage: "trash", role: .destructive) { wegRoutine = r }
+            } label: {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(KlimTint.tekst)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
         }
-        .padding(16)
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(KlimKaart())
+    }
+
+    private func catalogusKaart(_ r: Routine) -> some View {
+        let aantal = r.oefeningen.filter { $0.pauze != true }.count
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(r.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
+                Text("\(aantal) oefeningen").font(.system(size: 16)).foregroundStyle(KlimTint.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { Task { await download(r) } } label: {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 26, weight: .semibold))
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(KlimTint.accent)
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 12)
         .modifier(KlimKaart())
     }
 
@@ -135,26 +192,57 @@ struct WorkoutScherm: View {
         actief = WerkStart(titel: r.naam, items: items, routine: r.naam)
     }
 
-    private func oefeningKaart(_ oef: Oefening) -> some View {
-        Button { actief = WerkStart(titel: oef.naam, items: [WerkItem(oefening: oef)], routine: nil) } label: {
-            HStack(spacing: 14) {
-                foto(oef.fotos?.first)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(oef.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
-                    Text(oef.info ?? "").font(.system(size: 16)).foregroundStyle(KlimTint.muted).multilineTextAlignment(.leading)
+    private func oefeningKaart(_ oef: Oefening, vanMij: Bool) -> some View {
+        HStack(spacing: 12) {
+            if vanMij {
+                Button { start(oef) } label: {
+                    oefeningTekst(oef)
                 }
-                Spacer(minLength: 8)
-                Button { Task { await zetSter(oef) } } label: {
-                    Image(systemName: oef.bewaard == true ? "star.fill" : "star").font(.system(size: 20)).frame(width: 40, height: 40)
+                .buttonStyle(.plain)
+                Menu {
+                    Button("Aanpassen", systemImage: "slider.horizontal.3") { bewerkOefening = oef }
+                    Button("Verwijderen uit mijn oefeningen", systemImage: "trash", role: .destructive) { wegOefening = oef }
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(KlimTint.tekst)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+            } else {
+                oefeningTekst(oef)
+                Button { Task { await zetSter(oef, aan: oef.bewaard != true) } } label: {
+                    Image(systemName: oef.bewaard == true ? "star.fill" : "star")
+                        .font(.system(size: 22))
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(oef.bewaard == true ? KlimTint.accent : KlimTint.muted)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(KlimKaart())
         }
-        .buttonStyle(.plain)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(KlimKaart())
+    }
+
+    private func oefeningTekst(_ oef: Oefening) -> some View {
+        HStack(spacing: 14) {
+            foto(oef.fotos?.first)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(oef.naam).font(.system(size: 20, weight: .bold)).multilineTextAlignment(.leading)
+                Text(oef.info ?? "").font(.system(size: 16)).foregroundStyle(KlimTint.muted).multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private func start(_ oef: Oefening) {
+        fout = nil
+        actief = WerkStart(titel: oef.naam, items: [WerkItem(oefening: oef)], routine: nil)
     }
 
     private var zichtbaar: [Oefening] {
@@ -179,7 +267,7 @@ struct WorkoutScherm: View {
     private func laad() async {
         guard let api = staat.api else { return }
         do {
-            lijst = try await api.workouts(spier: tab == 0 ? "bewaard" : spier, q: zoek, pagina: 1)
+            lijst = try await api.workouts(spier: tab == 0 ? "bewaard" : "", q: zoek, pagina: 1)
             routines = try await api.routines()
             fout = nil
         } catch {
@@ -187,9 +275,9 @@ struct WorkoutScherm: View {
         }
     }
 
-    private func zetSter(_ oef: Oefening) async {
+    private func zetSter(_ oef: Oefening, aan: Bool) async {
         guard let api = staat.api else { return }
-        try? await api.bewaarOefening(naam: oef.naam, aan: oef.bewaard != true)
+        try? await api.bewaarOefening(naam: oef.naam, aan: aan)
         await laad()
     }
 
@@ -201,6 +289,216 @@ struct WorkoutScherm: View {
     private func weg(_ r: Routine) async {
         try? await staat.api?.verwijderRoutine(r.id)
         await laad()
+    }
+}
+
+struct RoutineEditor: View {
+    @Environment(AppStaat.self) private var staat
+    @Environment(\.dismiss) private var dismiss
+    var routine: Routine
+    var naOpslaan: () async -> Void
+
+    @State private var naam: String
+    @State private var rijen: [RoutineRij]
+    @State private var fout: String?
+    @State private var bezig = false
+
+    init(routine: Routine, naOpslaan: @escaping () async -> Void) {
+        self.routine = routine
+        self.naOpslaan = naOpslaan
+        _naam = State(initialValue: routine.naam)
+        _rijen = State(initialValue: RoutineRij.van(routine))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TextField("Naam van de routine", text: $naam)
+                        .padding(12)
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    ForEach($rijen) { $rij in
+                        VStack(alignment: .leading, spacing: 8) {
+                            TextField("Oefening", text: $rij.naam)
+                                .font(.system(size: 18, weight: .semibold))
+                            Picker("Soort", selection: $rij.modus) {
+                                Text("Reps").tag("reps")
+                                Text("Tijd").tag("tijd")
+                            }
+                            .pickerStyle(.segmented)
+                            Stepper("Sets: \(rij.sets)", value: $rij.sets, in: 1...20)
+                            Stepper("\(rij.modus == "tijd" ? "Seconden" : "Reps"): \(rij.doel)", value: $rij.doel, in: 1...7200)
+                            Stepper("Rust: \(rij.rust) sec", value: $rij.rust, in: 0...900)
+                            TextField("kg", text: $rij.kg)
+                            Stepper("Pauze erna: \(rij.pauzeNa) sec", value: $rij.pauzeNa, in: 0...900)
+                        }
+                        .padding(14)
+                        .modifier(KlimKaart(radius: 18))
+                    }
+                    if let fout { Text(fout).foregroundStyle(.red).font(.footnote) }
+                }
+                .padding(16)
+            }
+            .background(KlimAchtergrond())
+            .navigationTitle("Aanpassen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Sluit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(bezig ? "…" : "Bewaar") { Task { await bewaar() } }.disabled(bezig)
+                }
+            }
+        }
+    }
+
+    private func bewaar() async {
+        let titel = naam.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !titel.isEmpty else { fout = "Geef de routine een naam."; return }
+        let gevuld = rijen.filter { !$0.naam.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !gevuld.isEmpty else { fout = "De routine heeft nog geen oefeningen."; return }
+        var oefeningen: [[String: Any]] = []
+        for rij in gevuld {
+            var stuk: [String: Any] = [
+                "naam": rij.naam.trimmingCharacters(in: .whitespaces),
+                "basis": rij.basis,
+                "modus": rij.modus,
+                "sets": rij.sets,
+                "doel": rij.doel,
+                "rust": rij.rust,
+            ]
+            let kg = rij.kg.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+            if !kg.isEmpty, let getal = Double(kg) { stuk["kg"] = getal }
+            oefeningen.append(stuk)
+            if rij.pauzeNa > 0 { oefeningen.append(["pauze": true, "doel": rij.pauzeNa]) }
+        }
+        guard let api = staat.api else { fout = "Geen verbinding met de server."; return }
+        bezig = true
+        defer { bezig = false }
+        do {
+            try await api.routineOpslaan(id: routine.id, naam: titel, oefeningen: oefeningen)
+            await naOpslaan()
+            dismiss()
+        } catch {
+            fout = error.localizedDescription
+        }
+    }
+}
+
+struct RoutineRij: Identifiable {
+    var id = UUID()
+    var naam: String
+    var basis: String
+    var modus: String
+    var sets: Int
+    var doel: Int
+    var rust: Int
+    var kg: String
+    var pauzeNa: Int
+
+    static func van(_ routine: Routine) -> [RoutineRij] {
+        var uit: [RoutineRij] = []
+        for stap in routine.oefeningen {
+            if stap.pauze == true {
+                if !uit.isEmpty { uit[uit.count - 1].pauzeNa = stap.doel ?? 0 }
+            } else {
+                uit.append(RoutineRij(
+                    naam: stap.naam ?? "",
+                    basis: stap.basis ?? stap.naam ?? "",
+                    modus: stap.modus ?? "reps",
+                    sets: max(1, stap.sets ?? 1),
+                    doel: max(1, stap.doel ?? 1),
+                    rust: max(0, stap.rust ?? 0),
+                    kg: stap.kg.map { String($0) } ?? "",
+                    pauzeNa: 0
+                ))
+            }
+        }
+        return uit
+    }
+}
+
+struct OefeningEditor: View {
+    @Environment(AppStaat.self) private var staat
+    @Environment(\.dismiss) private var dismiss
+    var oefening: Oefening
+    var naOpslaan: () async -> Void
+
+    @State private var naam: String
+    @State private var modus: String
+    @State private var sets: Int
+    @State private var doel: Int
+    @State private var rust: Int
+    @State private var kg: String
+    @State private var fout: String?
+    @State private var bezig = false
+
+    init(oefening: Oefening, naOpslaan: @escaping () async -> Void) {
+        self.oefening = oefening
+        self.naOpslaan = naOpslaan
+        let plan = oefening.plan
+        _naam = State(initialValue: oefening.naam)
+        _modus = State(initialValue: plan.modus)
+        _sets = State(initialValue: max(1, plan.sets))
+        _doel = State(initialValue: max(1, plan.doel))
+        _rust = State(initialValue: max(0, plan.rust))
+        _kg = State(initialValue: plan.kg.map { String($0) } ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                TextField("Naam", text: $naam)
+                    .padding(12)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Picker("Soort", selection: $modus) {
+                    Text("Reps").tag("reps")
+                    Text("Tijd").tag("tijd")
+                }
+                .pickerStyle(.segmented)
+                Stepper("Sets: \(sets)", value: $sets, in: 1...20)
+                Stepper("\(modus == "tijd" ? "Seconden" : "Reps"): \(doel)", value: $doel, in: 1...7200)
+                Stepper("Rust: \(rust) sec", value: $rust, in: 0...900)
+                TextField("kg", text: $kg)
+                    .padding(12)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if let fout { Text(fout).foregroundStyle(.red).font(.footnote) }
+                Spacer()
+            }
+            .padding(16)
+            .background(KlimAchtergrond())
+            .navigationTitle("Aanpassen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Sluit") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(bezig ? "…" : "Bewaar") { Task { await bewaar() } }.disabled(bezig)
+                }
+            }
+        }
+    }
+
+    private func bewaar() async {
+        let titel = naam.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !titel.isEmpty else { fout = "Geef de oefening een naam."; return }
+        guard let api = staat.api else { fout = "Geen verbinding met de server."; return }
+        bezig = true
+        defer { bezig = false }
+        let kgTekst = kg.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        do {
+            try await api.pasOefeningAan([
+                "oud": oefening.naam,
+                "naam": titel,
+                "modus": modus,
+                "sets": String(sets),
+                "doel": String(doel),
+                "rust": String(rust),
+                "kg": kgTekst,
+            ])
+            await naOpslaan()
+            dismiss()
+        } catch {
+            fout = error.localizedDescription
+        }
     }
 }
 

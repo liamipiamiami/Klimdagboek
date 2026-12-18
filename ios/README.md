@@ -6,7 +6,7 @@ Knoppen gebruiken het officiële Liquid Glass van Apple: `buttonStyle(.glass)`, 
 
 ## Server
 
-Zet deze branch op de server (Instellingen → bijwerken, branch `iphone_app_grok_v2`) en herstart. Daarna bestaat:
+Zet deze branch op de server (Instellingen → bijwerken, branch `iphone_app_grok_v3`) en herstart. Daarna bestaat:
 
 - `GET /api/v1/status` — live, zonder login
 - `POST /api/v1/login` met `{"naam","wachtwoord"}` → `{"token"}`
@@ -16,7 +16,9 @@ Agenda, sessies, trainingen, workouts, routines, fases, de AI-coach, wachtwoord 
 
 ## Bouwen
 
-De workflow **iPhone-app bouwen** draait bij een push naar `iphone_app_grok_v2` die `ios/` of `api.py` raakt. Download daarna `Klimdagboek.ipa` bij de release `iphone-grok-v2`.
+De workflow **iPhone-app bouwen** draait bij een push naar `iphone_app_grok_v3` die `ios/` of `api.py` raakt. Download daarna `Klimdagboek.ipa` bij de release `iphone-grok-v3`.
+
+Een lopende sessie zet een Live Activity op het toegangsscherm: de timer loopt door en daaronder staat hoe de minuten over de blokken verdeeld zijn. Die verschijnt pas na het installeren van deze IPA.
 
 De build is niet ondertekend. Installeer hem met Sideloader of AltServer. Er is Xcode 26 voor nodig (Liquid Glass bestaat niet in oudere SDK's). De app draait alleen op iOS 26.
 

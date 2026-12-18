@@ -15,6 +15,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
+    dependencies:
+      - target: KlimLive
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.klimdagboek.app
@@ -30,7 +34,28 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSSupportsLiveActivities: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
+  KlimLive:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Live
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.klimdagboek.app.live
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: Live/Info.plist
+      properties:
+        CFBundleDisplayName: Klimdagboek
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

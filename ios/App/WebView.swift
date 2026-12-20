@@ -36,7 +36,7 @@ struct WebView: UIViewRepresentable {
             web.isInspectable = true
         }
         NativeBalk.shared.tik = { [weak web] id in
-            let veilig = id.filter { $0.isLetter || $0.isNumber || $0 == ":" }
+            let veilig = id.filter { $0.isLetter || $0.isNumber || $0 == ":" || $0 == "-" || $0 == "_" }
             web?.evaluateJavaScript("window.kdNativeTap && window.kdNativeTap('\(veilig)')", completionHandler: nil)
         }
         web.load(URLRequest(url: url))

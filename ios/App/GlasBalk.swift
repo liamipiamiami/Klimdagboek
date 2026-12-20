@@ -61,7 +61,7 @@ struct GlasBalk: View {
         ZStack {
             VStack(spacing: 10) {
                 Spacer()
-                if !balk.timer.isEmpty {
+                if !balk.timer.isEmpty && balk.popup == nil {
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         balk.tik("sessie")

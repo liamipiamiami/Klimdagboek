@@ -68,7 +68,9 @@ html.native .top>a[href*="dicht=1"],html.native .naar-agenda,html.native .sheet 
 html.native,html.native body,html.native .sheet{overscroll-behavior:none}
 
 /* De native Liquid Glass-balk neemt de workoutbediening over tijdens een actieve training. */
-html.native-workout .wo-bar{visibility:hidden!important;pointer-events:none!important}
+html.native-workout .wo-bar{pointer-events:none}
+html.native-workout .wo-bar .knoppen{display:none}
+html.native-workout .wo-bar .tekstknop{pointer-events:auto}
 
 /* Routinekaarten en de oefening-editor delen dezelfde lichte glaslaag. */
 .rt-kaart,.rt-set{
@@ -92,3 +94,5 @@ html.native .dock,html.native .composer{bottom:var(--appbalk)}
 html.native .sheet>*:last-child,html.native .wo section,html.native .set{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 /* "Vandaag" staat boven de timerknop, niet erachter */
 html.native .pill{bottom:calc(150px + env(safe-area-inset-bottom))}
+/* style.css zet #to-today vast op 92px; hier boven de timerknop */
+html.native #to-today{bottom:calc(150px + env(safe-area-inset-bottom))}

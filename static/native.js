@@ -83,7 +83,8 @@
     const live = location.pathname.startsWith('/workouts') && !!read('kd-live-' + user)?.items?.length
       && !document.querySelector('#wo-live')?.hidden && !document.querySelector('#wo-end:not([hidden])');
     // Tijdens een actieve workout wordt de navigatie direct de workoutbediening.
-    const knoppen = live ? [
+    const modaal = !!document.querySelector('.kies-laag');  // keuzeblad onderaan: de balk mag er niet overheen
+    const knoppen = modaal ? [] : live ? [
       { id: 'wo-back', icoon: 'backward.end.fill', label: 'Vorige', actief: false,
         uitgeschakeld: !!document.querySelector('#wo-back')?.disabled },
       { id: 'wo-play', icoon: document.querySelector('#wo-live')?.classList.contains('paused') ? 'play.fill' : 'pause.fill',
@@ -95,7 +96,7 @@
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
       { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
     ];
-    const timer = agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
+    const timer = modaal ? '' : agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
     document.documentElement.classList.toggle('native-workout', !!live);
     const sig = JSON.stringify([knoppen, timer]);
     if (sig === uiSig) return;
@@ -105,7 +106,7 @@
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
   new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
-    { subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
+    { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
 
   const alles = () => { ui(); popup(); };
   // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;

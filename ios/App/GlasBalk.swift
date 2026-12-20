@@ -61,7 +61,7 @@ struct GlasBalk: View {
         ZStack {
             VStack(spacing: 10) {
                 Spacer()
-                if !balk.timer.isEmpty && balk.popup == nil {
+                if !balk.timer.isEmpty {
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         balk.tik("sessie")
@@ -276,13 +276,13 @@ struct GlasPopup: View {
 
     // sessiepaneel: blad boven de menubalk
     private func blad(_ popup: NativePopup) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             if !popup.titel.isEmpty {
                 Text(popup.titel)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, 0)
             }
             ForEach(popup.items) { rij in
                 Button {
@@ -295,20 +295,21 @@ struct GlasPopup: View {
                         if !rij.sub.isEmpty { Text(rij.sub).foregroundStyle(Color.white.opacity(0.65)) }
                         if rij.klaar { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green) }
                     }
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(rij.gevaar ? Color.red : Color.white)
-                    .padding(.horizontal, 18)
-                    .frame(maxWidth: .infinity, minHeight: 50, alignment: rij.gevaar ? .center : .leading)
+                    .padding(.horizontal, 14)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: rij.gevaar ? .center : .leading)
                     .background(rij.klaar ? Color.green.opacity(0.3) : Color.white.opacity(0.1), in: Capsule())
                 }
                 .buttonStyle(RijStijl())
             }
         }
-        .padding(16)
-        .frame(maxWidth: 560)
-        .modifier(GlasKaart(radius: 32))
-        .padding(.horizontal, 16)
-        .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 12)
+        .padding(12)
+        .frame(maxWidth: 420)
+        .modifier(GlasKaart(radius: 26))
+        .padding(.horizontal, 24)
+        // boven de timerknop (44 pt + 10 pt ruimte) en de menubalk, zodat de timer zichtbaar blijft
+        .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + Maat.knopHoogte + 10 + 10)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

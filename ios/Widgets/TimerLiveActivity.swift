@@ -67,7 +67,7 @@ private struct VergrendeldScherm: View {
                     Text(state.ondertitel)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 KlokTekst(state: state)

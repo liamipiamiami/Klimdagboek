@@ -1,4 +1,4 @@
-// brug naar de iPhone-app: de knoppen onderaan en de pop-ups tekent de app als Liquid Glass (geen Live Activities, geen geluid).
+// brug naar de iPhone-app: de knoppen onderaan en de pop-ups tekent de app als Liquid Glass (en de Live Activity van de sessietimer).
 // In een gewone browser (zonder de app) doet dit bestand niets.
 (() => {
   const bridge = window.webkit?.messageHandlers?.kd;
@@ -6,6 +6,32 @@
   if (!bridge || !user) return;
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   document.documentElement.classList.add('native');  // de knoppen onderaan zijn dan native (zie ios/App/GlasBalk.swift)
+
+  // Live Activity alleen voor de sessietimer: de klok telt zelf door, eronder staan de minuten per onderdeel
+  // de namen staan alleen op de agenda; onthoud ze voor andere pagina's
+  const namen = read('kd-namen') || {};
+  const gezien = document.querySelectorAll('#paneel .onderdeel');
+  if (gezien.length) {
+    gezien.forEach(el => { namen[el.dataset.key] = el.querySelector('span')?.textContent.trim() || el.dataset.key; });
+    try { localStorage.setItem('kd-namen', JSON.stringify(namen)); } catch {}
+  }
+  let sessieSig = null;
+  const sessie = () => {
+    const run = read('kd-sessie-' + user);
+    let body = null;
+    if (run?.start) {
+      const totaal = {};
+      let laatst = run.start;
+      (run.marks || []).forEach(([key, t]) => { totaal[key] = (totaal[key] || 0) + (t - laatst) / 60000; laatst = t; });
+      const regel = Object.entries(totaal).map(([k, m]) => `${namen[k] || k} ${Math.max(1, Math.round(m))} min`).join(' · ');
+      body = { titel: 'Klimsessie', ondertitel: regel || 'Sessie loopt', fase: 'sessie', modus: 'op',
+        start: run.start, einde: run.start, gepauzeerd: false, seconden: 0 };
+    }
+    const sig = JSON.stringify(body);
+    if (sig === sessieSig) return;
+    sessieSig = sig;
+    bridge.postMessage(body ? { kind: 'sessie', action: 'sync', ...body } : { kind: 'sessie', action: 'end' });
+  };
 
   // menubalk onderaan (op elke pagina): de app tekent hem als Liquid Glass, een tik komt hier terug via kdNativeTap
   const isIndex = !!document.querySelector('#sessie');
@@ -108,7 +134,7 @@
   new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
     { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
 
-  const alles = () => { ui(); popup(); };
+  const alles = () => { sessie(); ui(); popup(); };
   // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;
   // onderschep die writes zodat native UI en Live Activities meteen synchroniseren.
   const nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
@@ -121,7 +147,7 @@
     if (this === localStorage && (key === 'kd-live-' + user || key === 'kd-sessie-' + user)) queueMicrotask(alles);
   };
   // Alleen de zichtbare sessieklok hoeft nog per seconde ververst te worden.
-  setInterval(ui, 1000);
+  setInterval(() => { sessie(); ui(); }, 1000);
   addEventListener('storage', alles);
   addEventListener('pageshow', alles);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) alles(); });

@@ -63,3 +63,7 @@
 ## iPhone-app: native Liquid Glass-knoppen (branch iphone_app_experimental)
 - `static/native.js` meldt de zichtbare knoppen (AI, Workouts, sessie, +) via de `kd`-brug (`kind:'ui'`) en zet `html.native`; `static/glas.css` verbergt dan de webknoppen (blijven klikbaar via JS).
 - `ios/App/GlasBalk.swift` tekent ze native (`GlassEffectContainer` + `.glassEffect`, iOS 26; anders material). Tik -> `window.kdNativeTap(id)` klikt de webknop.
+
+## Hybride app (branch iphone_app_hybride)
+- De app toont de echte website (WKWebView) met native Liquid Glass alleen voor de knoppen: menubalk onderaan, timerknop bovenaan de agenda, sessiepaneel en profielmenu (zie ios/App/GlasBalk.swift + static/native.js). Geen aparte native schermen of API nodig.
+- Bevat ook de fix dat een afgeronde sessie de lopende timersessie opneemt (absorb_concepts).

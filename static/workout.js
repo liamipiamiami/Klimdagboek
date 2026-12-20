@@ -456,6 +456,7 @@
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
   const unlockAudio = () => {
+    if (document.documentElement.classList.contains('native')) return;  // in de app geen geluid
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
   };
   const tone = (freq, length) => {

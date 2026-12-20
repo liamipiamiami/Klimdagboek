@@ -66,7 +66,7 @@ struct WebView: UIViewRepresentable {
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [], timer: body["timer"] as? String ?? "")
                 return
             }
-            LiveActivityManager.shared.handle(body)
+            // geen Live Activities meer voor sessies en workouts
         }
 
         // MARK: navigatie

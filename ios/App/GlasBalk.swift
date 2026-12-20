@@ -59,8 +59,8 @@ struct GlasBalk: View {
 
     var body: some View {
         ZStack {
-            // de start/timer-knop staat bovenaan, alleen op de agenda
-            VStack {
+            VStack(spacing: 10) {
+                Spacer()
                 if !balk.timer.isEmpty {
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -77,13 +77,8 @@ struct GlasBalk: View {
                     }
                     .buttonStyle(.plain)
                     .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
-                    .padding(.top, Maat.knopTop)  // dezelfde rij en hoogte als de profielknop rechtsboven
                     .transition(.scale.combined(with: .opacity))
                 }
-                Spacer()
-            }
-            VStack {
-                Spacer()
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }

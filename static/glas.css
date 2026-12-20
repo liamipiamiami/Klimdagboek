@@ -85,3 +85,10 @@ html.native-workout .wo-bar{visibility:hidden!important;pointer-events:none!impo
 html.native .rt-kaart,html.native .rt-set{
   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
 }
+/* de native menubalk onderaan mag geen knoppen van de pagina bedekken: die schuiven erboven */
+html.native{--appbalk:calc(80px + env(safe-area-inset-bottom))}
+html.native .wo-bar,html.native .vl-nav{bottom:var(--appbalk)}
+html.native .dock,html.native .composer{bottom:var(--appbalk)}
+html.native .sheet>*:last-child,html.native .wo section,html.native .set{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+/* "Vandaag" staat boven de timerknop, niet erachter */
+html.native .pill{bottom:calc(150px + env(safe-area-inset-bottom))}

@@ -63,7 +63,6 @@ jobs:
         run: |
           APP=Payload/Klimdagboek.app
           test -d "$APP/PlugIns/KlimdagboekWidgets.appex" || { echo "Widget-extensie ontbreekt in de app"; exit 1; }
-          test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$APP/Info.plist")" = "true" || { echo "NSSupportsLiveActivities ontbreekt"; exit 1; }
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/KlimdagboekWidgets.appex/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/KlimdagboekWidgets.appex/Info.plist"

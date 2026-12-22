@@ -456,6 +456,7 @@
   // ---------- geluid en scherm aan ----------
   let audio = null, lock = null;
   const unlockAudio = () => {
+    if (document.documentElement.classList.contains('native')) return;  // in de app geen geluid
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
   };
   const tone = (freq, length) => {
@@ -735,7 +736,8 @@
     draw();
   };
   el('wo-play').addEventListener('click', () => {
-    if (state.paused || state.rest || state.timer) return togglePause();
+    // Bij reps is er geen afteltimer, maar pauzeren moet de hele workout wel stilzetten.
+    if (state.paused || state.rest || state.timer || item().modus !== 'tijd') return togglePause();
     unlockAudio();
     startTimer();
     keep();

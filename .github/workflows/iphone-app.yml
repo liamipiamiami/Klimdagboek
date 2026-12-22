@@ -1,0 +1,93 @@
+name: iPhone-app bouwen
+
+on:
+  push:
+    branches: [Iphone_app, iphone_app_experimental, iphone_app_hybride, main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/iphone-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-app-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  bouwen:
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode 26 kiezen (nodig voor Liquid Glass)
+        run: |
+          nieuwste=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$nieuwste" ]; then sudo xcode-select -s "$nieuwste/Contents/Developer"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: XcodeGen installeren
+        run: brew install xcodegen
+
+      - name: Xcode-project maken
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Bouwen (zonder ondertekening)
+        working-directory: ios
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          xcodebuild \
+            -project Klimdagboek.xcodeproj \
+            -scheme Klimdagboek \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SERVER_URL="$SERVER_URL" \
+            build
+
+      - name: IPA maken
+        working-directory: ios
+        run: |
+          rm -rf Payload Klimdagboek.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Klimdagboek.app Payload/
+          zip -qr Klimdagboek.ipa Payload
+
+      - name: IPA controleren
+        working-directory: ios
+        run: |
+          APP=Payload/Klimdagboek.app
+          test -d "$APP/PlugIns/KlimdagboekWidgets.appex" || { echo "Widget-extensie ontbreekt in de app"; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/KlimdagboekWidgets.appex/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/KlimdagboekWidgets.appex/Info.plist"
+          test -f "$APP/Assets.car" || { echo "App-icoon (Assets.car) ontbreekt"; exit 1; }
+          unzip -l Klimdagboek.ipa | tail -3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Klimdagboek-ipa
+          path: ios/Klimdagboek.ipa
+          retention-days: 90
+
+      - name: Als download neerzetten (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=iphone-latest
+          [ "$GITHUB_REF_NAME" = "iphone_app_experimental" ] && tag=iphone-experimental
+          [ "$GITHUB_REF_NAME" = "iphone_app_hybride" ] && tag=iphone-hybride
+          notes="Gebouwd uit commit ${GITHUB_SHA::7} op branch ${GITHUB_REF_NAME}. Niet ondertekend: installeer met Sideloader."
+          # de release blijft bestaan; alleen het bestand en de tekst worden vervangen
+          if ! gh release view $tag >/dev/null 2>&1; then
+            gh release create $tag --title "Klimdagboek iPhone-app (laatste build)" \
+              --notes "$notes" --target "$GITHUB_SHA" --prerelease
+          else
+            gh release edit $tag --notes "$notes"
+          fi
+          gh release upload $tag ios/Klimdagboek.ipa --clobber

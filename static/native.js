@@ -1,0 +1,155 @@
+// brug naar de iPhone-app: de knoppen onderaan en de pop-ups tekent de app als Liquid Glass (en de Live Activity van de sessietimer).
+// In een gewone browser (zonder de app) doet dit bestand niets.
+(() => {
+  const bridge = window.webkit?.messageHandlers?.kd;
+  const user = document.querySelector('meta[name=kd-user]')?.content;
+  if (!bridge || !user) return;
+  const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  document.documentElement.classList.add('native');  // de knoppen onderaan zijn dan native (zie ios/App/GlasBalk.swift)
+
+  // Live Activity alleen voor de sessietimer: de klok telt zelf door, eronder staan de minuten per onderdeel
+  // de namen staan alleen op de agenda; onthoud ze voor andere pagina's
+  const namen = read('kd-namen') || {};
+  const gezien = document.querySelectorAll('#paneel .onderdeel');
+  if (gezien.length) {
+    gezien.forEach(el => { namen[el.dataset.key] = el.querySelector('span')?.textContent.trim() || el.dataset.key; });
+    try { localStorage.setItem('kd-namen', JSON.stringify(namen)); } catch {}
+  }
+  let sessieSig = null;
+  const sessie = () => {
+    const run = read('kd-sessie-' + user);
+    let body = null;
+    if (run?.start) {
+      const totaal = {};
+      let laatst = run.start;
+      (run.marks || []).forEach(([key, t]) => { totaal[key] = (totaal[key] || 0) + (t - laatst) / 60000; laatst = t; });
+      const regel = Object.entries(totaal).map(([k, m]) => `${namen[k] || k} ${Math.max(1, Math.round(m))} min`).join(' · ');
+      body = { titel: 'Klimsessie', ondertitel: regel || 'Sessie loopt', fase: 'sessie', modus: 'op',
+        start: run.start, einde: run.start, gepauzeerd: false, seconden: 0 };
+    }
+    const sig = JSON.stringify(body);
+    if (sig === sessieSig) return;
+    sessieSig = sig;
+    bridge.postMessage(body ? { kind: 'sessie', action: 'sync', ...body } : { kind: 'sessie', action: 'end' });
+  };
+
+  // menubalk onderaan (op elke pagina): de app tekent hem als Liquid Glass, een tik komt hier terug via kdNativeTap
+  const isIndex = !!document.querySelector('#sessie');
+  const open = () => document.body.classList.contains('open');
+  const dd = n => String(n).padStart(2, '0');
+  const agendaUrl = () => { const d = new Date(); return `/?maand=${d.getFullYear()}-${dd(d.getMonth() + 1)}`; };
+  const vandaagUrl = () => { const d = new Date(); return `/?dag=${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`; };
+  const loopt = () => !!read('kd-sessie-' + user)?.start;
+  const klok = ms => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(t / 3600)}:${dd(Math.floor(t / 60) % 60)}:${dd(t % 60)}`;
+  };
+  const acties = {
+    werk: () => { location.href = '/workouts'; },
+    agenda: () => { location.href = agendaUrl(); },
+    plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
+    sessie: () => {
+      const el = document.querySelector('#sessie');
+      if (el) return el.click();
+      try { sessionStorage.setItem('kd-open-sessie', '1'); } catch {}
+      location.href = agendaUrl();
+    },
+  };
+  try {
+    if (sessionStorage.getItem('kd-open-sessie') && document.querySelector('#sessie')) {
+      sessionStorage.removeItem('kd-open-sessie');
+      setTimeout(() => document.querySelector('#sessie')?.click(), 400);
+    }
+  } catch {}
+  let popupEls = [];
+  window.kdNativeTap = id => {
+    if (id === 'p:sluit') {
+      const pm = document.querySelector('.pmenu');
+      if (pm?.open) pm.open = false;
+      const pa = document.querySelector('#paneel');
+      if (pa && !pa.hidden) pa.click();
+      return;
+    }
+    if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
+    if (id.startsWith('wo-')) { document.getElementById(id)?.click(); return; }
+    acties[id]?.();
+  };
+
+  // pop-ups (sessiepaneel, profielmenu): de app tekent ze als Liquid Glass; de webversie blijft verborgen klikbaar
+  const menuIcoon = t => /account/i.test(t) ? 'person.crop.circle' : /instell/i.test(t) ? 'gearshape'
+    : /workout/i.test(t) ? 'dumbbell.fill' : /coach/i.test(t) ? 'sparkles' : /fase/i.test(t) ? 'calendar' : 'circle';
+  const popupInfo = () => {
+    const pa = document.querySelector('#paneel');
+    if (pa && !pa.hidden) {
+      popupEls = [...pa.querySelectorAll('.onderdeel'), pa.querySelector('#paneel-annuleer')].filter(Boolean);
+      return { plaats: 'onder', titel: pa.querySelector('#paneel-tijden')?.textContent.trim() || 'Sessie',
+        items: popupEls.map(el => el.classList.contains('onderdeel')
+          ? { label: el.querySelector('span')?.textContent.trim() || '', sub: el.querySelector('small')?.textContent.trim() || '',
+              klaar: el.classList.contains('klaar') }
+          : { label: el.textContent.trim(), sub: '', gevaar: true }) };
+    }
+    const pm = document.querySelector('.pmenu');
+    if (pm?.open) {
+      popupEls = [...pm.querySelectorAll('.pmenu-list a')];
+      return { plaats: 'boven', titel: '', items: popupEls.map(el => ({ label: el.textContent.trim(), sub: '', icoon: menuIcoon(el.textContent) })) };
+    }
+    popupEls = [];
+    return null;
+  };
+  let popSig = null;
+  const popup = () => {
+    const p = popupInfo(), sig = JSON.stringify(p);
+    if (sig === popSig) return;
+    popSig = sig;
+    bridge.postMessage({ kind: 'popup', popup: p });
+  };
+  let uiSig = null;
+  const ui = () => {
+    const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
+    const live = location.pathname.startsWith('/workouts') && !!read('kd-live-' + user)?.items?.length
+      && !document.querySelector('#wo-live')?.hidden && !document.querySelector('#wo-end:not([hidden])');
+    // Tijdens een actieve workout wordt de navigatie direct de workoutbediening.
+    const modaal = !!document.querySelector('.kies-laag');  // keuzeblad onderaan: de balk mag er niet overheen
+    const knoppen = modaal ? [] : live ? [
+      { id: 'wo-back', icoon: 'backward.end.fill', label: 'Vorige', actief: false,
+        uitgeschakeld: !!document.querySelector('#wo-back')?.disabled },
+      { id: 'wo-play', icoon: document.querySelector('#wo-live')?.classList.contains('paused') ? 'play.fill' : 'pause.fill',
+        label: document.querySelector('#wo-live')?.classList.contains('paused') ? 'Hervat' : 'Pauze', actief: false },
+      { id: 'wo-fwd', icoon: 'forward.end.fill', label: 'Volgende', actief: false,
+        uitgeschakeld: !!document.querySelector('#wo-fwd')?.disabled },
+    ] : [
+      { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
+      { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
+      { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
+    ];
+    const timer = modaal ? '' : agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
+    document.documentElement.classList.toggle('native-workout', !!live);
+    const sig = JSON.stringify([knoppen, timer]);
+    if (sig === uiSig) return;
+    uiSig = sig;
+    bridge.postMessage({ kind: 'ui', knoppen, timer });
+  };
+
+  // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
+  new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
+    { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
+
+  const alles = () => { sessie(); ui(); popup(); };
+  // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;
+  // onderschep die writes zodat native UI en Live Activities meteen synchroniseren.
+  const nativeSet = Storage.prototype.setItem, nativeRemove = Storage.prototype.removeItem;
+  Storage.prototype.setItem = function(key, value) {
+    nativeSet.call(this, key, value);
+    if (this === localStorage && (key === 'kd-live-' + user || key === 'kd-sessie-' + user)) queueMicrotask(alles);
+  };
+  Storage.prototype.removeItem = function(key) {
+    nativeRemove.call(this, key);
+    if (this === localStorage && (key === 'kd-live-' + user || key === 'kd-sessie-' + user)) queueMicrotask(alles);
+  };
+  // Alleen de zichtbare sessieklok hoeft nog per seconde ververst te worden.
+  setInterval(() => { sessie(); ui(); }, 1000);
+  addEventListener('storage', alles);
+  addEventListener('pageshow', alles);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alles(); });
+  alles();
+})();

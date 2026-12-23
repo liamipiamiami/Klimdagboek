@@ -27,8 +27,10 @@ struct SysteemBalk: UIViewRepresentable {
     }
 
     func updateUIView(_ balk: UITabBar, context: Context) {
-        context.coordinator.knoppen = knoppen
         context.coordinator.tik = tik
+        // SwiftUI komt hier ook bij elke tik van de sessieklok: zonder wijziging niets opnieuw zetten
+        guard context.coordinator.knoppen != knoppen else { return }
+        context.coordinator.knoppen = knoppen
 
         if balk.items?.map({ $0.accessibilityIdentifier ?? "" }) != knoppen.map(\.id) {
             let items = knoppen.enumerated().map { i, knop -> UITabBarItem in
@@ -37,6 +39,7 @@ struct SysteemBalk: UIViewRepresentable {
                 return item
             }
             balk.setItems(items, animated: false)
+            context.coordinator.gewenst = nil
         }
         for (item, knop) in zip(balk.items ?? [], knoppen) {
             let (gewoon, gekozen) = Self.iconen(knop.icoon)
@@ -61,21 +64,41 @@ struct SysteemBalk: UIViewRepresentable {
         var knoppen: [NativeKnop] = []
         var tik: (String) -> Void = { _ in }
         private var onder: Int?
+        /// Het aangetikte tabblad, zolang de nieuwe pagina nog laadt.
+        var gewenst: String?
+        private var opgeven: DispatchWorkItem?
+        private var vinger = false
         private let klap = UIImpactFeedbackGenerator(style: .light)
         private let schuif = UISelectionFeedbackGenerator()
 
         func markeer(_ balk: UITabBar) {
+            if vinger { return }  // tijdens aanraken en vegen is de markering van de balk zelf
+            if let gewenst {
+                // de oude pagina meldt nog het oude tabblad: niet terugspringen
+                guard knoppen.first(where: { $0.actief })?.id == gewenst else { return }
+                self.gewenst = nil
+                opgeven?.cancel()
+            }
             let i = knoppen.firstIndex(where: { $0.actief })
-            balk.selectedItem = i.flatMap { balk.items?[$0] }
+            let item = i.flatMap { balk.items?[$0] }
+            if balk.selectedItem !== item { balk.selectedItem = item }
         }
 
         func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
             guard knoppen.indices.contains(item.tag) else { return }
-            tik(knoppen[item.tag].id)
-            // een actie (Pauze, Volgende) is geen tabblad: zet de markering daarna terug
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self, weak tabBar] in
+            let id = knoppen[item.tag].id
+            opgeven?.cancel()
+            // een actie (Pauze, Volgende) is geen tabblad: de markering gaat er snel weer af
+            let tabblad = ["werk", "agenda", "plus"].contains(id)
+            gewenst = tabblad ? id : nil
+            let werk = DispatchWorkItem { [weak self, weak tabBar] in
+                self?.gewenst = nil
                 if let tabBar { self?.markeer(tabBar) }
             }
+            opgeven = werk
+            // tabblad: pas na 6 s opgeven, als de pagina niet geladen is
+            DispatchQueue.main.asyncAfter(deadline: .now() + (tabblad ? 6 : 0.25), execute: werk)
+            tik(id)
         }
 
         @objc func voel(_ gebaar: UILongPressGestureRecognizer) {
@@ -85,6 +108,7 @@ struct SysteemBalk: UIViewRepresentable {
             let i = min(max(Int(deel * CGFloat(knoppen.count)), 0), knoppen.count - 1)
             switch gebaar.state {
             case .began:
+                vinger = true
                 onder = i
                 klap.impactOccurred()
                 schuif.prepare()
@@ -94,6 +118,11 @@ struct SysteemBalk: UIViewRepresentable {
                 schuif.prepare()
             case .ended, .cancelled, .failed:
                 onder = nil
+                vinger = false
+                // even wachten: didSelect kan na het loslaten komen
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self, weak balk] in
+                    if let balk = balk as? UITabBar { self?.markeer(balk) }
+                }
             default:
                 break
             }

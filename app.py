@@ -448,7 +448,7 @@ def index():
         edit = next((r for r in entries if r["id"] == edit_id), entries[-1])
 
     return render_template(
-        "index.html", day=day, today=today, months=months_between(shift(focus, -12), 25),
+        "index.html", day=day, today=today, months=months_between(shift(focus, -6), 13),  # de rest laadt bij het scrollen
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
         show_form=show_form, climbs=climbs,
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])

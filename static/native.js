@@ -46,7 +46,11 @@
   };
   const acties = {
     werk: () => { location.href = '/workouts'; },
-    agenda: () => { location.href = agendaUrl(); },
+    // al op de agenda: alleen naar vandaag, niet de hele pagina opnieuw laden
+    agenda: () => {
+      const vandaag = document.querySelector('#to-today');
+      if (vandaag && !open()) vandaag.click(); else location.href = agendaUrl();
+    },
     plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
     sessie: () => {
       const el = document.querySelector('#sessie');

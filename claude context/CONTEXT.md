@@ -26,3 +26,10 @@ Dit bestand bijwerken bij elke wijziging. Algemene projectgeschiedenis staat in 
 ## Nog te controleren op een iPhone
 - Uiterlijk en lens van de losse `UITabBar`, hoogte/afstand tot timerknop en sessieblad.
 - Haptics (de rand van 21 pt in `SysteemBalk.voel` is een schatting).
+
+## Gedaan (snelheid en menubalk)
+- Menubalk wiebelde: de markering sprong na 0,4 s terug terwijl de nieuwe pagina nog laadde. `SysteemBalk` houdt nu
+  het aangetikte tabblad vast (max 6 s), raakt de markering niet aan tijdens aanraken, en werkt alleen bij echte wijzigingen.
+- Agenda-knop op de agenda scrolt naar vandaag in plaats van te herladen.
+- Agendapagina rendert 13 maanden in plaats van 25.
+- Niet op een iPhone of met Xcode getest.

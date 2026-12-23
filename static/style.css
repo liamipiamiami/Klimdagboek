@@ -129,7 +129,7 @@ section h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:v
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary span{margin-left:auto;margin-right:12px;font-weight:400;font-size:.9rem;color:var(--accent-text)}
 .fold>summary span.error{color:var(--err)}
-.fold>summary::after{content:"\203A";font-size:1.4rem;color:var(--muted);transition:transform .15s}
+.fold>summary::after{content:"\203A";font-size:1.4rem;color:var(--muted)}
 .fold[open]>summary::after{transform:rotate(90deg)}
 .fold>.block:first-of-type{border-top:1px solid var(--line)}
 .boulder{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;margin-bottom:6px}
@@ -160,7 +160,7 @@ a{color:var(--accent-text)}
 body::before{background:linear-gradient(var(--bg) 25%,transparent);pointer-events:none}
 .group,.weeks{border-radius:20px}
 .group{border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--line)}
-button{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 55%),var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px var(--glow);transition:transform .12s}
+button{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 55%),var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px var(--glow)}
 button:active,.fab:active,.account:active,.day:active{transform:scale(.94)}
 button.link,button.add,.steps button,.segment button,button.group.remove,button.suggest{box-shadow:none}
 button.link,button.add,.steps button,.segment button{background:none}
@@ -285,8 +285,7 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 /* ---------- profielmenu en workoutknop ---------- */
 .pmenu>summary{list-style:none;cursor:pointer}
 .pmenu>summary::-webkit-details-marker{display:none}
-.pmenu-list{position:fixed;z-index:4;right:12px;top:calc(env(safe-area-inset-top) + 78px);width:230px;padding:6px;border-radius:22px;background:var(--solid);border:1px solid var(--edge);box-shadow:var(--shadow);animation:pop .14s ease-out;transform-origin:top right}
-@keyframes pop{from{opacity:0;transform:scale(.92)}}
+.pmenu-list{position:fixed;z-index:4;right:12px;top:calc(env(safe-area-inset-top) + 78px);width:230px;padding:6px;border-radius:22px;background:var(--solid);border:1px solid var(--edge);box-shadow:var(--shadow)}
 .pmenu-list a{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;border-radius:16px;color:var(--text);text-decoration:none}
 .pmenu-list a+a{border-top:1px solid var(--line);border-radius:0 0 16px 16px}
 .pmenu-list a:active{background:var(--field)}
@@ -363,7 +362,7 @@ button.ex-add.on{background:var(--accent);color:#fff}
 .foto{position:relative;aspect-ratio:3/2;border-radius:14px;overflow:hidden;background:var(--field)}
 .detail .foto{margin-top:10px}
 .foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.foto img+img{opacity:0;transition:opacity .25s}
+.foto img+img{opacity:0}
 .foto img+img.aan{opacity:1}
 .foto.groot{width:min(230px,62vw);margin:-8px auto 16px}
 .youtube{display:inline-block;padding:10px 0 4px;font-size:.88rem}
@@ -398,7 +397,7 @@ html:has(#wo-live:not([hidden])),body:has(#wo-live:not([hidden])){overflow:hidde
 .klok{display:block;font-size:4.2rem;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 .klok-fase{display:block;color:var(--muted);margin:4px 0 16px}
 .balk{height:20px;border-radius:999px;background:var(--field);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
-.balk i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .1s linear}
+.balk i{display:block;height:100%;width:0;border-radius:999px;background:var(--accent)}
 .balk.klaar i{background:var(--muted)}
 .balk.rust i{background:#e5484d}
 .paused .klok,.paused .balk i{opacity:.5}
@@ -489,8 +488,7 @@ input,select,textarea{border:1px solid var(--line);box-shadow:inset 0 1px 2px rg
 .sessie-knop:active{transform:translateX(-50%) scale(.95)}
 .sessie-knop .stip{width:12px;height:12px;border-radius:3px;background:#fff;border-radius:50%}
 .sessie-knop.aan{background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 55%),#d3341b;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 18px rgba(211,52,27,.45)}
-.sessie-knop.aan .stip{border-radius:3px;animation:klop 1.4s ease-in-out infinite}
-@keyframes klop{50%{opacity:.45}}
+.sessie-knop.aan .stip{border-radius:3px}
 #to-today{bottom:calc(92px + env(safe-area-inset-bottom))}
 body.open .sessie-knop{display:none}
 #wo-sessie{justify-self:end;color:#ff8b7a;font-variant-numeric:tabular-nums;font-size:.9rem;text-decoration:none}
@@ -499,7 +497,7 @@ body.open .sessie-knop{display:none}
 /* vragenlijst */
 .vragen{min-height:100vh;padding-bottom:120px}
 .voortgang{height:5px;border-radius:99px;background:var(--field);overflow:hidden;margin:2px 4px 0}
-.voortgang i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .3s}
+.voortgang i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px}
 .vraag{font-size:1.9rem;line-height:1.2;text-align:left;margin:34px 4px 8px;letter-spacing:-.01em}
 .vragen .sub{margin:0 4px 18px;color:var(--muted);font-size:.95rem}
 .vragen .sub.error{color:#ff8b7a}
@@ -544,7 +542,7 @@ body.open .sessie-knop{display:none}
   -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
   border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--edge)}
 #agenda .day{background:color-mix(in srgb,var(--text) 5%,transparent);border:1px solid var(--line);color:var(--text);
-  box-shadow:inset 0 1px 0 var(--line);transition:transform .12s}
+  box-shadow:inset 0 1px 0 var(--line)}
 #agenda .day.h1{background:color-mix(in srgb,var(--h1) 34%,transparent);color:var(--text)}
 #agenda .day.h2{background:color-mix(in srgb,var(--h2) 40%,transparent);color:var(--text)}
 #agenda .day.h3{background:color-mix(in srgb,var(--h3) 48%,transparent);color:var(--text)}
@@ -592,7 +590,6 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 .paneel{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .paneel[hidden]{display:none}
 .paneel .kaart{width:100%;max-width:560px;max-height:88dvh;overflow-y:auto;background:var(--bg);border:1px solid var(--edge);border-radius:26px 26px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
-.paneel .kaart{transition:transform .2s}
 .onderdeel{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:50px;margin-bottom:6px;padding:0 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:1rem;text-align:left;box-shadow:none}
 .onderdeel.klaar{opacity:.8}
 .onderdeel.klaar span::before{content:"\2713\00a0";color:var(--accent-text)}
@@ -601,10 +598,9 @@ html,body,.sheet,.panel,#agenda{scrollbar-width:none;-ms-overflow-style:none}
 
 /* satisfying slider */
 .slider::-webkit-slider-runnable-track{height:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 70%,#fff) 0,var(--accent) var(--fill,0%),var(--field) var(--fill,0%));box-shadow:inset 0 1px 3px rgba(0,0,0,.3),0 0 14px color-mix(in srgb,var(--accent) calc(var(--fill,0%) * .5),transparent)}
-.slider::-webkit-slider-thumb{width:32px;height:32px;margin-top:-10px;transition:transform .12s,box-shadow .12s;box-shadow:0 3px 10px rgba(0,0,0,.45),0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
+.slider::-webkit-slider-thumb{width:32px;height:32px;margin-top:-10px;box-shadow:0 3px 10px rgba(0,0,0,.45),0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
 .slider:active::-webkit-slider-thumb{transform:scale(1.25);box-shadow:0 5px 16px rgba(0,0,0,.5),0 0 0 9px color-mix(in srgb,var(--accent) 30%,transparent)}
 .slider::-moz-range-thumb{width:30px;height:30px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 35%,transparent)}
-.slider:active~*,.block .min-out{transition:color .15s}
 .block .min-out{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent-text)}
 /* glazen plusknop met een symmetrisch gecentreerd themakleurig kruis */
 .fab:not(.fab-work){background:var(--glass);color:var(--text);border:1px solid var(--edge);font-size:0;
@@ -723,7 +719,7 @@ textarea{width:100%;font:inherit}
   -webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);
   box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 40%,transparent),inset 0 -1px 0 color-mix(in srgb,var(--text) 8%,transparent),0 12px 32px rgba(0,0,0,.38)}
 .wo-bar button:not(.tekstknop){flex:1;width:auto;height:46px;border-radius:999px;background:transparent;border:0;box-shadow:none;color:var(--text);
-  -webkit-backdrop-filter:none;backdrop-filter:none;transition:transform .16s cubic-bezier(.3,1.4,.5,1),background .16s}
+  -webkit-backdrop-filter:none;backdrop-filter:none}
 .wo-bar button.side{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .wo-bar #wo-play{flex:none;width:104px;height:46px;background:color-mix(in srgb,var(--text) 16%,transparent);
   box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 45%,transparent),0 2px 10px rgba(0,0,0,.22)}
@@ -752,7 +748,7 @@ textarea{width:100%;font:inherit}
 .wo-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:14px auto 6px;max-width:340px;padding:4px;border-radius:999px;
   background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
   box-shadow:var(--shadow),inset 0 1px 0 var(--edge)}
-.wo-tabs button{position:relative;z-index:1;min-height:38px;background:none;box-shadow:none;color:var(--muted);font-weight:600;font-size:.95rem;transition:color .2s}
+.wo-tabs button{position:relative;z-index:1;min-height:38px;background:none;box-shadow:none;color:var(--muted);font-weight:600;font-size:.95rem}
 .wo-tabs button[aria-selected=true]{color:#fff}
 .wo-streep{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;transform:translateX(calc(var(--p,0) * 100%));
   background:linear-gradient(160deg,rgba(255,255,255,.3),transparent 55%),var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px var(--glow)}
@@ -760,30 +756,6 @@ textarea{width:100%;font:inherit}
 .wo-pager::-webkit-scrollbar{display:none}
 .wo-paneel{flex:0 0 100%;box-sizing:border-box;padding:0 12px;scroll-snap-align:start;scroll-snap-stop:always}
 .wo-paneel.weg{max-height:0;overflow:hidden}
-
-/* ---------- pagina's schuiven in en uit ---------- */
-/* browser-overgang: oude en nieuwe pagina schuiven even ver en even snel, als één brede strook */
-@view-transition{navigation:auto}
-@keyframes cam-uit-rechts{to{transform:translate3d(100%,0,0)}}
-@keyframes cam-in-links{from{transform:translate3d(-100%,0,0)}}
-@keyframes cam-uit-links{to{transform:translate3d(-100%,0,0)}}
-@keyframes cam-in-rechts{from{transform:translate3d(100%,0,0)}}
-::view-transition-group(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1)}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.4s;animation-timing-function:cubic-bezier(.32,.72,0,1);animation-fill-mode:both;mix-blend-mode:normal;opacity:1}
-.cam-links::view-transition-old(root){animation-name:cam-uit-rechts}
-.cam-links::view-transition-new(root){animation-name:cam-in-links}
-.cam-rechts::view-transition-old(root){animation-name:cam-uit-links}
-.cam-rechts::view-transition-new(root){animation-name:cam-in-rechts}
-/* zonder die overgang: de nieuwe pagina schuift alleen zelf in */
-@keyframes in-links{from{transform:translate3d(-100%,0,0)}to{transform:none}}
-@keyframes in-rechts{from{transform:translate3d(100%,0,0)}to{transform:none}}
-@keyframes uit-links{to{transform:translate3d(100%,0,0)}}
-@keyframes uit-rechts{to{transform:translate3d(-100%,0,0)}}
-.in-links,.in-rechts,.uit-links,.uit-rechts{overflow-x:hidden}
-.in-links body{animation:in-links .4s cubic-bezier(.32,.72,0,1)}
-.in-rechts body{animation:in-rechts .4s cubic-bezier(.32,.72,0,1)}
-.uit-links body{animation:uit-links .18s ease-in forwards}
-.uit-rechts body{animation:uit-rechts .18s ease-in forwards}
 
 /* de knoppen op de agenda zitten vast aan de rand van het scherm */
 .fab-work{left:0;border-left:0;border-radius:0 999px 999px 0;width:60px;padding-right:4px;box-sizing:border-box}
@@ -812,3 +784,6 @@ body,.sheet{background-image:var(--canvas);background-color:var(--bg);background
 /* knoppen op de agenda lager */
 .fab,.sessie-knop{bottom:calc(6px + env(safe-area-inset-bottom))}
 .paneel{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+
+/* geen animaties, nergens */
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}

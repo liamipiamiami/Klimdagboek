@@ -55,7 +55,6 @@ final class NativeBalk: ObservableObject {
 
 struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
-    private var markeer: Int? { balk.knoppen.firstIndex(where: { $0.actief }) }
 
     var body: some View {
         ZStack {
@@ -77,110 +76,17 @@ struct GlasBalk: View {
                     }
                     .buttonStyle(.plain)
                     .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
-                    .transition(.scale.combined(with: .opacity))
                 }
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }
-        .animation(.easeOut(duration: 0.12), value: balk.timer.isEmpty)
     }
 
-    // één brede glazen balk zoals de iOS 26-tabbalk: icoon met tekst, een donkere markering die meeschuift
-    // en bij vegen een vergrotende glazen lens
+    // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen
     private var menubalk: some View {
-        let n = max(balk.knoppen.count, 1)
-        return GeometryReader { geo in
-            let cel = geo.size.width / CGFloat(n)
-            ZStack(alignment: .topLeading) {
-                if let m = markeer {
-                    Markeer(lens: false)
-                        .frame(width: cel, height: geo.size.height)
-                        .offset(x: cel * CGFloat(m))
-                }
-                HStack(spacing: 0) {
-                    ForEach(Array(balk.knoppen.enumerated()), id: \.element.id) { i, knop in
-                        Button {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            balk.tik(knop.id)
-                        } label: {
-                            VStack(spacing: 3) {
-                                Image(systemName: knop.icoon)
-                                    .font(.system(size: 22, weight: .semibold))
-                                if !knop.label.isEmpty {
-                                    Text(knop.label)
-                                        .font(.system(size: 11, weight: .semibold))
-                                        .lineLimit(1)
-                                }
-                            }
-                            .foregroundStyle(Color.white.opacity(markeer == i ? 1 : 0.82))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(knop.uitgeschakeld)
-                        .accessibilityLabel(knop.label)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .frame(height: Maat.balkHoogte - 12)
-        .padding(6)
-        .modifier(GlasVorm(tint: nil))
-        .padding(.horizontal, 16)
-        .padding(.bottom, Maat.balkOnder)
-        .animation(.easeOut(duration: 0.12), value: markeer)
-    }
-
-    private func index(_ x: CGFloat, _ breedte: CGFloat) -> Int {
-        let n = max(balk.knoppen.count, 1)
-        return min(max(Int(x / max(breedte, 1) * CGFloat(n)), 0), n - 1)
-    }
-}
-
-/// De markering van het gekozen tabblad: donker en rustig; tijdens het vegen een grotere, heldere glazen lens.
-struct Markeer: View {
-    let lens: Bool
-
-    var body: some View {
-        ZStack {
-            Capsule()
-                .fill(Color.black.opacity(0.28))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-                .opacity(lens ? 0 : 1)
-            lensGlas
-                .opacity(lens ? 1 : 0)
-        }
-        .scaleEffect(lens ? 1.22 : 1)
-    }
-
-    @ViewBuilder
-    private var lensGlas: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            Capsule().fill(Color.clear).glassEffect(.clear, in: Capsule())
-        } else {
-            Capsule().fill(Color.white.opacity(0.2))
-        }
-        #else
-        Capsule().fill(Color.white.opacity(0.2))
-        #endif
-    }
-}
-
-struct GlasGroep<Inhoud: View>: View {
-    @ViewBuilder var inhoud: () -> Inhoud
-
-    var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            inhoud()
-        } else {
-            inhoud()
-        }
-        #else
-        inhoud()
-        #endif
+        SysteemBalk(knoppen: balk.knoppen, tik: balk.tik)
+            .frame(height: Maat.balkHoogte)
+            .padding(.bottom, Maat.balkOnder)
     }
 }
 
@@ -233,7 +139,6 @@ struct GlasPopup: View {
                 if popup.onder { blad(popup) } else { menu(popup) }
             }
         }
-        .animation(.spring(duration: 0.35, bounce: 0.15), value: balk.popup)
     }
 
     // profielmenu: klapt open onder de profielknop, rijen met icoon en dunne scheidingslijnen
@@ -271,7 +176,6 @@ struct GlasPopup: View {
         .modifier(GlasKaart(radius: 28))
         .padding(.trailing, 12)
         .padding(.top, Maat.knopTop + Maat.knopHoogte + 10)
-        .transition(.scale(scale: 0.8, anchor: .topTrailing).combined(with: .opacity))
     }
 
     // sessiepaneel: blad boven de menubalk
@@ -310,7 +214,6 @@ struct GlasPopup: View {
         .padding(.horizontal, 24)
         // boven de timerknop (44 pt + 10 pt ruimte) en de menubalk, zodat de timer zichtbaar blijft
         .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + Maat.knopHoogte + 10 + 10)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 
@@ -319,7 +222,6 @@ struct RijStijl: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }
 

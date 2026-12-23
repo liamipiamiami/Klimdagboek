@@ -25,7 +25,7 @@
   // routines en oefeningen naast elkaar: veeg naar links of rechts (of tik op een tab)
   const pager = el('wo-pager'), tabs = [...root.querySelectorAll('#wo-tabs [role=tab]')], panels = [...pager.children];
   let settle = 0;
-  tabs.forEach((tab, i) => tab.addEventListener('click', () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' })));
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'auto' })));
   pager.addEventListener('scroll', () => {
     const p = pager.scrollLeft / Math.max(1, pager.clientWidth);
     el('wo-tabs').style.setProperty('--p', p.toFixed(3));

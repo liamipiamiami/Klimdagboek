@@ -102,7 +102,16 @@ def headers(resp):
     resp.headers["Content-Security-Policy"] = policy
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
-    if request.endpoint != "static":
+    # Pagina's en gegevens nooit bewaren; bestanden met een versie in de URL (?v=) wel, zodat de app sneller opstart.
+    endpoint, found = request.endpoint, resp.status_code in (200, 206, 304)
+    if endpoint == "static" and found:
+        resp.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if request.args.get("v")
+                                         else "public, max-age=604800")  # plaatjes van de grepen: een week
+    elif endpoint == "avatar" and found and request.args.get("v"):
+        resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+    elif endpoint == "exercise_photo" and found:
+        resp.headers["Cache-Control"] = "private, max-age=2592000"
+    else:
         resp.headers["Cache-Control"] = "no-store"
     return resp
 

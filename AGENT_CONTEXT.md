@@ -67,3 +67,6 @@
 ## Hybride app (branch iphone_app_hybride)
 - De app toont de echte website (WKWebView) met native Liquid Glass alleen voor de knoppen: menubalk onderaan, timerknop bovenaan de agenda, sessiepaneel en profielmenu (zie ios/App/GlasBalk.swift + static/native.js). Geen aparte native schermen of API nodig.
 - Bevat ook de fix dat een afgeronde sessie de lopende timersessie opneemt (absorb_concepts).
+
+## Branch finished_app
+- Actuele context voor deze branch staat in `claude context/CONTEXT.md`.

@@ -13,6 +13,7 @@ struct WebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         let configuratie = WKWebViewConfiguration()
+        configuratie.websiteDataStore = .default()  // cache en inlog blijven bewaard tussen starts
         configuratie.allowsInlineMediaPlayback = true
         configuratie.mediaTypesRequiringUserActionForPlayback = []
 
@@ -152,7 +153,7 @@ struct WebView: UIViewRepresentable {
                 klaar(false, "")
                 return
             }
-            boven.present(alert, animated: true)
+            boven.present(alert, animated: false)
         }
 
         private static func bovenste() -> UIViewController? {

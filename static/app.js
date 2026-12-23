@@ -108,7 +108,7 @@ if (agenda) {
   addEventListener('scroll', check, { passive: true });
   todayButton.addEventListener('click', () => {
     const today = $('.day.today');
-    if (today) today.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (today) today.scrollIntoView({ block: 'center', behavior: 'auto' });
     else location.href = '/?maand=' + new Date().toISOString().slice(0, 7);
   });
   setTimeout(() => { ready = true; check(); }, 1000);
@@ -357,7 +357,7 @@ if ($('#sessie')) {
   // naar beneden vegen sluit het venster
   const card = panel.querySelector('.kaart');
   let y0 = null, dy = 0;
-  card.addEventListener('touchstart', e => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; card.style.transition = 'none'; } }, { passive: true });
+  card.addEventListener('touchstart', e => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
   card.addEventListener('touchmove', e => {
     if (y0 === null) return;
     dy = Math.max(0, e.touches[0].clientY - y0);
@@ -366,7 +366,6 @@ if ($('#sessie')) {
   const release = () => {
     if (y0 === null) return;
     y0 = null;
-    card.style.transition = '';
     card.style.transform = '';
     if (dy > 70) panel.hidden = true;
   };

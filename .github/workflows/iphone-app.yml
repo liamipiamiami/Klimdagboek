@@ -2,7 +2,7 @@ name: iPhone-app bouwen
 
 on:
   push:
-    branches: [Iphone_app, iphone_app_experimental, iphone_app_hybride, main]
+    branches: [Iphone_app, iphone_app_experimental, iphone_app_hybride, finished_app, main]
     paths:
       - "ios/**"
       - ".github/workflows/iphone-app.yml"
@@ -82,6 +82,7 @@ jobs:
           tag=iphone-latest
           [ "$GITHUB_REF_NAME" = "iphone_app_experimental" ] && tag=iphone-experimental
           [ "$GITHUB_REF_NAME" = "iphone_app_hybride" ] && tag=iphone-hybride
+          [ "$GITHUB_REF_NAME" = "finished_app" ] && tag=iphone-finished
           notes="Gebouwd uit commit ${GITHUB_SHA::7} op branch ${GITHUB_REF_NAME}. Niet ondertekend: installeer met Sideloader."
           # de release blijft bestaan; alleen het bestand en de tekst worden vervangen
           if ! gh release view $tag >/dev/null 2>&1; then

@@ -124,6 +124,7 @@
       <div class="group slaap-auto">
         <b>{{ nacht.slaap_min // 60 }} u {{ '%02d' % (nacht.slaap_min % 60) }}</b>
         <small>{% if nacht.slaap_van %}{{ nacht.slaap_van }} – {{ nacht.slaap_tot }} · {% endif %}automatisch uit Google Health</small>
+        {% if nacht.score is not none %}<p class="regel"><span>Slaapscore <small>(schatting)</small></span><b>{{ nacht.score }}/100</b></p>{% endif %}
       </div>
       <p id="sleep-calc" hidden></p>
       <input type="hidden" name="slaap_van" value="{{ nacht.slaap_van or '' }}"><input type="hidden" name="slaap_tot" value="{{ nacht.slaap_tot or '' }}">
@@ -142,10 +143,10 @@
       {% endif %}
       <h3>Voeding</h3>
       <div class="group">
-        <label class="stack first">Cafeïne <textarea name="cafeine" rows="2" placeholder="bijv. 2 koffie, of 200 mg pre-workout">{{ val('cafeine') }}</textarea></label>
-        <label class="stack">Gegeten ervoor <textarea name="eten_voor" rows="2" placeholder="bijv. havermout met banaan">{{ val('eten_voor') }}</textarea></label>
-        <label class="stack">Gegeten erna <textarea name="eten_na" rows="2" placeholder="bijv. rijst met kip">{{ val('eten_na') }}</textarea></label>
-        <label class="stack">Andere supplementen <textarea name="supplementen" rows="2" placeholder="bijv. creatine 5 g, eiwitshake">{{ val('supplementen') }}</textarea></label>
+        <label class="stack first">Cafeïne <textarea name="cafeine" rows="1" placeholder="bijv. 2 koffie, of 200 mg pre-workout">{{ val('cafeine') }}</textarea></label>
+        <label class="stack">Gegeten ervoor <textarea name="eten_voor" rows="1" placeholder="bijv. havermout met banaan">{{ val('eten_voor') }}</textarea></label>
+        <label class="stack">Gegeten erna <textarea name="eten_na" rows="1" placeholder="bijv. rijst met kip">{{ val('eten_na') }}</textarea></label>
+        <label class="stack">Andere supplementen <textarea name="supplementen" rows="1" placeholder="bijv. creatine 5 g, eiwitshake">{{ val('supplementen') }}</textarea></label>
       </div>
       <h3>Lichaam</h3>
       <div class="group">

@@ -18,8 +18,18 @@
     <div class="kaartje"><b>{{ herstel.slaap or '–' }}</b><small>Slaap</small></div>
   </div>
   <div class="kaartje">
-    <p class="regel"><span>Slaapefficiëntie</span><small>{{ herstel.efficientie ~ '%' if herstel.efficientie else '–' }}</small></p>
-    <p class="regel"><span>Slaapfasen</span><small>{{ herstel.fasen or '–' }}</small></p>
+    <p class="slaapkop">
+      <span><small>Slaapscore (schatting)</small><b>{{ herstel.score or '–' }}</b></span>
+      <span><small>Efficiëntie</small><b>{{ herstel.efficientie ~ '%' if herstel.efficientie else '–' }}</b></span>
+    </p>
+    {% if herstel.fasen %}
+    <svg class="fasebalk" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+      {% for f in herstel.fasen %}<rect class="f-{{ f.key }}" x="{{ f.x }}" width="{{ f.breed }}" height="8"/>{% endfor %}
+    </svg>
+    <div class="fase-lijst">
+      {% for f in herstel.fasen %}<p><span><i class="f-{{ f.key }}"></i>{{ f.naam }}</span><small>{{ f.pct }}%</small><b>{{ f.tijd }}</b></p>{% endfor %}
+    </div>
+    {% else %}<p class="muted klein">Nog geen slaapfasen in deze periode.</p>{% endif %}
   </div>
   <p class="muted klein">
     {% if verbonden %}{% if fout %}<span class="error">{{ fout }}</span> {% endif %}<a href="{{ url_for('health_link') }}">Google Health</a>{% if laatst %} · bijgewerkt {{ laatst }}{% endif %}
@@ -30,14 +40,12 @@
   <div class="kaartje">
     <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>
     <small class="muted">Totaal getraind</small>
-    {% if belasting.delen %}
-    <svg class="verdeling" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
-      {% for d in belasting.delen %}<rect class="deel{{ d.nr }}" x="{{ d.x }}" width="{{ d.breed }}" height="4"/>{% endfor %}
-    </svg>
-    <div class="legende">
-      {% for d in belasting.delen %}<p><i class="deel{{ d.nr }}"></i>{{ d.naam }}<b>{{ d.tijd }}</b></p>{% endfor %}
+    <div class="belast">
+      {% for d in belasting.delen %}
+      <p><span>{{ d.naam }}</span><b>{{ d.tijd }}</b></p>
+      <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ d.breed }}" height="6"/></svg>
+      {% endfor %}
     </div>
-    {% endif %}
   </div>
 
   <h2 class="sectie">Boulders per graad <small>{{ getopt }} getopt</small></h2>

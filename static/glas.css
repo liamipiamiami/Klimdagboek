@@ -1,59 +1,12 @@
-/* Liquid Glass voor alle knoppen en pop-ups; laadt na style.css en wint daar bij gelijke weging */
-:root{
-  --lg-blur:blur(26px) saturate(190%);
-  --lg-fill:linear-gradient(150deg,color-mix(in srgb,var(--text) 15%,transparent),color-mix(in srgb,var(--text) 4%,transparent));
-  --lg-sheen:radial-gradient(120% 70% at 15% 0%,rgba(255,255,255,.17),transparent 55%);
-  --lg-line:color-mix(in srgb,var(--text) 22%,transparent);
-  --lg-hi:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.07),inset 0 0 22px rgba(255,255,255,.05);
-  --lg-drop:0 10px 30px rgba(0,0,0,.34);
-  --lg-tint:linear-gradient(150deg,color-mix(in srgb,var(--accent) 82%,#fff 10%),color-mix(in srgb,var(--accent) 48%,transparent));
-}
-:root[data-mode=licht]{
-  --lg-fill:linear-gradient(150deg,rgba(255,255,255,.7),rgba(255,255,255,.3));
-  --lg-sheen:radial-gradient(120% 70% at 15% 0%,rgba(255,255,255,.9),transparent 55%);
-  --lg-line:rgba(255,255,255,.85);
-  --lg-hi:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(60,45,110,.06),inset 0 0 22px rgba(255,255,255,.5);
-  --lg-drop:0 10px 28px rgba(50,35,90,.18);
-}
-
-/* pop-ups: één glazen paneel met lichtglans bovenaan */
-.paneel .kaart,.pmenu-list,.kies,.menu>div{
-  background:var(--lg-sheen),var(--lg-fill),var(--glass);
-  -webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);
-  border:1px solid var(--lg-line);box-shadow:var(--lg-hi),var(--lg-drop)}
-.pmenu-list a:active{background:color-mix(in srgb,var(--text) 10%,transparent)}
-.pmenu-list a+a{border-top-color:var(--lg-line)}
-.kies-laag,.paneel{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.paneel{-webkit-backdrop-filter:none;backdrop-filter:none}
-
-/* knoppen met een kleur: getint glas */
-button,a.knop,.fab,button.link.save,.wide.big,.kies-knop{
-  background:var(--lg-sheen),var(--lg-tint);color:#fff;
-  -webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);
-  border:1px solid rgba(255,255,255,.32);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.08),0 6px 18px var(--glow);
-  }
-button:active,a.knop:active,.fab:active{transform:scale(.94)}
+/* Vlakke stijl op de website; echt Liquid Glass komt alleen van de iPhone-app zelf */
+:root{--glass:var(--solid)}
+.paneel .kaart,.pmenu-list,.kies,.menu>div{background:var(--solid);border:1px solid var(--line)}
+.chips button.on,button.ex-add.on,.steps button.on,.segment button.on{background:var(--accent);color:#fff}
+button.ghost,.wide.ghost,.pill,.account,.onderdeel,.rt-edit,.rt-x,.kies-knop.licht{background:var(--field);color:var(--text);border-color:var(--line)}
+.paneel .onderdeel.klaar,.onderdeel.klaar{background:#1f7a45;color:#fff;border-color:#34c759}
+.wo-bar #wo-play{background:var(--field)}
+.slider::-webkit-slider-thumb,.slider:active::-webkit-slider-thumb,.slider::-moz-range-thumb{box-shadow:none}
 button:disabled{opacity:.5}
-
-/* neutrale knoppen: helder glas */
-button.ghost,.wide.ghost,.pill,.fab.glass,.fab-ai.glass,.fab-work.glass,.account,.menu summary,button.ex-add,
-.chips button,.rt-edit,.rt-x,.onderdeel,button.group.remove,.kies-knop.licht,.vl-nav .ghost{
-  background:var(--lg-sheen),var(--lg-fill);color:var(--text);
-  -webkit-backdrop-filter:var(--lg-blur);backdrop-filter:var(--lg-blur);
-  border:1px solid var(--lg-line);box-shadow:var(--lg-hi),0 4px 14px rgba(0,0,0,.2)}
-button.group.remove{color:var(--err)}
-
-/* aan-toestand blijft gekleurd */
-.chips button.on,button.ex-add.on,.onderdeel.klaar{background:var(--lg-sheen),var(--lg-tint);color:#fff;border-color:rgba(255,255,255,.32)}
-.paneel .onderdeel.klaar{background:linear-gradient(150deg,rgba(80,215,120,.55),rgba(52,199,89,.25));border-color:#34c759}
-
-/* tekstknoppen en rijen blijven zonder glas */
-button.link:not(.save),button.add,button.tekstknop,.tekstknop,.steps button,.segment button,button.plan-head,button.ex-info,
-button.ex-star,.rt-info,.wo-bar button.side,.wo-bar button:not(.tekstknop){
-  background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.steps button.on,.segment button.on{background:var(--lg-sheen),var(--lg-tint);color:#fff}
-.wo-bar #wo-play{background:var(--lg-sheen),var(--lg-fill);box-shadow:var(--lg-hi)}
 
 /* in de iPhone-app tekent de app deze knoppen zelf als echt Liquid Glass; de webknop blijft verborgen klikbaar */
 html.native .fab,html.native .sessie-knop{opacity:0!important;pointer-events:none!important}
@@ -72,21 +25,6 @@ html.native-workout .wo-bar{pointer-events:none}
 html.native-workout .wo-bar .knoppen{display:none}
 html.native-workout .wo-bar .tekstknop{pointer-events:auto}
 
-/* Routinekaarten en de oefening-editor delen dezelfde lichte glaslaag. */
-.rt-kaart,.rt-set{
-  background:var(--lg-sheen),var(--lg-fill),var(--card);
-  border:1px solid var(--lg-line);
-  box-shadow:var(--lg-hi),0 5px 16px rgba(0,0,0,.16);
-  -webkit-backdrop-filter:var(--lg-blur);
-  backdrop-filter:var(--lg-blur);
-}
-.rt-set{border-radius:18px}
-@media (prefers-reduced-transparency:reduce){
-  .rt-kaart,.rt-set{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
-}
-html.native .rt-kaart,html.native .rt-set{
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-}
 /* de native menubalk onderaan mag geen knoppen van de pagina bedekken: die schuiven erboven */
 html.native{--appbalk:calc(80px + env(safe-area-inset-bottom))}
 html.native .wo-bar,html.native .vl-nav{bottom:var(--appbalk)}

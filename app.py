@@ -492,7 +492,10 @@ def today_page():
 
 def night_of(day):
     row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), day.isoformat())).fetchone()
-    return dict(row) if row else {}
+    night = dict(row) if row else {}
+    if night:
+        night["score"] = sleep_score(night)
+    return night
 
 
 @app.post("/vandaag/opslaan")
@@ -543,18 +546,34 @@ def session_finish(entry_id):
     return app.json.response(ok=True)
 
 
+def sleep_score(r):
+    """Eigen schatting 0-100: Google geeft de slaapscore van Fitbit niet door."""
+    if not all(r[k] for k in ("slaap_min", "bed_min", "diep", "rem")):
+        return None
+    duur = min(r["slaap_min"] / 480, 1)
+    fasen = min((r["diep"] + r["rem"]) / r["slaap_min"] / 0.45, 1)
+    rust = min(max((r["slaap_min"] / r["bed_min"] - 0.7) / 0.25, 0), 1)
+    return round(50 * duur + 25 * fasen + 25 * rust)
+
+
 def recovery(rows):
     def mean(values):
         values = [v for v in values if v]
         return sum(values) / len(values) if values else None
     sleep = mean(r["slaap_min"] for r in rows)
     with_bed = [r for r in rows if r["slaap_min"] and r["bed_min"]]
-    stages = [(label, mean(r[key] for r in rows)) for key, label in (("licht", "Licht"), ("diep", "Diep"), ("rem", "REM"))]
+    stages = [(label, mean(r[key] for r in rows)) for key, label in (("diep", "Diep"), ("rem", "REM"), ("licht", "Licht"))]
+    total = sum(v or 0 for _, v in stages)
+    scores = [s for s in map(sleep_score, rows) if s is not None]
     return {"hrv": mean(r["hrv"] for r in rows), "rust_hr": mean(r["rust_hr"] for r in rows),
             "slaap": hours(sleep) if sleep else None,
             "efficientie": round(100 * sum(r["slaap_min"] for r in with_bed) / sum(r["bed_min"] for r in with_bed))
             if with_bed else None,
-            "fasen": " · ".join(f"{label} {hours(value)}" for label, value in stages if value)}
+            "score": round(sum(scores) / len(scores)) if scores else None,
+            "fasen": [{"key": label.lower(), "naam": label, "tijd": hours(value), "pct": round(100 * value / total),
+                       "x": round(100 * sum(v or 0 for _, v in stages[:i]) / total, 2),
+                       "breed": round(100 * value / total, 2)}
+                      for i, (label, value) in enumerate(stages) if value]}
 
 
 def training_load(rows):
@@ -596,7 +615,7 @@ def health_page():
         "gezondheid.html", dagen=days,
         bereik=f"{first.day} {MAANDEN[first.month - 1][:3]} – {today.day} {MAANDEN[today.month - 1][:3]}",
         herstel=recovery(nights), belasting=training_load(entries), getopt=sum(counts.values()),
-        graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: grade_rank(c[0]))],
+        graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,
         laatst=datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and nights else None)
 

@@ -24,7 +24,7 @@
     const vol = punten.filter(Boolean);
     const low = vol.length ? Math.floor((Math.min(...vol.map(p => p[0])) - 5) / 10) * 10 : 60;
     const high = vol.length ? Math.ceil((Math.max(...vol.map(p => p[1])) + 5) / 10) * 10 : 180;
-    const y = v => 112 - (v - low) / (high - low || 1) * 104;
+    const y = v => 96 - (v - low) / (high - low || 1) * 88;
     const x = i => i * 268 / Math.max(1, punten.length - 1);
     const nodes = [];
     const line = (v, cls, label) => {
@@ -41,24 +41,15 @@
         const m = (s[i - 1][0] + s[i][0]) / 2;
         d += `C${m},${s[i - 1][1]} ${m},${s[i][1]} ${s[i]}`;
       }
-      nodes.push(svg('path', { d: `${d}L${s[s.length - 1][0]},112L${s[0][0]},112Z`, class: 'vlak' }));
+      nodes.push(svg('path', { d: `${d}L${s[s.length - 1][0]},96L${s[0][0]},96Z`, class: 'vlak' }));
       nodes.push(svg('path', { d, class: 'lijn' }));
     });
     const eind = stukken.flat().pop();
     if (eind) nodes.push(svg('circle', { cx: eind[0], cy: eind[1], r: 4, class: 'nu-punt' }));
     if (vol.length && data.gemiddeld) line(data.gemiddeld, 'gemiddelde');
     const total = Math.max(1, Date.now() - run.start);
-    nodes.push(svg('text', { x: 0, y: 126 }, '0:00'));
-    nodes.push(svg('text', { x: 268, y: 126, 'text-anchor': 'end' }, `${Math.floor(total / 60000)}:${String(Math.floor(total / 1000) % 60).padStart(2, '0')}`));
-    // onderdelen op dezelfde tijdas; het laatste stuk is nog niet gelogd
-    let last = run.start;
-    [...(run.marks || []), [null, Date.now()]].forEach(([key, t]) => {
-      const left = (last - run.start) / total * 268, w = (t - last) / total * 268;
-      last = t;
-      if (w < 2) return;
-      nodes.push(svg('rect', { x: left, y: 134, width: w - 2, height: 5, rx: 2.5, class: key ? 'fase' : 'fase nu' }));
-      if (key && w > 44) nodes.push(svg('text', { x: left, y: 149 }, namen[key] || key));
-    });
+    nodes.push(svg('text', { x: 0, y: 116 }, '0:00'));
+    nodes.push(svg('text', { x: 268, y: 116, 'text-anchor': 'end' }, `${Math.floor(total / 60000)}:${String(Math.floor(total / 1000) % 60).padStart(2, '0')}`));
     root.replaceChildren(...nodes);
   };
 
@@ -66,6 +57,11 @@
     const run = read();
     $('#live').hidden = !run;
     if (run) chart(run);
+    $('#sessie-status').textContent = run ? 'Sessie bezig' : 'Klaar om te starten';
+    $('#verstreken').hidden = !run;
+    const mark = run?.marks?.[run.marks.length - 1];
+    $('#onderdeel-nu').textContent = mark ? namen[mark[0]] || mark[0] : '';
+    $('#live-badge').hidden = !data.bpm;
     $('#bpm').textContent = data.bpm || '–';
     $('#band').hidden = !bridge;
     if (!bridge) return;
@@ -88,6 +84,14 @@
       return b;
     }));
   };
+
+  const tabs = document.querySelectorAll('.logtabs button');
+  const kies = nr => {
+    tabs.forEach(t => { t.classList.toggle('on', t.dataset.tab === nr); t.setAttribute('aria-pressed', t.dataset.tab === nr); });
+    document.querySelectorAll('#log section[data-page]').forEach(p => { p.hidden = p.dataset.page !== nr; });
+  };
+  tabs.forEach(t => t.addEventListener('click', () => kies(t.dataset.tab)));
+  kies('1');
 
   window.kdHartslag = d => { data = d; draw(); };
   $('#band-knop').addEventListener('click', () => {

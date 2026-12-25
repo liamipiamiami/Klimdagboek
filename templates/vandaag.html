@@ -10,11 +10,15 @@
   <p class="datum">{{ datum }}</p>
 
   <section class="kaartje sessiekaart">
-    <p class="kopje">Bouldersessie</p>
-    <p id="sessie-tijd" class="grote-tijd">00:00</p>
+    <div class="kop"><p class="kopje">Bouldersessie</p><span id="sessie-status" class="chip-status">Klaar om te starten</span></div>
+    <div class="tijdrij">
+      <p id="sessie-tijd" class="grote-tijd">00:00</p>
+      <p class="verstreken" id="verstreken" hidden>Verstreken tijd<b id="onderdeel-nu"></b></p>
+    </div>
     <div id="live" hidden>
-      <p class="bpm"><b id="bpm">–</b> <span aria-hidden="true">♥</span><small>bpm</small></p>
-      <svg id="grafiek" viewBox="0 0 300 154" role="img" aria-label="Hartslag tijdens de sessie"></svg>
+      <div class="hr-kop"><span><i aria-hidden="true">♥</i>Hartslag</span><span id="live-badge" class="live-badge" hidden>LIVE</span></div>
+      <p class="bpm"><b id="bpm">–</b> <small>bpm</small></p>
+      <svg id="grafiek" viewBox="0 0 300 122" role="img" aria-label="Hartslag tijdens de sessie"></svg>
     </div>
     <div id="band" class="band" hidden>
       <p id="band-status" class="muted"></p>
@@ -22,8 +26,10 @@
       <button type="button" id="band-knop" class="tekstknop">Fitbit Air verbinden</button>
     </div>
     <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"><span>Start sessie</span></button>
-    <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
-    <button type="button" id="sessie-stop" class="wide big stop" hidden>Stop sessie</button>
+    <div class="knoppen-rij">
+      <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
+      <button type="button" id="sessie-stop" class="wide big stop" hidden>■ Stop sessie</button>
+    </div>
   </section>
 
   <h2 class="sectie">Herstel vannacht</h2>
@@ -35,6 +41,9 @@
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
 
   <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
+  <div class="logtabs" role="group" aria-label="Logboek">
+    <button type="button" class="on" data-tab="1">Klimmen</button><button type="button" data-tab="2">Slaap &amp; eten</button><button type="button" data-tab="3">Gevoel</button>
+  </div>
   <form id="log" class="dag" method="post" action="{{ url_for('today_save') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="id" value="{{ entry.id if entry else '' }}">

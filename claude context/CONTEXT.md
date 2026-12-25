@@ -68,3 +68,14 @@ slaap automatisch per dag (behalve zonder data). Dit bestand bij elke wijziging 
   `gezondheid_dag` heeft nu `slaap_van`/`slaap_tot`.
 - Grafiek: vloeiende lijn met vlak, assen, gemiddelde en huidig punt. Stijlen onderaan `style.css` (app-kleuren).
 - Niet getest op een iPhone, met een echte Fitbit Air of Google-account.
+
+## Opschonen (2026-12-26, branch fitbit_support)
+Wens eigenaar: geen eigen liquid glass, schaduwen of kleurverlopen op de website (alleen het native iOS-glas);
+niet opnieuw toevoegen. Dit bestand bij elke wijziging bijwerken.
+- `glas.css` bevat alleen nog vlakke stijlen en de `html.native`-regels; `style.css` zonder blur, glow en verlopen.
+- Timerkaart op Vandaag volgt het ontwerp (alleen de timer/hartslag); fasenbalk onder de grafiek is weg.
+- Logboek op Vandaag heeft tabbladen: Klimmen, Slaap & eten, Gevoel.
+- Gezondheid: nieuwe slaapkaart, trainingsbelasting als lijst, hoogste graad bovenaan.
+- Slaapscore is een eigen schatting (`sleep_score` in `app.py`): de Google Health API geeft die van Fitbit niet.
+  Duur 50, diep+REM 25, efficiëntie 25.
+- Niet getest op een iPhone.

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai">
+  <div class="top"><a href="{{ url_for('health_page') }}">&lsaquo; Terug</a><h2>Google Health</h2><span></span></div>
+  {% if melding %}<p class="group text">{{ melding }}</p>{% endif %}
+
+  {% macro post(route, label, cls='wide') %}
+  <form method="post" action="{{ url_for(route) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="{{ cls }}">{{ label }}</button>
+  </form>
+  {% endmacro %}
+
+  {% if verbonden %}
+    <p class="group text">Verbonden. Slaap, rusthartslag en HRV van de laatste 90 dagen worden opgehaald.</p>
+    {{ post('health_sync', 'Nu bijwerken') }}
+    {{ post('health_stop', 'Ontkoppelen en gegevens wissen', 'wide link error') }}
+  {% elif heeft_app %}
+    <p class="group text in-app">Verbinden kan niet binnen de app: Google staat dat niet toe. Open <b>{{ url }}/gezondheid/koppelen</b> in Safari, log in en tik op Verbinden.</p>
+    <div class="buiten-app">{{ post('health_connect', 'Verbind Google Health') }}</div>
+  {% endif %}
+
+  {% if g.user.beheerder %}
+  <details class="group more" {% if not heeft_app %}open{% endif %}>
+    <summary>{{ 'App-gegevens wijzigen' if heeft_app else 'Eenmalig instellen' }}</summary>
+    <div class="text">
+      <ol>
+        <li>Maak op console.cloud.google.com een project en zet de <b>Google Health API</b> aan.</li>
+        <li>Stel het toestemmingsscherm in en voeg je eigen Google-account toe als testgebruiker.</li>
+        <li>Maak een OAuth-client van het type <b>Webapplicatie</b>.</li>
+        <li>Redirect-URI: <code>{{ redirect_uri }}</code></li>
+        <li>Plak hieronder de client-ID en het secret.</li>
+      </ol>
+      <form method="post" action="{{ url_for('health_app') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label>Client ID <input name="client_id" required autocapitalize="off" autocorrect="off"></label>
+        <label>Client secret <input type="password" name="client_secret" required autocomplete="off"></label>
+        <button>Opslaan</button>
+      </form>
+    </div>
+  </details>
+  {% elif not heeft_app %}<p class="group text">De beheerder moet Google Health eerst instellen.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block slot %}2{% endblock %}
+{% block body %}
+{% include "menu.html" %}
+<div class="tabpagina">
+  <h1 class="titel">Gezondheid</h1>
+  <div class="periode">
+    <nav aria-label="Periode">
+      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}" {% if n == dagen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
+    </nav>
+    <small>{{ bereik }}</small>
+  </div>
+
+  <h2 class="sectie">Herstel <small>Gemiddelden</small></h2>
+  <div class="tegels">
+    <div class="kaartje"><b>{{ '%.0f ms' % herstel.hrv if herstel.hrv else '–' }}</b><small>HRV</small></div>
+    <div class="kaartje"><b>{{ '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–' }}</b><small>Rusthartslag</small></div>
+    <div class="kaartje"><b>{{ herstel.slaap or '–' }}</b><small>Slaap</small></div>
+  </div>
+  <div class="kaartje">
+    <p class="regel"><span>Slaapefficiëntie</span><small>{{ herstel.efficientie ~ '%' if herstel.efficientie else '–' }}</small></p>
+    <p class="regel"><span>Slaapfasen</span><small>{{ herstel.fasen or '–' }}</small></p>
+  </div>
+  <p class="muted klein">
+    {% if verbonden %}{% if fout %}<span class="error">{{ fout }}</span> {% endif %}<a href="{{ url_for('health_link') }}">Google Health</a>{% if laatst %} · bijgewerkt {{ laatst }}{% endif %}
+    {% else %}<a href="{{ url_for('health_link') }}">Verbind Google Health</a> voor de gegevens van je Fitbit Air.{% endif %}
+  </p>
+
+  <h2 class="sectie">Trainingsbelasting</h2>
+  <div class="kaartje">
+    <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>
+    <small class="muted">Totaal getraind</small>
+    {% if belasting.delen %}
+    <svg class="verdeling" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+      {% for d in belasting.delen %}<rect class="deel{{ d.nr }}" x="{{ d.x }}" width="{{ d.breed }}" height="4"/>{% endfor %}
+    </svg>
+    <div class="legende">
+      {% for d in belasting.delen %}<p><i class="deel{{ d.nr }}"></i>{{ d.naam }}<b>{{ d.tijd }}</b></p>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <h2 class="sectie">Boulders per graad <small>{{ getopt }} getopt</small></h2>
+  <div class="kaartje">
+    {% for graad, aantal, breed in graden %}
+    <div class="graad"><span>{{ graad }}</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ breed }}" height="8" rx="1"/></svg><small>{{ aantal }}</small></div>
+    {% else %}<p class="muted">Geen getopte boulders in deze periode.</p>{% endfor %}
+  </div>
+</div>
+{% set tab = 'gezondheid' %}{% include "nav.html" %}
+{% endblock %}

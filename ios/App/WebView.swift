@@ -40,6 +40,9 @@ struct WebView: UIViewRepresentable {
             let veilig = id.filter { $0.isLetter || $0.isNumber || $0 == ":" || $0 == "-" || $0 == "_" }
             web?.evaluateJavaScript("window.kdNativeTap && window.kdNativeTap('\(veilig)')", completionHandler: nil)
         }
+        HartslagManager.shared.meld = { [weak web] json in
+            web?.evaluateJavaScript("window.kdHartslag && window.kdHartslag(\(json))", completionHandler: nil)
+        }
         web.load(URLRequest(url: url))
         return web
     }
@@ -64,7 +67,11 @@ struct WebView: UIViewRepresentable {
                 return
             }
             if body["kind"] as? String == "ui" {
-                NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [], timer: body["timer"] as? String ?? "")
+                NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
+                return
+            }
+            if body["kind"] as? String == "hartslag" {
+                HartslagManager.shared.handle(body)
                 return
             }
             if body["kind"] as? String == "sessie" { LiveActivityManager.shared.handle(body) }  // alleen de sessietimer

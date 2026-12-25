@@ -6,7 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import ai, bibliotheek, boardsesh, database, fases, klimmen, oefeningen, onderzoek, routines, workouts
+import ai, bibliotheek, boardsesh, database, fases, google_health, klimmen, oefeningen, onderzoek, routines, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -431,12 +431,13 @@ def session_discard(entry_id):
 
 @app.get("/")
 def index():
+    if not request.args:  # app openen: begin op Vandaag
+        return redirect(url_for("today_page"))
     today = datetime.now(TZ).date()
     picked = parse_date(request.args.get("dag"))
     day = picked or today
     focus = parse_month(request.args.get("maand")) or (day.year, day.month)
-    # zonder parameters (= app openen) springt het logscherm open
-    show_form = picked is not None or not request.args
+    show_form = picked is not None
 
     entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
                            (uid(), day.isoformat())).fetchall()
@@ -452,6 +453,159 @@ def index():
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
         show_form=show_form, climbs=climbs,
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
+
+
+def hours(minutes):
+    minutes = round(minutes)
+    return f"{minutes // 60} u {minutes % 60:02d}"
+
+
+def own_boulders(rows):
+    return [b for r in rows if r["boulders"] for b in json.loads(r["boulders"])]
+
+
+@app.get("/vandaag")
+def today_page():
+    today = datetime.now(TZ).date()
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
+                           (uid(), today.isoformat())).fetchall()
+    boardsesh.sync_in_background(DB_PATH, uid())
+    google_health.sync_in_background(DB_PATH, uid())
+    row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), today.isoformat())).fetchone()
+    night = dict(row) if row else {}
+    minutes = night.get("slaap_min")
+    if not minutes:  # zelf ingevuld in het dagboek
+        for r in entries:
+            if r["slaap_van"] and r["slaap_tot"]:
+                minutes = (_minuten(r["slaap_tot"]) - _minuten(r["slaap_van"])) % 1440
+    night["slaap"] = hours(minutes) if minutes else None
+    food = [(label, str(r[field])) for r in entries for field, label in
+            (("cafeine", "Cafeïne"), ("eten_voor", "Vooraf"), ("eten_na", "Erna"), ("supplementen", "Supplementen"))
+            if r[field]]
+    return render_template(
+        "vandaag.html", today=today, datum=f"{DAGEN[today.weekday()].capitalize()} {today.day} {MAANDEN[today.month - 1]}",
+        blokken=BLOKKEN, nacht=night, voeding=food,
+        boulders=boulder_rows(ticks_between(today, today).get(today.isoformat(), []), own_boulders(entries)),
+        verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
+
+
+def recovery(rows):
+    def mean(values):
+        values = [v for v in values if v]
+        return sum(values) / len(values) if values else None
+    sleep = mean(r["slaap_min"] for r in rows)
+    with_bed = [r for r in rows if r["slaap_min"] and r["bed_min"]]
+    stages = [(label, mean(r[key] for r in rows)) for key, label in (("licht", "Licht"), ("diep", "Diep"), ("rem", "REM"))]
+    return {"hrv": mean(r["hrv"] for r in rows), "rust_hr": mean(r["rust_hr"] for r in rows),
+            "slaap": hours(sleep) if sleep else None,
+            "efficientie": round(100 * sum(r["slaap_min"] for r in with_bed) / sum(r["bed_min"] for r in with_bed))
+            if with_bed else None,
+            "fasen": " · ".join(f"{label} {hours(value)}" for label, value in stages if value)}
+
+
+def training_load(rows):
+    rows = [r for r in rows if not r["concept"] and r["type"] != "Rust"]
+    split = dict.fromkeys((k for k, _ in BLOKKEN), 0)
+    for r in rows:
+        for key, block in (json.loads(r["blokken"]) if r["blokken"] else {}).items():
+            if key in split:
+                split[key] += block.get("min") or 0
+    total, x, parts = sum(split.values()), 0, []
+    for nr, (key, name) in enumerate(BLOKKEN):
+        if split[key]:
+            width = 100 * split[key] / total
+            parts.append({"nr": nr, "naam": name, "tijd": hours(split[key]), "x": round(x, 2),
+                          "breed": round(max(width - 1, .5), 2)})
+            x += width
+    return {"totaal": hours(sum(r["duur_min"] or 0 for r in rows)), "sessies": len(rows), "delen": parts}
+
+
+@app.get("/gezondheid")
+def health_page():
+    days = request.args.get("dagen", 30, type=int)
+    days = days if days in (7, 30, 90) else 30
+    today = datetime.now(TZ).date()
+    first = today - timedelta(days=days - 1)
+    span_ = (uid(), first.isoformat(), today.isoformat())
+    google_health.sync_in_background(DB_PATH, uid())
+    nights = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag BETWEEN ? AND ?", span_).fetchall()
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ?", span_).fetchall()
+    climbs = [c for day in ticks_between(first, today).values() for c in day]
+    counts = {}
+    for b in boulder_rows(climbs, own_boulders(entries)):
+        grade = (b["graad"] or "").strip().upper()
+        if grade and b["status"] != "poging":
+            counts[grade] = counts.get(grade, 0) + 1
+    top = max(counts.values(), default=1)
+    state = db().execute("SELECT tijd, fout FROM gezondheid_sync WHERE gebruiker=?", (uid(),)).fetchone()
+    return render_template(
+        "gezondheid.html", dagen=days,
+        bereik=f"{first.day} {MAANDEN[first.month - 1][:3]} – {today.day} {MAANDEN[today.month - 1][:3]}",
+        herstel=recovery(nights), belasting=training_load(entries), getopt=sum(counts.values()),
+        graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: grade_rank(c[0]))],
+        verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,
+        laatst=datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and nights else None)
+
+
+def health_redirect_uri():
+    return PUBLIC_URL + "/gezondheid/terug"
+
+
+@app.get("/gezondheid/koppelen")
+def health_link():
+    return render_template(
+        "gezondheid_koppelen.html", heeft_app=bool(google_health.app_settings(DB_PATH).get("client_id")),
+        verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")),
+        melding=session.pop("melding", None), url=PUBLIC_URL, redirect_uri=health_redirect_uri())
+
+
+@app.post("/gezondheid/app")
+def health_app():
+    admin_only()
+    client_id = request.form.get("client_id", "").strip()
+    secret = request.form.get("client_secret", "").strip()
+    if not all(v and v.isascii() and v.isprintable() and len(v) < 500 for v in (client_id, secret)):
+        abort(400, "Vul beide velden in.")
+    google_health.save_app(DB_PATH, client_id, secret)
+    return redirect(url_for("health_link"))
+
+
+@app.post("/gezondheid/verbind")
+def health_connect():
+    client_id = google_health.app_settings(DB_PATH).get("client_id")
+    if not client_id:
+        return redirect(url_for("health_link"))
+    target, state, verifier = google_health.start(client_id, health_redirect_uri())
+    session["google_oauth"] = [state, verifier, uid()]
+    return render_template("doorsturen.html", target=target, dienst="Google Health",
+                           terug=url_for("health_link"))
+
+
+@app.get("/gezondheid/terug")
+def health_callback():
+    state, verifier, user = session.pop("google_oauth", [None, None, None])
+    code = request.args.get("code")
+    if not state or user != uid() or request.args.get("state", "") != state or not code:
+        session["melding"] = "Verbinden is afgebroken. Probeer het opnieuw."
+    else:
+        try:
+            google_health.finish(DB_PATH, uid(), code, verifier, health_redirect_uri())
+            session["melding"] = google_health.sync(DB_PATH, uid())
+        except (google_health.HealthError, KeyError) as e:
+            session["melding"] = f"Verbinden mislukt. {e}"
+    return redirect(url_for("health_link"))
+
+
+@app.post("/gezondheid/sync")
+def health_sync():
+    session["melding"] = google_health.sync(DB_PATH, uid())
+    return redirect(url_for("health_link"))
+
+
+@app.post("/gezondheid/stop")
+def health_stop():
+    google_health.disconnect(DB_PATH, uid())
+    return redirect(url_for("health_link"))
 
 
 @app.get("/vragenlijst")

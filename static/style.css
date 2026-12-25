@@ -787,3 +787,53 @@ body,.sheet{background-image:var(--canvas);background-color:var(--bg);background
 
 /* geen animaties, nergens */
 *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+/* tabbladen Vandaag en Gezondheid */
+.tabpagina{padding:18px 4px calc(96px + env(safe-area-inset-bottom))}
+.titel{text-align:left;font-size:2.3rem;line-height:1.1;margin-right:64px}
+.datum{color:var(--muted);margin:4px 0 16px}
+.sectie{display:flex;justify-content:space-between;align-items:baseline;font-size:1.25rem;margin:24px 0 10px}
+.sectie small{font-size:.8rem;font-weight:400;color:var(--muted)}
+.kaartje{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:8px}
+.sessiekaart{text-align:center;padding:14px}
+.sessiekaart .wide{width:100%;margin-top:8px;border-radius:999px}
+.sessiekaart button.stop{background:#d3341b}
+.kopje{margin:0;color:var(--accent-text);font-weight:600}
+.grote-tijd{margin:0;font-size:3.8rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+#live{background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:14px;padding:10px}
+#grafiek{display:block;width:100%;height:auto}
+#grafiek .staaf{stroke:var(--text);stroke-width:4;stroke-linecap:round}
+#grafiek .gemiddelde{stroke:var(--err);stroke-width:2.5;stroke-dasharray:7 5}
+#grafiek text{fill:var(--text);font-size:11px;font-weight:700}
+#grafiek .fase{fill:var(--accent)}#grafiek .fase.nu{opacity:.4}
+.bpm{margin:4px 0 0;font-size:2rem;font-weight:700}.bpm small{font-size:.8rem;font-weight:400;color:var(--muted);margin-left:6px}
+.band p{margin:8px 0 0;font-size:.85rem}
+.tegels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.tegels .kaartje{margin:0;padding:12px 10px}
+.tegels b{display:block;font-size:1.25rem;white-space:nowrap}.tegels small{color:var(--muted)}
+.regel{display:flex;justify-content:space-between;gap:12px;margin:0;padding:6px 0}
+.regel+.regel{border-top:1px solid var(--line)}
+.regel small{color:var(--accent-text);font-size:.9rem;text-align:right}
+.klein{font-size:.8rem}
+.periode{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;color:var(--muted)}
+.periode nav{display:flex;gap:4px}
+.periode a{padding:6px 12px;border-radius:999px;background:var(--card);color:var(--text);text-decoration:none;font-size:.85rem}
+.periode a.on{background:var(--accent);color:#fff}
+.totaal{display:flex;justify-content:space-between;align-items:center;margin:0}
+.totaal b{font-size:2rem}.totaal span{background:var(--field);color:var(--accent-text);border-radius:999px;padding:4px 12px;font-size:.85rem}
+.verdeling{display:block;width:100%;height:9px;margin:12px 0 8px}
+.legende{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.legende p{margin:0;font-size:.75rem;color:var(--muted)}.legende b{display:block;font-size:.95rem;color:var(--text)}
+.legende i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--accent)}
+.deel0{fill:var(--accent);opacity:.55}.deel1{fill:var(--accent)}.deel2{fill:var(--accent-text)}
+.deel3{fill:var(--accent);opacity:.35}.deel4{fill:var(--text);opacity:.55}.deel5{fill:var(--muted)}
+i.deel1,i.deel2{opacity:1}i.deel2{background:var(--accent-text)}i.deel4{background:var(--text)}i.deel5{background:var(--muted)}
+.graad{display:grid;grid-template-columns:44px 1fr 32px;align-items:center;gap:8px;min-height:24px;font-size:.85rem}
+.graad svg{width:100%;height:8px}.graad rect{fill:var(--accent)}.graad small{text-align:right}
+.webbalk{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;display:flex;padding:5px;border-radius:999px;background:var(--solid);border:1px solid var(--edge);box-shadow:var(--shadow)}
+.webbalk a{flex:1;text-align:center;padding:10px 0;border-radius:999px;color:var(--text);text-decoration:none;font-size:.85rem}
+.webbalk a.on{background:var(--field);color:var(--accent-text);font-weight:700}
+.pill{bottom:calc(78px + env(safe-area-inset-bottom))}
+html.native .webbalk,html:not(.native) .in-app{display:none}
+html.native .buiten-app{display:none}
+body:has(.tabpagina)::before{height:env(safe-area-inset-top);background:var(--bg)}

@@ -33,6 +33,9 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSSupportsLiveActivities: true
+        NSBluetoothAlwaysUsageDescription: Om je live hartslag van je Fitbit Air te tonen tijdens een sessie.
+        UIBackgroundModes:
+          - bluetooth-central
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInWebContent: true
           NSAllowsLocalNetworking: true

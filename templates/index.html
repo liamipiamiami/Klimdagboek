@@ -3,36 +3,12 @@
 {% block slot %}{{ 2 if show_form else 1 }}{% endblock %}
 {% block attrs %}class="{{ 'open' if show_form }}" data-focus="m{{ focus }}"{% endblock %}
 {% block body %}
-<details class="pmenu">
-  <summary class="account glass" aria-label="Menu">
-    {% if avatar_url() %}<img src="{{ avatar_url() }}" alt="">{% else %}
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c.9-3.8 3.8-5.6 7.2-5.6s6.3 1.8 7.2 5.6"/></svg>
-    {% endif %}
-  </summary>
-  <nav class="pmenu-list" aria-label="Menu">
-    <a href="{{ url_for('account_page') }}">{{ icon('user') }}Account</a>
-    <a href="{{ url_for('settings_page') }}">{{ icon('gear') }}Instellingen</a>
-    <a href="{{ url_for('coach') }}">{{ icon('spark') }}AI-coach</a>
-    <a href="{{ url_for('fases_page') }}">{{ icon('fase') }}Fases</a>
-  </nav>
-</details>
+{% include "menu.html" %}
 
 <div id="agenda">{% include "maanden.html" %}</div>
 
-<a class="fab fab-work glass" href="{{ url_for('workout_page') }}" data-slide="links" aria-label="Workouts">{{ icon('dumbbell') }}</a>
 <button type="button" id="to-today" class="pill" hidden>Vandaag</button>
-<a class="fab" href="{{ url_for('index', dag=today) }}" data-slide="rechts" aria-label="Sessie">+</a>
-<button type="button" id="sessie" class="sessie-knop" data-user="{{ g.user.id }}"><i class="stip"></i><span>Start sessie</span></button>
-<div id="paneel" class="paneel" hidden>
-  <div class="kaart" role="dialog" aria-label="Sessie">
-    <i class="greep" aria-hidden="true"></i>
-    <div class="kop"><span id="paneel-tijden"></span></div>
-    <div id="paneel-lijst">
-      {% for key, naam in blokken %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
-    </div>
-    <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
-  </div>
-</div>
+{% set tab = 'agenda' %}{% include "nav.html" %}
 {% endblock %}
 
 {% block sheet %}

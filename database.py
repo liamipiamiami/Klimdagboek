@@ -95,6 +95,12 @@ def init(db_path):
             gebruiker INTEGER NOT NULL, fase TEXT NOT NULL, naam TEXT NOT NULL,
             PRIMARY KEY (gebruiker, fase))""")
 
+        conn.execute("""CREATE TABLE IF NOT EXISTS gezondheid_dag (
+            gebruiker INTEGER NOT NULL, dag TEXT NOT NULL, rust_hr INTEGER, hrv REAL, slaap_min INTEGER,
+            bed_min INTEGER, licht INTEGER, diep INTEGER, rem INTEGER, PRIMARY KEY (gebruiker, dag))""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS gezondheid_sync (
+            gebruiker INTEGER PRIMARY KEY, tijd REAL, fout TEXT)""")
+
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:
             conn.execute("ALTER TABLE boardsesh_ticks RENAME TO ticks_oud")

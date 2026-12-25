@@ -16,12 +16,11 @@ struct NativeKnop: Identifiable, Equatable {
     let uitgeschakeld: Bool
 }
 
-/// Knoppen die de website doorgeeft (Workouts, sessie, +). Ze worden native getekend, als Liquid Glass.
+/// Knoppen die de website doorgeeft (Vandaag, Agenda, Gezondheid). Ze worden native getekend, als Liquid Glass.
 final class NativeBalk: ObservableObject {
     static let shared = NativeBalk()
     @Published var knoppen: [NativeKnop] = []
     @Published var popup: NativePopup?
-    @Published var timer = ""
     @Published var balkAan = false
     var tik: (String) -> Void = { _ in }
 
@@ -40,7 +39,7 @@ final class NativeBalk: ObservableObject {
         }
     }
 
-    func zet(_ lijst: [[String: Any]], timer: String) {
+    func zet(_ lijst: [[String: Any]]) {
         let nieuw = lijst.compactMap { d -> NativeKnop? in
             guard let id = d["id"] as? String, let icoon = d["icoon"] as? String else { return nil }
             return NativeKnop(id: id, icoon: icoon, label: d["label"] as? String ?? "", actief: d["actief"] as? Bool ?? false,
@@ -48,7 +47,6 @@ final class NativeBalk: ObservableObject {
         }
         DispatchQueue.main.async {
             if nieuw != self.knoppen { self.knoppen = nieuw }
-            if timer != self.timer { self.timer = timer }
         }
     }
 }
@@ -58,25 +56,8 @@ struct GlasBalk: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: 10) {
+            VStack(spacing: 0) {
                 Spacer()
-                if !balk.timer.isEmpty {
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        balk.tik("sessie")
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: balk.timer == "Start sessie" ? "play.fill" : "timer")
-                            Text(balk.timer).monospacedDigit()
-                        }
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 22)
-                        .frame(height: Maat.knopHoogte)
-                    }
-                    .buttonStyle(.plain)
-                    .modifier(GlasVorm(tint: balk.timer == "Start sessie" ? nil : Color.red))
-                }
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }
@@ -212,8 +193,8 @@ struct GlasPopup: View {
         .frame(maxWidth: 420)
         .modifier(GlasKaart(radius: 26))
         .padding(.horizontal, 24)
-        // boven de timerknop (44 pt + 10 pt ruimte) en de menubalk, zodat de timer zichtbaar blijft
-        .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + Maat.knopHoogte + 10 + 10)
+        // boven de menubalk
+        .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 10)
     }
 }
 

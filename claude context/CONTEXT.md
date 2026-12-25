@@ -33,3 +33,27 @@ Dit bestand bijwerken bij elke wijziging. Algemene projectgeschiedenis staat in 
 - Agenda-knop op de agenda scrolt naar vandaag in plaats van te herladen.
 - Agendapagina rendert 13 maanden in plaats van 25.
 - Niet op een iPhone of met Xcode getest.
+
+## Branch fitbit_support (vanaf finished_app, 2026-12-25)
+Wens eigenaar: timer uit het ontwerp "KlimAgenda" (kleuren van de app, niet van het ontwerp), Fitbit Air via Google
+Health; menubalk Vandaag (links) / Agenda / Gezondheid (rechts); oefeningenpagina voorlopig geschrapt.
+Deze branch hoort hier dezelfde werkafspraak te houden: dit bestand bij elke wijziging bijwerken.
+
+### Gedaan
+- `/vandaag` (`templates/vandaag.html`, `static/vandaag.js`): sessietimer, hartslaggrafiek, onderdelen loggen, stoppen,
+  slaap van vandaag, boulders, voeding. `/` zonder parameters stuurt hierheen.
+- De oude timer (knop op de agenda, native timerknop) en de twee zwevende knoppen op de agenda zijn weg. Een training
+  los toevoegen: tik op een dag. Opslag en vragenlijst (`kd-sessie-<id>`, `/sessie/bijwerken`) zijn ongewijzigd.
+- `/workouts` en de routines bestaan nog, maar staan niet meer in de menubalk.
+- `/gezondheid` (7/30/90 dagen): herstel, trainingsbelasting, boulders per graad.
+- Google Health (`google_health.py`, `/gezondheid/koppelen`): OAuth + PKCE, alleen lezen; rusthartslag, HRV en slaap in
+  `gezondheid_dag`. Tokens in `google-health-<id>.json` naast de database. Verbinden moet in Safari (niet in de app).
+- Live hartslag: `ios/App/HartslagManager.swift` (Bluetooth 0x180D), brug `kind: 'hartslag'` en `window.kdHartslag`.
+  De gestippelde lijn is het gemiddelde van de sessie. Metingen blijven alleen in het geheugen van de app.
+- Workflow bouwt `fitbit_support` naar release `iphone-fitbit`.
+- Tests: `tests/test_gezondheid.py`.
+
+### Nog te doen / niet getest
+- Niet getest op een iPhone, met een echte Fitbit Air of met een echt Google-account.
+- Server moet op deze branch staan en de beheerder moet client-ID en secret invullen.
+- Google-app in teststand: verbinding verloopt waarschijnlijk elke 7 dagen.

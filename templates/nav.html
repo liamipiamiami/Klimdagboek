@@ -1,0 +1,6 @@
+{# menubalk voor de browser; in de iPhone-app tekent de app hem zelf #}
+<nav class="webbalk" aria-label="Hoofdmenu">
+  <a href="{{ url_for('today_page') }}" {% if tab == 'vandaag' %}class="on" aria-current="page"{% endif %}>Vandaag</a>
+  <a href="{{ url_for('index', dicht=1) }}" {% if tab == 'agenda' %}class="on" aria-current="page"{% endif %}>Agenda</a>
+  <a href="{{ url_for('health_page') }}" {% if tab == 'gezondheid' %}class="on" aria-current="page"{% endif %}>Gezondheid</a>
+</nav>

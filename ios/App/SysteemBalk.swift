@@ -54,8 +54,8 @@ struct SysteemBalk: UIViewRepresentable {
     /// Lijn-icoon als de knop niet gekozen is, gevuld als hij wel gekozen is. De workoutbediening blijft gevuld.
     private static func iconen(_ naam: String) -> (String, String) {
         switch naam {
-        case "plus": return ("plus.circle", "plus.circle.fill")
-        case "dumbbell.fill": return ("dumbbell", "dumbbell.fill")
+        case "stopwatch": return ("stopwatch", "stopwatch.fill")
+        case "heart": return ("heart", "heart.fill")
         default: return (naam, naam)
         }
     }
@@ -89,7 +89,7 @@ struct SysteemBalk: UIViewRepresentable {
             let id = knoppen[item.tag].id
             opgeven?.cancel()
             // een actie (Pauze, Volgende) is geen tabblad: de markering gaat er snel weer af
-            let tabblad = ["werk", "agenda", "plus"].contains(id)
+            let tabblad = ["vandaag", "agenda", "gezondheid"].contains(id)
             gewenst = tabblad ? id : nil
             let werk = DispatchWorkItem { [weak self, weak tabBar] in
                 self?.gewenst = nil

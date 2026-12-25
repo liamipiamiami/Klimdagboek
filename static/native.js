@@ -34,37 +34,19 @@
   };
 
   // menubalk onderaan (op elke pagina): de app tekent hem als Liquid Glass, een tik komt hier terug via kdNativeTap
-  const isIndex = !!document.querySelector('#sessie');
+  const isIndex = !!document.querySelector('#agenda');
   const open = () => document.body.classList.contains('open');
   const dd = n => String(n).padStart(2, '0');
   const agendaUrl = () => { const d = new Date(); return `/?maand=${d.getFullYear()}-${dd(d.getMonth() + 1)}`; };
-  const vandaagUrl = () => { const d = new Date(); return `/?dag=${d.getFullYear()}-${dd(d.getMonth() + 1)}-${dd(d.getDate())}`; };
-  const loopt = () => !!read('kd-sessie-' + user)?.start;
-  const klok = ms => {
-    const t = Math.max(0, Math.floor(ms / 1000));
-    return `${Math.floor(t / 3600)}:${dd(Math.floor(t / 60) % 60)}:${dd(t % 60)}`;
-  };
   const acties = {
-    werk: () => { location.href = '/workouts'; },
+    vandaag: () => { location.href = '/vandaag'; },
     // al op de agenda: alleen naar vandaag, niet de hele pagina opnieuw laden
     agenda: () => {
       const vandaag = document.querySelector('#to-today');
       if (vandaag && !open()) vandaag.click(); else location.href = agendaUrl();
     },
-    plus: () => { const el = document.querySelector('.fab:not(.fab-work):not(.fab-ai)'); el ? el.click() : (location.href = vandaagUrl()); },
-    sessie: () => {
-      const el = document.querySelector('#sessie');
-      if (el) return el.click();
-      try { sessionStorage.setItem('kd-open-sessie', '1'); } catch {}
-      location.href = agendaUrl();
-    },
+    gezondheid: () => { location.href = '/gezondheid'; },
   };
-  try {
-    if (sessionStorage.getItem('kd-open-sessie') && document.querySelector('#sessie')) {
-      sessionStorage.removeItem('kd-open-sessie');
-      setTimeout(() => document.querySelector('#sessie')?.click(), 400);
-    }
-  } catch {}
   let popupEls = [];
   window.kdNativeTap = id => {
     if (id === 'p:sluit') {
@@ -109,7 +91,7 @@
   };
   let uiSig = null;
   const ui = () => {
-    const agenda = isIndex && !open(), run = read('kd-sessie-' + user);
+    const agenda = isIndex;
     const live = location.pathname.startsWith('/workouts') && !!read('kd-live-' + user)?.items?.length
       && !document.querySelector('#wo-live')?.hidden && !document.querySelector('#wo-end:not([hidden])');
     // Tijdens een actieve workout wordt de navigatie direct de workoutbediening.
@@ -122,16 +104,15 @@
       { id: 'wo-fwd', icoon: 'forward.end.fill', label: 'Volgende', actief: false,
         uitgeschakeld: !!document.querySelector('#wo-fwd')?.disabled },
     ] : [
-      { id: 'werk', icoon: 'dumbbell.fill', label: 'Workouts', actief: location.pathname.startsWith('/workouts') },
+      { id: 'vandaag', icoon: 'stopwatch', label: 'Vandaag', actief: location.pathname === '/vandaag' },
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
-      { id: 'plus', icoon: 'plus', label: 'Nieuw', actief: isIndex && open() },
+      { id: 'gezondheid', icoon: 'heart', label: 'Gezondheid', actief: location.pathname.startsWith('/gezondheid') },
     ];
-    const timer = modaal ? '' : agenda ? (run?.start ? klok(Date.now() - run.start) : 'Start sessie') : '';
     document.documentElement.classList.toggle('native-workout', !!live);
-    const sig = JSON.stringify([knoppen, timer]);
+    const sig = JSON.stringify(knoppen);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, timer });
+    bridge.postMessage({ kind: 'ui', knoppen });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

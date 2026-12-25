@@ -303,14 +303,14 @@ const kdSession = (() => {
   return { tick, discard };
 })();
 
-// sessietimer: tik om te starten; daarna opent een lijst waar je onderdelen afvinkt, en stop je de sessie
+// sessietimer (pagina Vandaag): starten, onderdelen loggen en stoppen
 if ($('#sessie')) {
   const button = $('#sessie'), label = button.querySelector('span'), panel = $('#paneel');
   const KEY = 'kd-sessie-' + button.dataset.user, OPEN = 'kd-sessie-open-' + button.dataset.user;
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const clock = ms => {
-    const s = Math.max(0, Math.floor(ms / 1000));
-    return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600);
+    return `${h ? h + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
   // minuten per onderdeel: de tijd sinds de vorige afvinking
   const totals = run => {
@@ -323,10 +323,10 @@ if ($('#sessie')) {
     + (o.blokken ? `&blokken=${encodeURIComponent(o.blokken)}` : '') + (o.concept > 0 ? `&concept=${o.concept}` : '');
   const draw = () => {
     const run = read(KEY), open = read(OPEN);
-    button.classList.toggle('aan', !!run);
-    button.classList.toggle('klaar', !run && !!open);
-    label.textContent = run ? clock(Date.now() - run.start) : open ? 'Vragenlijst' : 'Start sessie';
-    button.setAttribute('aria-label', run ? 'Sessie openen' : open ? 'Vragenlijst invullen' : 'Start sessie');
+    button.hidden = !!run;
+    $('#sessie-log').hidden = $('#sessie-stop').hidden = !run;
+    $('#sessie-tijd').textContent = clock(run ? Date.now() - run.start : 0);
+    label.textContent = open ? 'Vragenlijst invullen' : 'Start sessie';
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
       const done = totals(run);
@@ -349,11 +349,8 @@ if ($('#sessie')) {
       kdSession.tick();  // maakt meteen een nieuwe training aan
       return draw();
     }
-    // tweede tik, met het venster open: de sessie eindigt
-    if (!panel.hidden) return stop();
-    panel.hidden = false;
-    draw();
   });
+  $('#sessie-log').addEventListener('click', () => { panel.hidden = false; draw(); });
   // naar beneden vegen sluit het venster
   const card = panel.querySelector('.kaart');
   let y0 = null, dy = 0;
@@ -372,6 +369,7 @@ if ($('#sessie')) {
   card.addEventListener('touchend', release);
   card.addEventListener('touchcancel', release);
   panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
+  $('#sessie-stop').addEventListener('click', () => stop());
   // een keuze is definitief; het venster blijft open
   $('#paneel-lijst').addEventListener('click', e => {
     const row = e.target.closest('.onderdeel'), run = read(KEY);

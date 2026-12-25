@@ -298,7 +298,7 @@ def form_values(old=None):
     blocks = {}
     for key, _ in BLOKKEN:
         minutes, info = number(f"min_{key}", 0, 1440), text(f"info_{key}")
-        if minutes is not None or info:
+        if minutes or info:
             blocks[key] = {"min": minutes, "info": info}
 
     start, end = clock("start_tijd"), clock("eind_tijd")
@@ -412,6 +412,12 @@ def session_update():
             return app.json.response(id=None)
         db().execute("UPDATE trainingen SET eind_tijd=?, duur_min=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
                      (now.strftime("%H:%M"), minutes, entry_id))
+    elif prefilled := db().execute("SELECT id FROM trainingen WHERE gebruiker=? AND datum=? AND concept IS NULL AND start_tijd IS NULL "
+                                   "AND eind_tijd IS NULL AND duur_min IS NULL AND live_id IS NULL ORDER BY id DESC",
+                                   (uid(), began.date().isoformat())).fetchone():
+        entry_id = prefilled["id"]
+        db().execute("UPDATE trainingen SET concept=1, start_tijd=?, eind_tijd=?, duur_min=? WHERE id=?",
+                     (began.strftime("%H:%M"), now.strftime("%H:%M"), minutes, entry_id))
     else:
         entry_id = db().execute(
             "INSERT INTO trainingen (datum, type, duur_min, start_tijd, eind_tijd, gebruiker, concept) VALUES (?,?,?,?,?,?,1)",
@@ -423,8 +429,11 @@ def session_update():
 @app.post("/sessie/<int:entry_id>/weg")
 def session_discard(entry_id):
     """Te vroeg gestopt of geannuleerd: de training die de timer aanmaakte verdwijnt weer."""
-    if draft_row(entry_id):
-        db().execute("DELETE FROM trainingen WHERE id=? AND gebruiker=? AND concept=1", (entry_id, uid()))
+    if row := draft_row(entry_id):
+        if any(row[f] for f in LOS_BLIJFT + ("sets", "cafeine", "eten_voor", "eten_na", "supplementen", "gewicht")):
+            db().execute("UPDATE trainingen SET concept=NULL, start_tijd=NULL, eind_tijd=NULL, duur_min=NULL WHERE id=?", (entry_id,))
+        else:
+            db().execute("DELETE FROM trainingen WHERE id=?", (entry_id,))
         db().commit()
     return app.json.response(ok=True)
 
@@ -451,7 +460,7 @@ def index():
     return render_template(
         "index.html", day=day, today=today, months=months_between(shift(focus, -6), 13),  # de rest laadt bij het scrollen
         focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
-        show_form=show_form, climbs=climbs,
+        show_form=show_form, climbs=climbs, nacht=night_of(day),
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
 
 
@@ -471,22 +480,67 @@ def today_page():
                            (uid(), today.isoformat())).fetchall()
     boardsesh.sync_in_background(DB_PATH, uid())
     google_health.sync_in_background(DB_PATH, uid())
-    row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), today.isoformat())).fetchone()
-    night = dict(row) if row else {}
-    minutes = night.get("slaap_min")
-    if not minutes:  # zelf ingevuld in het dagboek
-        for r in entries:
-            if r["slaap_van"] and r["slaap_tot"]:
-                minutes = (_minuten(r["slaap_tot"]) - _minuten(r["slaap_van"])) % 1440
-    night["slaap"] = hours(minutes) if minutes else None
-    food = [(label, str(r[field])) for r in entries for field, label in
-            (("cafeine", "Cafeïne"), ("eten_voor", "Vooraf"), ("eten_na", "Erna"), ("supplementen", "Supplementen"))
-            if r[field]]
+    night = night_of(today)
+    night["slaap"] = hours(night["slaap_min"]) if night.get("slaap_min") else None
+    entry = next((r for r in reversed(entries) if r["concept"]), entries[-1] if entries else None)
     return render_template(
-        "vandaag.html", today=today, datum=f"{DAGEN[today.weekday()].capitalize()} {today.day} {MAANDEN[today.month - 1]}",
-        blokken=BLOKKEN, nacht=night, voeding=food,
-        boulders=boulder_rows(ticks_between(today, today).get(today.isoformat(), []), own_boulders(entries)),
+        "vandaag.html", today=today, day=today, datum=f"{DAGEN[today.weekday()].capitalize()} {today.day} {MAANDEN[today.month - 1]}",
+        blokken=BLOKKEN, types=TYPES, nacht=night, entry=entry, climbs=ticks_between(today, today).get(today.isoformat(), []),
+        oefengroepen=oefeningen.groepen(DB_PATH),
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
+
+
+def night_of(day):
+    row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), day.isoformat())).fetchone()
+    return dict(row) if row else {}
+
+
+@app.post("/vandaag/opslaan")
+def today_save():
+    """Automatisch opslaan van het logboek op Vandaag; een lopende sessie blijft lopen."""
+    today = datetime.now(TZ).date().isoformat()
+    row = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? AND (concept=1 OR id=?) "
+                       "ORDER BY concept IS NULL, id DESC", (uid(), today, request.form.get("id", type=int))).fetchone()
+    values = form_values(row)
+    values[0] = today
+    if row:
+        if row["concept"] or not (values[FIELDS.index("start_tijd")] or values[FIELDS.index("eind_tijd")]):
+            for f in ("start_tijd", "eind_tijd", "duur_min"):
+                values[FIELDS.index(f)] = row[f]
+        db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                     values + [row["id"]])
+        entry_id = row["id"]
+    else:
+        entry_id = db().execute(f"INSERT INTO trainingen ({','.join(FIELDS)}, gebruiker) VALUES ({','.join('?' * len(FIELDS))}, ?)",
+                                values + [uid()]).lastrowid
+    google_health.fill_sleep(db(), uid())
+    db().commit()
+    return app.json.response(id=entry_id)
+
+
+@app.post("/sessie/<int:entry_id>/klaar")
+def session_finish(entry_id):
+    """Stop: eindtijd en onderdelen vastleggen en losse workouts uit de sessie samenvoegen."""
+    row = draft_row(entry_id)
+    start, end = request.form.get("start", type=int), request.form.get("eind", type=int)
+    if not row or not start or not end:
+        return app.json.response(ok=False)
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=?", (uid(), row["datum"])).fetchall()
+    start, end, merge = parse_session(f"{start // 1000}-{end // 1000}", None, entries)
+    if not start:
+        abort(400, "Ongeldige sessie.")
+    blocks = json.loads(row["blokken"] or "{}")
+    for key, minutes in re.findall(r"(\w+):(\d{1,4})", request.form.get("blokken", "")):
+        if key in dict(BLOKKEN) and not blocks.get(key, {}).get("min"):
+            blocks[key] = {"min": min(int(minutes), 1440), "info": blocks.get(key, {}).get("info")}
+    sets = [s for r in [row] + merge if r["sets"] for s in json.loads(r["sets"])]
+    db().execute("UPDATE trainingen SET concept=NULL, eind_tijd=?, duur_min=?, blokken=?, sets=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                 (datetime.fromtimestamp(end, TZ).strftime("%H:%M"), max(1, round((end - start) / 60)),
+                  json.dumps(blocks) if blocks else None, json.dumps(sets) if sets else None, entry_id))
+    for r in merge:
+        db().execute("DELETE FROM trainingen WHERE id=?", (r["id"],))
+    db().commit()
+    return app.json.response(ok=True)
 
 
 def recovery(rows):
@@ -606,30 +660,6 @@ def health_sync():
 def health_stop():
     google_health.disconnect(DB_PATH, uid())
     return redirect(url_for("health_link"))
-
-
-@app.get("/vragenlijst")
-def questionnaire():
-    """Na het stoppen van de sessietimer: één grote vraag per scherm; het antwoord gaat naar /opslaan."""
-    m = re.fullmatch(r"(\d{9,11})-(\d{9,11})", request.args.get("sessie", ""))
-    day = datetime.fromtimestamp(int(m[1]), TZ).date() if m else None
-    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
-                           (uid(), day.isoformat())).fetchall() if day else []
-    start, end, merge = parse_session(request.args.get("sessie"), day, entries)
-    if not start:
-        return redirect(url_for("index", dicht=1))
-    boardsesh.sync_in_background(DB_PATH, uid())
-    keys = {k for k, _ in BLOKKEN}
-    blocks = {k: int(v) for k, v in re.findall(r"(\w+):(\d{1,4})", request.args.get("blokken", ""))[:20]
-              if k in keys and int(v) > 0}
-    concept = request.args.get("concept", type=int)
-    concept = concept if concept and draft_row(concept) else None
-    return render_template(
-        "vragenlijst.html", concept=concept, day=day, blocks=blocks, sessie=request.args["sessie"], types=TYPES, blokken=BLOKKEN,
-        van=datetime.fromtimestamp(start, TZ).strftime("%H:%M"), tot=datetime.fromtimestamp(end, TZ).strftime("%H:%M"),
-        minuten=round((end - start) / 60), climbs=ticks_between(day, day).get(day.isoformat(), []),
-        sets=[{**s, "routine": r["routine"]} for r in ([draft_row(concept)] if concept else []) + merge
-              if r and r["sets"] for s in json.loads(r["sets"])], samenvoegen=[r["id"] for r in merge])
 
 
 @app.get("/workouts")
@@ -844,6 +874,7 @@ def save(entry_id=None):
         db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, concept=NULL, "
                      "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [entry_id, uid()])
     absorb_concepts(values[0])
+    google_health.fill_sleep(db(), uid())
     db().commit()
     return back(values[0])
 

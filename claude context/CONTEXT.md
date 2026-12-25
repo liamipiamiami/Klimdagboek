@@ -57,3 +57,14 @@ Deze branch hoort hier dezelfde werkafspraak te houden: dit bestand bij elke wij
 - Niet getest op een iPhone, met een echte Fitbit Air of met een echt Google-account.
 - Server moet op deze branch staan en de beheerder moet client-ID en secret invullen.
 - Google-app in teststand: verbinding verloopt waarschijnlijk elke 7 dagen.
+
+## Afwerking Vandaag (2026-12-26, branch fitbit_support)
+Wensen eigenaar: app veel gepolijster; vragenlijst weg; alles invulbaar op de timerpagina; betere hartslaggrafiek;
+slaap automatisch per dag (behalve zonder data). Dit bestand bij elke wijziging bijwerken.
+- `/vragenlijst`, `vragenlijst.html` en `vragen.js` zijn verwijderd (beschrijvingen hierboven zijn verouderd).
+- `templates/velden.html`: gedeeld trainingsformulier (agenda en Vandaag). Vandaag slaat vanzelf op via `/vandaag/opslaan`.
+- Stop sessie: `/sessie/<id>/klaar` legt tijden en onderdelen vast en voegt losse workouts samen.
+- Slaap: `google_health.fill_sleep` overschrijft slaaptijden van trainingen met de meting; zonder meting handmatig.
+  `gezondheid_dag` heeft nu `slaap_van`/`slaap_tot`.
+- Grafiek: vloeiende lijn met vlak, assen, gemiddelde en huidig punt. Stijlen onderaan `style.css` (app-kleuren).
+- Niet getest op een iPhone, met een echte Fitbit Air of Google-account.

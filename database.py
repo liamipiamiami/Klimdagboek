@@ -100,6 +100,9 @@ def init(db_path):
             bed_min INTEGER, licht INTEGER, diep INTEGER, rem INTEGER, PRIMARY KEY (gebruiker, dag))""")
         conn.execute("""CREATE TABLE IF NOT EXISTS gezondheid_sync (
             gebruiker INTEGER PRIMARY KEY, tijd REAL, fout TEXT)""")
+        for column in ("slaap_van", "slaap_tot"):
+            if column not in _columns(conn, "gezondheid_dag"):
+                conn.execute(f"ALTER TABLE gezondheid_dag ADD COLUMN {column} TEXT")
 
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:

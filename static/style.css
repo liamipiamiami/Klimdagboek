@@ -837,3 +837,27 @@ i.deel1,i.deel2{opacity:1}i.deel2{background:var(--accent-text)}i.deel4{backgrou
 html.native .webbalk,html:not(.native) .in-app{display:none}
 html.native .buiten-app{display:none}
 body:has(.tabpagina)::before{height:env(safe-area-inset-top);background:var(--bg)}
+
+/* afwerking: Vandaag, Gezondheid en logboek */
+.tabpagina .titel{font-weight:800;letter-spacing:-.02em}
+.tabpagina .datum{margin:2px 0 16px;color:var(--muted)}
+.sectie{font-size:1.15rem;margin:28px 2px 10px}
+.kaartje{border-radius:20px;padding:14px 16px}
+.sessiekaart{background:linear-gradient(160deg,var(--glow),var(--card) 65%);border-color:var(--edge);border-radius:28px;padding:18px 16px}
+.sessiekaart .kopje{margin:0;color:var(--muted);font-weight:600}
+.grote-tijd{font-size:4.4rem;letter-spacing:-.03em}
+#live{margin:6px 0;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--bg) 60%,transparent)}
+#grafiek text{fill:var(--muted);font-size:9px;font-weight:500}
+#grafiek .raster{stroke:var(--line)}#grafiek text.raster{stroke:none}
+#grafiek .lijn{fill:none;stroke:#ff6b81;stroke-width:2.5;stroke-linecap:round}
+#grafiek .vlak{fill:rgba(255,107,129,.16)}
+#grafiek .nu-punt{fill:#fff;stroke:#ff6b81;stroke-width:2.5}
+#grafiek .gemiddelde{stroke:#ff6b81;stroke-width:1;stroke-dasharray:3 4;opacity:.8}
+#grafiek text.gemiddelde{fill:#ff6b81;stroke:none;font-weight:700}
+.tegels .kaartje{display:flex;flex-direction:column;gap:6px;border-top:3px solid var(--accent)}
+.tegels .kaartje.slaap{border-top-color:#a99bff}.tegels .kaartje.hart{border-top-color:#ff6b81}.tegels .kaartje.hrv{border-top-color:#4fd1c5}
+#log.dag .group,#log.dag .group.fold{border-radius:20px;margin-bottom:8px}
+#log.dag h3{margin:18px 4px 8px;font-size:.95rem}
+#log.dag .line:has([name=datum]){display:none}
+body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
+.slaap-auto{padding:14px 16px}.slaap-auto b{display:block;font-size:1.6rem}.slaap-auto small{color:var(--muted)}

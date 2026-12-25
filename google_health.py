@@ -131,6 +131,23 @@ def _wake_day(interval):
     return (end.astimezone(timezone.utc) + timedelta(seconds=offset)).date().isoformat()
 
 
+def _clock(interval, which):
+    """Kloktijd van begin of einde, in de tijdzone van de meting."""
+    if not interval.get(f"{which}Time"):
+        return None
+    moment = datetime.fromisoformat(interval[f"{which}Time"].replace("Z", "+00:00"))
+    offset = float(str(interval.get(f"{which}UtcOffset", "0s")).rstrip("s") or 0)
+    return (moment.astimezone(timezone.utc) + timedelta(seconds=offset)).strftime("%H:%M")
+
+
+def fill_sleep(conn, user):
+    """Gemeten slaap automatisch in de trainingen van die dag zetten; zonder meting blijft de invoer staan."""
+    match = "FROM gezondheid_dag d WHERE d.gebruiker=trainingen.gebruiker AND d.dag=trainingen.datum AND d.slaap_min>0"
+    conn.execute(f"UPDATE trainingen SET (slaap_uren, slaap_van, slaap_tot) = "
+                 f"(SELECT round(d.slaap_min / 60.0, 2), d.slaap_van, d.slaap_tot {match}) "
+                 f"WHERE gebruiker=? AND EXISTS (SELECT 1 {match})", (user,))
+
+
 def parse(rest, hrv, sleep):
     """Zet de antwoorden van de API om naar een regel per dag."""
     days = {}
@@ -152,12 +169,12 @@ def parse(rest, hrv, sleep):
         if asleep <= day.get("slaap_min", 0):  # dutjes: de langste slaap van de dag telt
             continue
         stages = {s.get("type"): int(s.get("minutes") or 0) for s in summary.get("stagesSummary", [])}
-        day.update(slaap_min=asleep, bed_min=int(summary.get("minutesInSleepPeriod") or 0) or None,
+        day.update(slaap_min=asleep, slaap_van=_clock(v["interval"], "start"), slaap_tot=_clock(v["interval"], "end"), bed_min=int(summary.get("minutesInSleepPeriod") or 0) or None,
                    licht=stages.get("LIGHT"), diep=stages.get("DEEP"), rem=stages.get("REM"))
     return days
 
 
-COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem")
+COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem", "slaap_van", "slaap_tot")
 
 
 def _state(db_path, user, error):
@@ -187,6 +204,7 @@ def sync(db_path, user):
                 f"INSERT OR REPLACE INTO gezondheid_dag (gebruiker, dag, {','.join(COLUMNS)}) "
                 f"VALUES (?,?,{','.join('?' * len(COLUMNS))})",
                 [(user, day, *(values.get(c) for c in COLUMNS)) for day, values in days.items()])
+            fill_sleep(conn, user)
         conn.close()
         _state(db_path, user, None)
         return f"Bijgewerkt: {len(days)} dagen."

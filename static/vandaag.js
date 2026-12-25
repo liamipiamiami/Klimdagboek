@@ -22,27 +22,42 @@
     const root = $('#grafiek');
     const punten = data.punten || [];
     const vol = punten.filter(Boolean);
-    const low = Math.min(...vol.map(p => p[0])) - 5, high = Math.max(...vol.map(p => p[1])) + 5;
-    const y = v => 105 - (v - low) / (high - low || 1) * 100;
+    const low = vol.length ? Math.floor((Math.min(...vol.map(p => p[0])) - 5) / 10) * 10 : 60;
+    const high = vol.length ? Math.ceil((Math.max(...vol.map(p => p[1])) + 5) / 10) * 10 : 180;
+    const y = v => 112 - (v - low) / (high - low || 1) * 104;
+    const x = i => i * 268 / Math.max(1, punten.length - 1);
     const nodes = [];
-    punten.forEach((p, i) => {
-      if (!p) return;
-      const x = 6 + i * 260 / Math.max(1, punten.length - 1);
-      nodes.push(svg('line', { x1: x, x2: x, y1: y(p[1]), y2: Math.max(y(p[0]), y(p[1]) + 1), class: 'staaf' }));
+    const line = (v, cls, label) => {
+      nodes.push(svg('line', { x1: 0, x2: 268, y1: y(v), y2: y(v), class: cls }));
+      nodes.push(svg('text', { x: 300, y: y(v) + 3, class: cls, 'text-anchor': 'end' }, String(Math.round(v))));
+    };
+    [low, high].forEach(v => line(v, 'raster'));
+    // vloeiende lijn; bij een gat in de meting begint een nieuw stuk
+    const stukken = [[]];
+    punten.forEach((p, i) => p ? stukken[stukken.length - 1].push([x(i), y((p[0] + p[1]) / 2)]) : stukken.push([]));
+    stukken.filter(s => s.length).forEach(s => {
+      let d = `M${s[0]}`;
+      for (let i = 1; i < s.length; i++) {
+        const m = (s[i - 1][0] + s[i][0]) / 2;
+        d += `C${m},${s[i - 1][1]} ${m},${s[i][1]} ${s[i]}`;
+      }
+      nodes.push(svg('path', { d: `${d}L${s[s.length - 1][0]},112L${s[0][0]},112Z`, class: 'vlak' }));
+      nodes.push(svg('path', { d, class: 'lijn' }));
     });
-    if (vol.length && data.gemiddeld) {
-      nodes.push(svg('line', { x1: 0, x2: 272, y1: y(data.gemiddeld), y2: y(data.gemiddeld), class: 'gemiddelde' }));
-      nodes.push(svg('text', { x: 276, y: y(data.gemiddeld) + 4 }, String(data.gemiddeld)));
-    }
-    // onderdelen op dezelfde tijdas; het laatste stuk is nog niet gelogd
+    const eind = stukken.flat().pop();
+    if (eind) nodes.push(svg('circle', { cx: eind[0], cy: eind[1], r: 4, class: 'nu-punt' }));
+    if (vol.length && data.gemiddeld) line(data.gemiddeld, 'gemiddelde');
     const total = Math.max(1, Date.now() - run.start);
+    nodes.push(svg('text', { x: 0, y: 126 }, '0:00'));
+    nodes.push(svg('text', { x: 268, y: 126, 'text-anchor': 'end' }, `${Math.floor(total / 60000)}:${String(Math.floor(total / 1000) % 60).padStart(2, '0')}`));
+    // onderdelen op dezelfde tijdas; het laatste stuk is nog niet gelogd
     let last = run.start;
     [...(run.marks || []), [null, Date.now()]].forEach(([key, t]) => {
-      const x = (last - run.start) / total * 272, w = (t - last) / total * 272;
+      const left = (last - run.start) / total * 268, w = (t - last) / total * 268;
       last = t;
       if (w < 2) return;
-      nodes.push(svg('rect', { x, y: 122, width: w - 2, height: 6, rx: 3, class: key ? 'fase' : 'fase nu' }));
-      if (key && w > 40) nodes.push(svg('text', { x: x + 2, y: 144 }, namen[key] || key));
+      nodes.push(svg('rect', { x: left, y: 134, width: w - 2, height: 5, rx: 2.5, class: key ? 'fase' : 'fase nu' }));
+      if (key && w > 44) nodes.push(svg('text', { x: left, y: 149 }, namen[key] || key));
     });
     root.replaceChildren(...nodes);
   };
@@ -84,6 +99,29 @@
     if (now !== start) { start = now; send('sessie', { start }); }
     draw();
   };
+  // logboek: vanzelf opslaan, kort na de laatste wijziging
+  const form = $('#log'), melding = $('#bewaard');
+  let timer, vuil = false, bezig = Promise.resolve();
+  const bewaar = () => {
+    clearTimeout(timer);
+    return bezig = bezig.then(async () => {
+      if (!vuil) return;
+      vuil = false;
+      try {
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form), keepalive: true });
+        if (!res.ok || res.redirected) throw new Error(res.status === 400 ? 'Controleer je invoer' : 'Niet opgeslagen');
+        form.elements.id.value = (await res.json()).id;
+        melding.textContent = 'Opgeslagen';
+      } catch (e) { vuil = true; melding.textContent = e.message || 'Niet opgeslagen'; }
+    });
+  };
+  const wijzig = () => { vuil = true; clearTimeout(timer); timer = setTimeout(bewaar, 800); };
+  form.addEventListener('input', wijzig);
+  form.addEventListener('change', wijzig);
+  form.addEventListener('click', e => { if (e.target.closest('.weg')) wijzig(); });
+  form.addEventListener('submit', e => { e.preventDefault(); bewaar(); });
+  addEventListener('pagehide', bewaar);
+  window.kdBewaar = bewaar;
   setInterval(tick, 1000);
   addEventListener('pageshow', () => { start = undefined; tick(); });
   tick();

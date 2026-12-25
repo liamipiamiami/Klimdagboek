@@ -240,6 +240,7 @@ if (form) {
   // drie bladzijdes, samen een formulier
   let step = 1;
   const show = n => {
+    if (!$('#next')) return;  // op Vandaag staat alles onder elkaar
     step = n;
     document.querySelectorAll('[data-page]').forEach(page => { page.hidden = +page.dataset.page !== n; });
     document.querySelectorAll('[data-step]').forEach(tab => tab.classList.toggle('on', +tab.dataset.step === n));
@@ -249,10 +250,10 @@ if (form) {
     $('.sheet').scrollTop = 0;
   };
   document.querySelectorAll('[data-step]').forEach(tab => tab.addEventListener('click', () => show(+tab.dataset.step)));
-  $('#next').addEventListener('click', () => show(step + 1));
+  $('#next')?.addEventListener('click', () => show(step + 1));
   // ongeldig veld op een andere bladzijde: eerst daarheen
   form.addEventListener('invalid', e => {
-    show(+e.target.closest('[data-page]').dataset.page);
+    show(+e.target.closest('[data-page]')?.dataset.page);
     for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
   }, true);
   show(1);
@@ -319,14 +320,23 @@ if ($('#sessie')) {
     (run.marks || []).forEach(([key, t]) => { out[key] = (out[key] || 0) + (t - last) / 60000; last = t; });
     return out;
   };
-  const questions = o => `/vragenlijst?sessie=${Math.floor(o.start / 1000)}-${Math.floor(o.end / 1000)}`
-    + (o.blokken ? `&blokken=${encodeURIComponent(o.blokken)}` : '') + (o.concept > 0 ? `&concept=${o.concept}` : '');
+  const finish = async o => {
+    const body = new FormData();
+    body.set('csrf', document.querySelector('meta[name=kd-csrf]').content);
+    body.set('start', o.start); body.set('eind', o.end); body.set('blokken', o.blokken || '');
+    try {
+      const res = await fetch(`/sessie/${o.concept}/klaar`, { method: 'POST', body });
+      if (!res.ok || res.redirected) throw 0;
+      localStorage.removeItem(OPEN);
+      location.reload();
+    } catch { alert('Opslaan lukte niet. Controleer je verbinding en tik op "Sessie opslaan".'); draw(); }
+  };
   const draw = () => {
     const run = read(KEY), open = read(OPEN);
     button.hidden = !!run;
     $('#sessie-log').hidden = $('#sessie-stop').hidden = !run;
     $('#sessie-tijd').textContent = clock(run ? Date.now() - run.start : 0);
-    label.textContent = open ? 'Vragenlijst invullen' : 'Start sessie';
+    label.textContent = open ? 'Sessie opslaan' : 'Start sessie';
     if (!run) panel.hidden = true;
     if (run && !panel.hidden) {
       const done = totals(run);
@@ -341,13 +351,15 @@ if ($('#sessie')) {
       });
     }
   };
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     const run = read(KEY), open = read(OPEN);
-    if (!run && open) return (location.href = questions(open));
+    if (!run && open) return finish(open);
     if (!run) {
       try { localStorage.setItem(KEY, JSON.stringify({ start: Date.now(), marks: [] })); } catch { return alert('Bewaren op dit apparaat lukt niet.'); }
-      kdSession.tick();  // maakt meteen een nieuwe training aan
-      return draw();
+      draw();
+      await window.kdBewaar?.();
+      await kdSession.tick();  // maakt de training aan
+      return location.reload();  // het logboek hoort nu bij deze sessie
     }
   });
   $('#sessie-log').addEventListener('click', () => { panel.hidden = false; draw(); });
@@ -378,12 +390,14 @@ if ($('#sessie')) {
     try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
     draw();
   });
-  const stop = () => {
+  const stop = async () => {
+    await window.kdBewaar?.();
+    await kdSession.tick();
     const run = read(KEY);
     if (!run) return;
     const end = Date.now();
     if (end - run.start < 60000) {
-      if (confirm('Deze sessie duurt nog geen minuut. Stoppen zonder vragenlijst?')) {
+      if (confirm('Deze sessie duurt nog geen minuut. Stoppen en weggooien?')) {
         kdSession.discard(run.id);  // de training verdwijnt weer
         try { localStorage.removeItem(KEY); } catch {}
         draw();
@@ -391,14 +405,14 @@ if ($('#sessie')) {
       return;
     }
     const blokken = Object.entries(totals(run)).map(([k, m]) => `${k}:${Math.max(1, Math.round(m))}`).join(',');
-    // bewaar de sessie tot de vragenlijst klaar is, zodat een gesloten pagina niets kwijtraakt
     const saved = { start: run.start, end, blokken, concept: run.id };
-    try { localStorage.setItem(OPEN, JSON.stringify(saved)); localStorage.removeItem(KEY); } catch {}
-    location.href = questions(saved);
+    try { localStorage.removeItem(KEY); if (run.id > 0) localStorage.setItem(OPEN, JSON.stringify(saved)); } catch {}
+    if (run.id > 0) return finish(saved);
+    draw();
   };
   $('#paneel-annuleer').addEventListener('click', () => {
     const run = read(KEY);
-    if (!run || !confirm('Sessie annuleren? De training van deze sessie wordt verwijderd.')) return;
+    if (!run || !confirm('Sessie annuleren? Ingevulde gegevens blijven bewaard.')) return;
     kdSession.discard(run.id);
     try { localStorage.removeItem(KEY); } catch {}
     draw();

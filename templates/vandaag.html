@@ -2,6 +2,8 @@
 {% block slot %}0{% endblock %}
 {% block scripts %}<script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
+{% set edit = entry %}
+{% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
 {% include "menu.html" %}
 <div class="tabpagina">
   <h1 class="titel">Vandaag</h1>
@@ -11,8 +13,8 @@
     <p class="kopje">Bouldersessie</p>
     <p id="sessie-tijd" class="grote-tijd">00:00</p>
     <div id="live" hidden>
-      <svg id="grafiek" viewBox="0 0 300 150" role="img" aria-label="Hartslag tijdens de sessie"></svg>
       <p class="bpm"><b id="bpm">–</b> <span aria-hidden="true">♥</span><small>bpm</small></p>
+      <svg id="grafiek" viewBox="0 0 300 154" role="img" aria-label="Hartslag tijdens de sessie"></svg>
     </div>
     <div id="band" class="band" hidden>
       <p id="band-status" class="muted"></p>
@@ -24,25 +26,20 @@
     <button type="button" id="sessie-stop" class="wide big stop" hidden>Stop sessie</button>
   </section>
 
-  <h2 class="sectie">Slaap van vandaag</h2>
+  <h2 class="sectie">Herstel vannacht</h2>
   <div class="tegels">
-    <div class="kaartje"><b>{{ nacht.slaap or '–' }}</b><small>Slaap</small></div>
-    <div class="kaartje"><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b><small>Rusthartslag</small></div>
-    <div class="kaartje"><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small>HRV</small></div>
+    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b></div>
+    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
+    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></div>
   </div>
-  {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> voor de gegevens van je Fitbit Air.</p>{% endif %}
+  {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
 
-  <h2 class="sectie">Boulders</h2>
-  {% if boulders %}
-  <div class="kaartje">
-    {% for b in boulders %}<p class="regel"><span><b>{{ b.graad }}</b> {{ b.naam }}</span><small>{{ {'flash': 'Flash', 'getopt': 'Gedaan', 'poging': 'Poging'}[b.status] }}</small></p>{% endfor %}
-  </div>
-  {% else %}<p class="muted">Nog niks gedaan vandaag.</p>{% endif %}
-
-  <h2 class="sectie">Voeding</h2>
-  {% if voeding %}
-  <div class="kaartje">{% for label, tekst in voeding %}<p class="regel"><span>{{ label }}</span><small>{{ tekst }}</small></p>{% endfor %}</div>
-  {% else %}<p class="muted">Nog niets ingevuld. <a href="{{ url_for('index', dag=today) }}">Invullen</a></p>{% endif %}
+  <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
+  <form id="log" class="dag" method="post" action="{{ url_for('today_save') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="id" value="{{ entry.id if entry else '' }}">
+    {% include "velden.html" %}
+  </form>
 </div>
 
 <div id="paneel" class="paneel" hidden>

@@ -5,6 +5,8 @@ import UIKit
 final class DataStand: ObservableObject {
     static let shared = DataStand()
     @Published var aan = false
+    /// Na omhoog scrollen: breed met "LOG DATA".
+    @Published var breed = false
     @Published var melding: String?
     /// Themakleur van de website (Instellingen → Uiterlijk → Kleur); standaard paars.
     @Published var kleur = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
@@ -65,6 +67,9 @@ struct DataKnop: View {
         return max(8, rand + (breedte - 2 * rand) / tabs / 2 - 28)
     }
 
+    private var breed: Bool { stand.breed && !open }
+    private var knopBreedte: CGFloat { breed ? 150 : 56 }
+
     private var knop: some View {
         HStack(spacing: 8) {
             if open {
@@ -74,34 +79,48 @@ struct DataKnop: View {
                     .onSubmit(verzend)
                     .foregroundStyle(.white)
                     .padding(.leading, 16)
+                    .transition(.opacity)
             }
             Button {
                 if open { sluit() } else { openen() }
             } label: {
-                Image(systemName: open ? "xmark" : "message.fill")
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(stand.kleur.opacity(open ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
-                    .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    Image(systemName: open ? "xmark" : "text.bubble.fill")
+                        .font(.system(size: 21, weight: .semibold))
+                    if breed {
+                        Text("LOG DATA")
+                            .font(.system(size: 15, weight: .heavy))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .transition(.opacity)
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(width: knopBreedte, height: 56)
+                .clipped()
+                .background(stand.kleur.opacity(open ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
             }
             .accessibilityLabel(open ? "Sluiten" : "Data invoeren")
         }
-        .frame(maxWidth: open ? .infinity : 56)
+        .frame(maxWidth: open ? .infinity : knopBreedte)
         .frame(height: 56)
         .modifier(KleurGlas(kleur: open ? nil : stand.kleur))
         .padding(.leading, open ? 14 : 0)
+        .animation(Self.veer, value: stand.breed)
     }
+
+    private static let veer = Animation.spring(response: 0.38, dampingFraction: 0.86)
 
     private func openen() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        open = true
+        withAnimation(Self.veer) { open = true }
         DispatchQueue.main.async { focus = true }
     }
 
     private func sluit() {
         focus = false
-        open = false
+        withAnimation(Self.veer) { open = false }
     }
 
     private func verzend() {

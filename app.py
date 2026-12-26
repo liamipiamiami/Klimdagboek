@@ -411,6 +411,18 @@ def parse_session(raw, day, entries):
     return start, end, merge
 
 
+def day_row(day, prefer=None):
+    """Er is één sessie per dag (oude extra rijen: de lopende, anders de nieuwste)."""
+    return db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id=? DESC, concept IS NULL, id DESC",
+                        (uid(), day, prefer)).fetchone()
+
+
+def session_done(row):
+    """Een afgeronde sessie; een losse live workout telt niet, die kan nog in een sessie opgaan."""
+    return bool(row and not row["concept"] and row["start_tijd"]
+                and not (row["live_id"] and not row["tijdlijn"] and not row["blokken"]))
+
+
 def draft_row(entry_id):
     return db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND concept=1", (entry_id, uid())).fetchone()
 
@@ -435,10 +447,10 @@ def session_update():
             return app.json.response(id=None)
         db().execute("UPDATE trainingen SET eind_tijd=?, duur_min=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
                      (now.strftime("%H:%M"), minutes, entry_id))
-    elif prefilled := db().execute("SELECT id FROM trainingen WHERE gebruiker=? AND datum=? AND concept IS NULL AND start_tijd IS NULL "
-                                   "AND eind_tijd IS NULL AND duur_min IS NULL AND live_id IS NULL ORDER BY id DESC",
-                                   (uid(), began.date().isoformat())).fetchone():
-        entry_id = prefilled["id"]
+    elif row := day_row(began.date().isoformat()):
+        if session_done(row):
+            return app.json.response(id=None)
+        entry_id = row["id"]
         db().execute("UPDATE trainingen SET concept=1, start_tijd=?, eind_tijd=?, duur_min=? WHERE id=?",
                      (began.strftime("%H:%M"), now.strftime("%H:%M"), minutes, entry_id))
     else:
@@ -467,24 +479,12 @@ def index():
         return redirect(url_for("today_page"))
     today = datetime.now(TZ).date()
     picked = parse_date(request.args.get("dag"))
-    day = picked or today
-    focus = parse_month(request.args.get("maand")) or (day.year, day.month)
-    show_form = picked is not None
-
-    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
-                           (uid(), day.isoformat())).fetchall()
+    if picked:
+        return day_page(picked)
+    focus = parse_month(request.args.get("maand")) or (today.year, today.month)
     boardsesh.sync_in_background(DB_PATH, uid())
-    climbs = ticks_between(day, day).get(day.isoformat(), [])
-    edit = None
-    if entries and "nieuw" not in request.args:
-        edit_id = request.args.get("bewerk", type=int)
-        edit = next((r for r in entries if r["id"] == edit_id), entries[-1])
-
-    return render_template(
-        "index.html", day=day, today=today, months=months_between(shift(focus, -6), 13),  # de rest laadt bij het scrollen
-        focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=blokken(edit),
-        show_form=show_form, climbs=climbs, nacht=night_of(day),
-        oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
+    return render_template("index.html", today=today, months=months_between(shift(focus, -6), 13),  # de rest laadt bij het scrollen
+                           focus="%d-%02d" % focus)
 
 
 def hours(minutes):
@@ -498,17 +498,22 @@ def own_boulders(rows):
 
 @app.get("/vandaag")
 def today_page():
+    return day_page(datetime.now(TZ).date())
+
+
+def day_page(day):
+    """De pagina van één dag; alleen vandaag heeft de sessietimer."""
     today = datetime.now(TZ).date()
-    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY id",
-                           (uid(), today.isoformat())).fetchall()
     boardsesh.sync_in_background(DB_PATH, uid())
     google_health.sync_in_background(DB_PATH, uid())
-    night = night_of(today)
+    night = night_of(day)
     night["slaap"] = hours(night["slaap_min"]) if night.get("slaap_min") else None
-    entry = next((r for r in reversed(entries) if r["concept"]), entries[-1] if entries else None)
+    entry = day_row(day.isoformat())
     return render_template(
-        "vandaag.html", today=today, day=today, datum=f"{DAGEN[today.weekday()].capitalize()} {today.day} {MAANDEN[today.month - 1]}",
-        blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night), verloop=session_chart(entry), types=TYPES, nacht=night, entry=entry, climbs=ticks_between(today, today).get(today.isoformat(), []),
+        "vandaag.html", vandaag=day == today, day=day, today=today,
+        datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}" + ("" if day.year == today.year else f" {day.year}"),
+        klaar=session_done(entry), blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night),
+        verloop=session_chart(entry), types=TYPES, nacht=night, entry=entry, climbs=ticks_between(day, day).get(day.isoformat(), []),
         oefengroepen=oefeningen.groepen(DB_PATH),
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
 
@@ -524,11 +529,10 @@ def night_of(day):
 @app.post("/vandaag/opslaan")
 def today_save():
     """Automatisch opslaan van het logboek op Vandaag; een lopende sessie blijft lopen."""
-    today = datetime.now(TZ).date().isoformat()
-    row = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? AND (concept=1 OR id=?) "
-                       "ORDER BY concept IS NULL, id DESC", (uid(), today, request.form.get("id", type=int))).fetchone()
+    day = (parse_date(request.form.get("dag")) or datetime.now(TZ).date()).isoformat()
+    row = day_row(day, request.form.get("id", type=int))
     values = form_values(row)
-    values[0] = today
+    values[0] = day
     if row:
         if row["concept"] or not (values[FIELDS.index("start_tijd")] or values[FIELDS.index("eind_tijd")]):
             for f in ("start_tijd", "eind_tijd", "duur_min"):
@@ -871,8 +875,18 @@ def workout_save():
     if draft:
         db().execute("UPDATE trainingen SET live_id=? WHERE id=?", (live_id, draft["id"]))
         old = draft
+    if not old:
+        old = day_row(datetime.fromtimestamp(start, TZ).date().isoformat())
+    # sets van andere workouts op deze dag blijven staan ("w" = van welke workout)
+    keep = [{**s, "w": s.get("w") or "dag"} for s in json.loads(old["sets"] or "[]")
+            if s.get("w") != live_id and (s.get("w") or old["live_id"] != live_id)] if old else []
+    if old and done:
+        db().execute("UPDATE trainingen SET live_id=? WHERE id=?", (live_id, old["id"]))
     if not done:
-        if old:
+        if old and keep:
+            db().execute("UPDATE trainingen SET sets=? WHERE id=?", (json.dumps(keep), old["id"]))
+            db().commit()
+        elif old and old["live_id"] == live_id:
             if old["concept"]:
                 db().execute("UPDATE trainingen SET sets=NULL, routine=NULL, live_id=NULL WHERE id=?", (old["id"],))
             elif any(old[f] for f in LOS_BLIJFT):
@@ -883,8 +897,8 @@ def workout_save():
         return {"id": None}
     began = datetime.fromtimestamp(start, TZ)
     minutes = max(1, round((end - start) / 60))
-    values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(done))
-    if old and (old["concept"] or any(old[f] for f in LOS_BLIJFT)):  # de tijden van de sessie blijven staan
+    values = (minutes, began.strftime("%H:%M"), (began + timedelta(minutes=minutes)).strftime("%H:%M"), json.dumps(keep + [{**s, "w": live_id} for s in done]))
+    if old and (old["concept"] or keep or any(old[f] for f in LOS_BLIJFT)):  # de tijden van de sessie blijven staan
         db().execute("UPDATE trainingen SET sets=?, routine=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
                      (values[3], routine, old["id"]))
         entry, day = old["id"], old["datum"]
@@ -994,6 +1008,8 @@ def save(entry_id=None):
     elif request.form.get("concept", type=int):
         draft = draft_row(request.form.get("concept", type=int))
     values = form_values(old or draft)
+    if not old and not draft and (same := day_row(values[0])):  # geen tweede sessie op dezelfde dag
+        old, entry_id = same, same["id"]
     if draft:  # de timer maakte deze training al aan: nu afmaken in plaats van een tweede te maken
         db().execute(f"UPDATE trainingen SET {','.join(f + '=?' for f in FIELDS)}, concept=NULL, "
                      "gewijzigd=CURRENT_TIMESTAMP WHERE id=? AND gebruiker=?", values + [draft["id"], uid()])

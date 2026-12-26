@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "iconen.html" import icon %}
-{% block slot %}{{ 2 if show_form else 1 }}{% endblock %}
-{% block attrs %}class="{{ 'open' if show_form }}" data-focus="m{{ focus }}"{% endblock %}
+{% block slot %}1{% endblock %}
+{% block attrs %}data-focus="m{{ focus }}"{% endblock %}
 {% block body %}
 {% include "menu.html" %}
 
@@ -11,51 +11,3 @@
 {% set tab = 'agenda' %}{% include "nav.html" %}
 {% endblock %}
 
-{% block sheet %}
-{% if show_form %}
-{% set close = url_for('index', maand=day.strftime('%Y-%m')) %}
-{% macro val(name) %}{{ edit[name] if edit and edit[name] is not none else '' }}{% endmacro %}
-<div class="sheet" role="dialog" aria-modal="true" aria-label="Sessie">
-<div class="panel">
-  <div class="top">
-    <a href="{{ close }}" data-slide="links">&lsaquo; Agenda</a>
-    <h2>{{ 'Sessie' if edit else 'Nieuwe sessie' }}</h2>
-    <button form="log" class="link save">Bewaar</button>
-  </div>
-
-  {% if entries %}
-  <nav class="tabs" aria-label="Trainingen op deze dag">
-    {% for e in entries %}
-    <a href="{{ url_for('index', dag=day, bewerk=e.id) }}" {% if edit and e.id == edit.id %}class="on"{% endif %}>{{ e.type }}</a>
-    {% endfor %}
-    <a href="{{ url_for('index', dag=day, nieuw=1) }}" {% if not edit %}class="on"{% endif %}>+ Nieuw</a>
-  </nav>
-  {% endif %}
-
-  <nav class="steps" aria-label="Onderdelen">
-    <button type="button" data-step="1" class="on">Sessie</button>
-    <button type="button" data-step="2">Conditie</button>
-    <button type="button" data-step="3">Gevoel</button>
-  </nav>
-
-  <form id="log" method="post" action="{{ url_for('save', entry_id=edit.id) if edit else url_for('save') }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-
-    {% include "velden.html" %}
-  </form>
-
-  <button type="button" id="next" class="wide">Volgende</button>
-  <button form="log" class="wide" id="finish">Bewaar sessie</button>
-
-  {% if edit %}
-  <form id="del" method="post" action="{{ url_for('delete', entry_id=edit.id) }}">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <input type="hidden" name="dag" value="{{ day }}">
-    <input type="hidden" name="zeker" value="ja">
-    <button class="group remove">Sessie verwijderen</button>
-  </form>
-  {% endif %}
-</div>
-</div>
-{% endif %}
-{% endblock %}

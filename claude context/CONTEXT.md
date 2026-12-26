@@ -142,3 +142,16 @@ Wens eigenaar: "Workout toevoegen" geeft een titel en tekst; de lijst toont alle
   opslaanknop van het formulier op; op Vandaag gaat het vanzelf.
 - De oude oefeningenkiezer (sets/reps) is alleen nog zichtbaar bij trainingen die al sets hebben.
 - `invoer.py` vraagt de AI om `workouts: [{titel, tekst}]`.
+
+## Logknop, één sessie per dag, dagpagina (2026-12-26, branch fitbit_support)
+Wensen eigenaar: logknop met vierkant tekstballon-icoon; bij omhoog scrollen breed met "LOG DATA", bij omlaag compact;
+openen vanuit breed blijft vloeiend; geen meerdere sessies per dag; dag in de agenda = bijna de Vandaag-pagina zonder timer
+met slaapverdeling en sessieverloop van die dag; hartslaglijn in beide uit te zetten.
+- `log-breed` op `<html>` (app.js) stuurt de breedte; native via `breed` in het `ui`-bericht naar `DataKnop.swift`.
+- Eén sessie per dag: `day_row`/`session_done` in app.py. Live workouts komen in de rij van die dag; elke set heeft `w`
+  (live_id van de workout, of "dag") zodat workouts elkaar niet overschrijven. Na een afgeronde sessie geen Start-knop.
+  Oude dubbele rijen zijn niet verwijderd: de dagpagina toont de nieuwste, na verwijderen de vorige.
+- `/?dag=` en `/vandaag` gebruiken `day_page` + `vandaag.html` (`vandaag`-vlag); het oude sessieblad in index.html is weg.
+  `/vandaag/opslaan` krijgt `dag` mee. Op andere dagen is de logknop verborgen, want `/data` schrijft altijd naar vandaag.
+- Hartslag aan/uit: `[data-hr]` in vandaag.html, onthouden in localStorage (`kd-hr-slaap`, `kd-hr-sessie`).
+- Getest met unittests en Chromium; de iOS-code is niet gebouwd of op een iPhone getest.

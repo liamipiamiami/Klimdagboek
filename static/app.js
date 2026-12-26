@@ -1,4 +1,17 @@
 const $ = s => document.querySelector(s);
+
+// logknop breed bij omhoog scrollen, compact bij omlaag
+const scrollStand = new WeakMap();
+document.addEventListener('scroll', e => {
+  const el = e.target === document ? document.scrollingElement : e.target;
+  if (!el?.clientHeight) return;
+  const y = Math.min(Math.max(el.scrollTop, 0), el.scrollHeight - el.clientHeight);  // iOS veert door
+  const vorige = scrollStand.get(el);
+  if (vorige !== undefined && Math.abs(y - vorige) < 8) return;
+  scrollStand.set(el, y);
+  if (vorige !== undefined) document.documentElement.classList.toggle('log-breed', y < vorige);
+}, { capture: true, passive: true });
+scrollStand.set(document.scrollingElement, 0);
 const agenda = $('#agenda');
 
 // profielmenu: tik ernaast of Escape sluit het
@@ -621,7 +634,8 @@ if (photo) {
   try { const m = sessionStorage.getItem('kd-melding'); if (m) { sessionStorage.removeItem('kd-melding'); toon(m); } } catch {}
   if (!vorm) return;
   const knop = vorm.querySelector('button'), veld = vorm.querySelector('input');
-  const zet = open => { vorm.classList.toggle('open', open); veld.value = open ? veld.value : ''; };
+  const zet = open => { vorm.classList.toggle('open', open); veld.tabIndex = open ? 0 : -1; veld.value = open ? veld.value : ''; if (!open) veld.blur(); };
+  veld.tabIndex = -1;
   knop.addEventListener('click', () => { const open = !vorm.classList.contains('open'); zet(open); if (open) veld.focus(); });
   vorm.addEventListener('submit', e => {
     e.preventDefault();

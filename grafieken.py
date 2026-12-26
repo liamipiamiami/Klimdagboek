@@ -28,7 +28,7 @@ def _hr(samples, start, end, x0, width, top, height):
     for t, v in punten:
         d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{x0 + (t - start) / (end - start) * width:.1f},{top + (high - v) / (high - low) * height:.1f}'
         vorige = t
-    return [f'<path class="hr-lijn" d="{d}"/>', _text(320, top + 8, str(high), "end"), _text(320, top + height, str(low), "end")]
+    return [f'<g class="hr"><path class="hr-lijn" d="{d}"/>', _text(320, top + 8, str(high), "end"), _text(320, top + height, str(low), "end"), "</g>"]
 
 
 def _klok(t, tz):

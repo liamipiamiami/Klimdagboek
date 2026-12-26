@@ -1,14 +1,17 @@
 {% extends "base.html" %}
-{% block slot %}0{% endblock %}
+{% block slot %}{{ 0 if vandaag else 1 }}{% endblock %}
 {% block scripts %}<script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
 {% set edit = entry %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
 {% include "menu.html" %}
-<div class="tabpagina">
-  <h1 class="titel">Vandaag</h1>
-  <p class="datum">{{ datum }}</p>
+<div class="tabpagina"{% if not vandaag %} data-dag{% endif %}>
+  {% if not vandaag %}<a class="naar-dag" href="{{ url_for('index', maand=day.strftime('%Y-%m')) }}">&lsaquo; Agenda</a>{% endif %}
+  <h1 class="titel">{{ 'Vandaag' if vandaag else datum }}</h1>
+  {% if vandaag %}<p class="datum">{{ datum }}</p>{% endif %}
 
+  {% if vandaag and klaar %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}
+  {% if vandaag and not klaar %}
   <section class="kaartje sessiekaart">
     <div class="kop"><p class="kopje">Bouldersessie</p><span id="sessie-status" class="chip-status">Klaar om te starten</span></div>
     <div class="tijdrij">
@@ -20,8 +23,9 @@
       <button type="button" id="sessie-stop" class="wide big stop" hidden>■ Stop sessie</button>
     </div>
   </section>
+  {% endif %}
 
-  <h2 class="sectie">Herstel vannacht</h2>
+  <h2 class="sectie">Herstel {{ 'vannacht' if vandaag else 'die nacht' }}</h2>
   <div class="tegels">
     <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b></div>
     <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
@@ -29,15 +33,19 @@
   </div>
   <div class="kaartje">
     <p class="kopje">Slaapverdeling</p>
-    {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor vannacht.</p>{% endif %}
+    {% if slaap and 'class="hr"' in slaap %}<label class="hr-keuze"><input type="checkbox" data-hr="slaap" checked> Hartslag</label>{% endif %}
+    {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor {{ 'vannacht' if vandaag else 'die nacht' }}.</p>{% endif %}
   </div>
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
 
   {% if verloop %}
   <div id="verloop" data-max="{{ max_hr }}">
     <h2 class="sectie">Sessieverloop</h2>
+    {% if 'class="hr"' in verloop.svg %}<label class="hr-keuze"><input type="checkbox" data-hr="sessie" checked> Hartslag</label>{% endif %}
     {% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}
   </div>
+  {% elif not vandaag %}
+  <h2 class="sectie">Sessieverloop</h2><div class="kaartje"><p class="muted klein">Geen sessieverloop op deze dag.</p></div>
   {% endif %}
 
   <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
@@ -47,8 +55,17 @@
   <form id="log" class="dag" method="post" action="{{ url_for('today_save') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="id" value="{{ entry.id if entry else '' }}">
+    <input type="hidden" name="dag" value="{{ day }}">
     {% include "velden.html" %}
   </form>
+  {% if not vandaag and entry %}
+  <form method="post" action="{{ url_for('delete', entry_id=entry.id) }}" data-confirm="Sessie verwijderen?">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="dag" value="{{ day }}">
+    <input type="hidden" name="zeker" value="ja">
+    <button class="group remove">Sessie verwijderen</button>
+  </form>
+  {% endif %}
 </div>
 
 <div id="paneel" class="paneel" hidden>
@@ -62,5 +79,5 @@
     <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
   </div>
 </div>
-{% set tab = 'vandaag' %}{% include "nav.html" %}
+{% set tab = 'vandaag' if vandaag else 'agenda' %}{% include "nav.html" %}
 {% endblock %}

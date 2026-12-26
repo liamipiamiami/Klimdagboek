@@ -908,3 +908,19 @@ body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
 main{padding-bottom:130px}html.native .data-knop{display:none}
 html.native main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 body:has(.paneel:not([hidden])) .data-knop{display:none}body:has(.fab) .data-knop{right:88px}
+
+/* logknop: compact, breed met LOG DATA bij omhoog scrollen, tekstvak na een tik; alles schuift vloeiend */
+.data-knop{overflow:hidden;transition:width .32s ease,right .32s ease,background-color .32s ease,transform .2s}
+.data-knop button{display:flex;align-items:center;justify-content:center;transition:width .32s ease}
+.data-knop svg{flex:none}.data-knop .regel{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round}
+.data-knop span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;color:#fff;font-weight:800;font-size:.9rem;transition:max-width .32s ease,opacity .2s,margin .32s ease}
+.data-knop input{display:block;flex:1;width:0;min-width:0;padding:0;border:0;background:none;opacity:0;pointer-events:none}
+.log-breed .data-knop:not(.open){width:150px}.log-breed .data-knop:not(.open) button{width:148px}
+.log-breed .data-knop:not(.open) span{max-width:100px;opacity:1;margin-left:8px}
+.data-knop.open,body:has(.fab) .data-knop.open{left:auto;right:14px;width:calc(100% - 28px)}
+.data-knop.open input{width:0;padding:0 14px;opacity:1;pointer-events:auto}
+body:has([data-dag]) .data-knop{display:none}
+.hr-keuze{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:.85rem;color:var(--muted)}
+.hr-keuze input{width:auto;margin:0}.zonder-hr .graf .hr{display:none}
+.naar-dag{display:inline-block;margin-bottom:8px;text-decoration:none}
+.data-knop input:focus{outline:none;box-shadow:none}

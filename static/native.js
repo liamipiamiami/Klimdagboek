@@ -123,14 +123,15 @@
       { id: 'gezondheid', icoon: 'heart', label: 'Gezondheid', actief: location.pathname.startsWith('/gezondheid') },
     ];
     document.documentElement.classList.toggle('native-workout', !!live);
-    const data = !live && !modaal && !/^\/(data|workouts)/.test(location.pathname)
+    const breed = document.documentElement.classList.contains('log-breed');
+    const data = !live && !modaal && !document.querySelector('[data-dag]') && !/^\/(data|workouts)/.test(location.pathname)
       && !document.querySelector('.pmenu[open], #paneel:not([hidden])');
     // themakleur voor de native AI-knop
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-    const sig = JSON.stringify([knoppen, data, accent]);
+    const sig = JSON.stringify([knoppen, data, accent, breed]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

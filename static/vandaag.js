@@ -2,8 +2,18 @@
 (() => {
   const $ = s => document.querySelector(s);
   const button = $('#sessie');
-  if (!button) return;
-  const KEY = 'kd-sessie-' + button.dataset.user;
+  const form = $('#log'), melding = $('#bewaard');
+  if (!form) return;
+
+  // hartslaglijn aan of uit, per grafiek onthouden
+  document.querySelectorAll('[data-hr]').forEach(vink => {
+    const sleutel = 'kd-hr-' + vink.dataset.hr, vak = vink.closest('.kaartje, #verloop');
+    const zet = () => vak.classList.toggle('zonder-hr', !vink.checked);
+    try { vink.checked = localStorage.getItem(sleutel) !== 'uit'; } catch {}
+    vink.addEventListener('change', () => { zet(); try { localStorage.setItem(sleutel, vink.checked ? 'aan' : 'uit'); } catch {} });
+    zet();
+  });
+  const KEY = 'kd-sessie-' + button?.dataset.user;
   const bridge = window.webkit?.messageHandlers?.kd;
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const send = (actie, extra = {}) => bridge?.postMessage({ kind: 'hartslag', actie, ...extra });
@@ -14,6 +24,7 @@
     p ? [`${Math.round(run.start + (i + .5) / all.length * (Date.now() - run.start))}:${Math.round((p[0] + p[1]) / 2)}`] : []).join(',');
 
   const draw = () => {
+    if (!button) return;
     const run = read();
     if ($('#verloop')) $('#verloop').hidden = !!run;
     $('#sessie-status').textContent = run ? 'Sessie bezig' : 'Klaar om te starten';
@@ -35,7 +46,6 @@
     draw();
   };
   // logboek: vanzelf opslaan, kort na de laatste wijziging
-  const form = $('#log'), melding = $('#bewaard');
   let timer, vuil = false, bezig = Promise.resolve();
   const bewaar = () => {
     clearTimeout(timer);
@@ -57,6 +67,7 @@
   form.addEventListener('submit', e => { e.preventDefault(); bewaar(); });
   addEventListener('pagehide', bewaar);
   window.kdBewaar = bewaar;
+  if (!button) return;
   setInterval(tick, 1000);
   addEventListener('pageshow', () => { start = undefined; tick(); });
   tick();

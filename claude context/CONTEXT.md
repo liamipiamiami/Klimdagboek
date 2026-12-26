@@ -246,3 +246,5 @@ Wens eigenaar: onder de slaap-, rusthartslag- en HRV-tegels het percentage stijg
 - `templates/gezondheid.html`: percentages direct onder de drie hersteltegels geplaatst.
 - `static/style.css`: groen/rood voor trendpercentages; slaapfasen in de slaapgrafiek worden gedimd zodra de hartslag-schakelaar aan staat.
 - Niet getest op iPhone; tests/build nog uitvoeren.
+
+- Nacontrole: als er nog geen nachtmeting bestaat, wordt de trendberekening overgeslagen (lege tegels geven een streepje; geen foutmelding).

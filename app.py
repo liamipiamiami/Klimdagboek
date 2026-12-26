@@ -771,7 +771,7 @@ def health_page():
         vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
         eigen=bool(van and tot), van=first.isoformat(), tot=last.isoformat(), vandaag_iso=today.isoformat(),
         bereik=" – ".join(f"{d.day} {MAANDEN[d.month - 1][:3]}" + ("" if d.year == today.year else f" {d.year}") for d in (first, last)),
-        herstel=recovery(nights, history, previous), nacht_delta=recovery([night], history, night_baseline)["delta"],
+        herstel=recovery(nights, history, previous), nacht_delta=recovery([night] if night else [], history, night_baseline)["delta"],
         belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,

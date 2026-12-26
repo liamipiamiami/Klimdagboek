@@ -73,7 +73,7 @@ struct DataKnop: View {
     }
 
     private var breed: Bool { (stand.ai || stand.breed) && !open }
-    private var knopBreedte: CGFloat { stand.ai ? min(420, UIScreen.main.bounds.width - 48) : (breed ? (stand.coach ? 176 : 150) : 56) }
+    private var knopBreedte: CGFloat { stand.ai ? (open ? 54 : min(420, UIScreen.main.bounds.width - 48)) : (breed ? (stand.coach ? 176 : 150) : 56) }
 
     private var knop: some View {
         HStack(spacing: 8) {

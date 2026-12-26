@@ -532,7 +532,7 @@ if ($('#coach') && $('#weeks')) {
   const ask = async (bericht = null) => {
     const text = (bericht ?? question.value).trim();
     if (!text) return question.focus();
-    if (send.disabled || send.hidden) return;
+    if (send.disabled) return;
     send.disabled = true;
     question.value = '';
     bubble('me', text);
@@ -631,6 +631,7 @@ if (photo) {
   const zet = open => { vorm.classList.toggle('open', open); veld.tabIndex = open ? 0 : -1; veld.value = open ? veld.value : ''; if (!open) veld.blur(); };
   veld.tabIndex = -1;
   knop.addEventListener('click', () => {
+    if (vorm.dataset.ai && vorm.classList.contains('open')) { vorm.requestSubmit(); return; }
     if (vorm.dataset.coach) { location.href = vorm.dataset.coach; return; }
     const open = !vorm.classList.contains('open'); zet(open); if (open) veld.focus();
   });
@@ -639,8 +640,8 @@ if (photo) {
     const tekst = veld.value.trim();
     if (!tekst) return;
     zet(false);
-    toon('Verwerken…');
-    window.kdData(tekst);
+    if (vorm.dataset.ai) window.kdCoachVraag?.(tekst);
+    else { toon('Verwerken…'); window.kdData(tekst); }
   });
   // boven het schermtoetsenbord blijven
   window.visualViewport?.addEventListener('resize', () => {

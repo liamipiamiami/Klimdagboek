@@ -1,5 +1,6 @@
 <div class="kaartje">
   {{ v.svg }}
-  {% for r in v.rijen %}<p class="fase-regel"><i class="b{{ r.nr % 6 }}"></i><span>{{ r.nr + 1 }}. {{ r.naam }} · {{ r.min }} min</span><b>{% if r.gem %}{{ r.gem }} bpm · {{ 'zone ' ~ r.zone if r.zone else 'rust' }}{% else %}–{% endif %}</b></p>{% endfor %}
+  {% for r in v.rijen %}<p class="fase-regel"><i class="b{{ r.nr }}"></i><span>{{ r.naam }} · {{ r.min }} min</span><b>{% if r.gem %}{{ r.gem }} bpm · {{ 'zone ' ~ r.zone if r.zone else 'rust' }}{% else %}–{% endif %}</b></p>{% endfor %}
+  {% if v.geschat %}<p class="muted klein">Niet live gelogd: de fasen staan achter elkaar, de echte volgorde kan anders zijn.</p>{% endif %}
   {% if v.zones %}<p class="muted klein">{% for z in v.zones %}{{ 'Zone ' ~ z.z if z.z else 'Rust' }} {{ z.pct }}%{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
 </div>

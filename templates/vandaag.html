@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block slot %}{{ 0 if vandaag else 1 }}{% endblock %}
-{% block scripts %}<script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script><script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
 {% set edit = entry %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
@@ -11,15 +11,21 @@
   {% if vandaag %}<p class="datum">{{ datum }}</p>{% endif %}
 
   {% if vandaag %}
-  <section class="kaartje herstelkaart">
-    <p class="kopje">Herstelscore</p>
-    {% if gereed %}
-    <p class="herstel-kop {{ gereed.kleur }}"><b>{{ gereed.score }}</b><span>{{ gereed.niveau }}</span></p>
-    <svg class="herstel-balk {{ gereed.kleur }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ gereed.score }}" height="4"/></svg>
+  {% if gereed %}
+  <details class="kaartje herstelkaart niveau-{{ gereed.kleur }}">
+    <summary>
+      <span class="herstel-rij"><span class="kopje">Herstelscore</span><span><b>{{ gereed.score }}</b> {{ gereed.niveau }}</span></span>
+      <svg class="herstel-balk" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ gereed.score }}" height="4"/></svg>
+    </summary>
     {% for d in gereed.delen %}<p class="regel"><span>{{ d.naam }}</span><b>{{ d.uitleg }}</b></p>{% endfor %}
     {% if gereed.kalibratie %}<p class="muted klein">HRV wordt gekalibreerd: {{ gereed.kalibratie }} nachten.</p>{% endif %}
-    {% else %}<p class="muted klein">Nog geen slaap- of HRV-metingen voor een score.</p>{% endif %}
+  </details>
+  {% else %}
+  <section class="kaartje herstelkaart">
+    <p class="kopje">Herstelscore</p>
+    <p class="muted klein">Nog geen slaap- of HRV-metingen voor een score.</p>
   </section>
+  {% endif %}
   {% endif %}
 
   {% if vandaag and klaar %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}

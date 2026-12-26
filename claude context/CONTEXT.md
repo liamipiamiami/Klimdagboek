@@ -178,3 +178,18 @@ fasenbalk onder de hartslag; meer haptics; IPA als het kan. Dit bestand bij elke
 - Haptics: `native.js` (`window.kdHaptic`, `kind: 'haptic'`) en `Haptiek` in `WebView.swift` (nieuwe app-build nodig).
 - IPA kan niet op Linux gebouwd worden: de workflow zet hem in release `iphone-fitbit`.
 - Tests: `tests/test_scores.py`. Niet op een iPhone getest.
+
+## Agenda-profielknop, herstelbalk, grafieken met de vinger (2026-12-26, branch fitbit_support)
+Wensen eigenaar: profielknop op de agenda boven de Agenda-balk; herstelscore alleen een balk, tik = extra info;
+slaapverdeling en sessieverloop zoals Revolut (vinger op de grafiek, info erboven); onder het sessieverloop een balk met de
+fasen in verschillende kleuren, uit de urenverdeling. Dit bestand bij elke wijziging bijwerken.
+- `body:has(.agendatitel) .account` ligt boven de titelbalk en op één lijn met de titel.
+- Herstelscore is een `details.herstelkaart`. Kleurklassen heten `niveau-*` (`.top` botste met de paginakop).
+- `static/grafiek.js` (nieuw, op Vandaag, dagpagina en Gezondheid) vervangt de schuifbalk: pointer-events op de SVG,
+  `.graf-uit` erboven, punt op de hartslaglijn; loslaten toont weer het gemiddelde (sessie) of de slaapduur.
+- Fasenbalk komt uit `blokken` (`grafieken._fasen`). Alleen als de live `tijdlijn` daarmee klopt (2 min speling) worden de
+  echte tijden en de hartslag per fase gebruikt; anders staan de fasen achter elkaar, met een melding eronder.
+  Ook zonder band verschijnt de balk. Een fase heeft een vaste kleur.
+- Na aanpassen van de urenverdeling verandert de balk pas na herladen.
+- Alleen website: server bijwerken is genoeg, geen nieuwe app-build nodig.
+- Tests: `tests/test_grafieken.py`. Getest met unittests en Chromium, niet op een iPhone.

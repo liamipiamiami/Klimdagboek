@@ -635,8 +635,19 @@ def sleep_chart(night):
 def session_chart(entry):
     if not entry or entry["concept"]:  # pas als de sessie klaar is
         return None
-    return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"),
-                            dict(blokken(entry)), voorkeur()["max_hr"], TZ)
+    begin = eind = None
+    if entry["start_tijd"]:
+        def tijdstip(klok):
+            return int(datetime.combine(date.fromisoformat(entry["datum"]),
+                                        datetime.strptime(klok, "%H:%M").time(), TZ).timestamp())
+        begin = tijdstip(entry["start_tijd"])
+        if entry["eind_tijd"]:
+            eind = tijdstip(entry["eind_tijd"])
+            if eind < begin:                # over middernacht
+                eind += 24 * 3600
+    minuten = {k: b["min"] for k, b in json.loads(entry["blokken"] or "{}").items() if b.get("min")}
+    return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"), minuten,
+                            dict(blokken(entry)), voorkeur()["max_hr"], TZ, begin, eind)
 
 
 def trends(nights, entries, first, days):

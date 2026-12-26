@@ -37,6 +37,21 @@ def _klok(t, tz):
     return datetime.fromtimestamp(t, tz).strftime("%H:%M")
 
 
+def _duur(sec):
+    minuten = round(sec / 60)
+    return f"{minuten // 60} u {minuten % 60:02d}" if minuten >= 60 else f"{minuten} min"
+
+
+def _schaal(punten, top, height):
+    """[boven, hoogte, laag, hoog] van de hartslaglijn, voor het punt onder je vinger."""
+    waarden = [v for _, v in punten]
+    return [top, height, min(waarden) - 5, max(waarden) + 5] if waarden else None
+
+
+def _data_hr(samples, start, end):
+    return [[t, v] for t, v in samples if start <= t <= end]
+
+
 def hypnogram(stages, samples, tz):
     """Slaapfasen zoals in Apple Gezondheid: per fase een rij, met de hartslag eroverheen."""
     if not stages:
@@ -56,47 +71,96 @@ def hypnogram(stages, samples, tz):
         vorige = row
     parts += _hr(samples, start, end, 44, 248, 8, 166)
     parts += [_text(44, 200, _klok(start, tz)), _text(292, 200, _klok(end, tz), "end")]
-    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": samples,
-            "delen": [[a, b, FASEN[s][1]] for a, b, s in stages if s in FASEN]}
+    punten = _data_hr(samples, start, end)
+    geslapen = sum(b - a for a, b, s in stages if s in FASEN and s != "AWAKE")
+    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": punten, "schaal": _schaal(punten, 8, 166),
+            "kop": [_duur(geslapen), "Geslapen", f"{_klok(start, tz)} – {_klok(end, tz)}"],
+            "delen": [[a, b, FASEN[s][1], "s-" + s] for a, b, s in stages if s in FASEN]}
     return _svg(206, "Slaapfasen en hartslag", parts, data)
 
 
-def sessie(tijdlijn, samples, namen, max_hr, tz):
-    """Grafiek plus per onderdeel gemiddelde hartslag en zone."""
-    if not tijdlijn and not samples:
+def _fasen(tijdlijn, blokken, start, end):
+    """De fasen uit de urenverdeling: [(key, van, tot, gemeten)].
+    Klopt de live gelogde tijdlijn nog met de urenverdeling, dan de echte tijden; anders achter elkaar."""
+    gelogd = {}
+    for key, a, b in tijdlijn:
+        gelogd[key] = gelogd.get(key, 0) + (b - a) / 60
+    if tijdlijn and (not blokken or (gelogd.keys() == blokken.keys()
+                                     and all(abs(gelogd[k] - m) <= 2 for k, m in blokken.items()))):
+        return [(k, a, b, True) for k, a, b in tijdlijn]
+    volgorde = [k for k in dict.fromkeys(k for k, _, _ in tijdlijn) if k in blokken]
+    volgorde += [k for k in blokken if k not in volgorde]
+    som = sum(blokken.values()) * 60
+    krimp = min(1, (end - start) / som) if som else 1
+    uit, t = [], start
+    for key in volgorde:
+        tot = t + blokken[key] * 60 * krimp
+        uit.append((key, round(t), round(tot), False))
+        t = tot
+    return uit
+
+
+def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None):
+    """Grafiek met fasenbalk, plus per fase de minuten, gemiddelde hartslag en zone.
+    blokken: {key: minuten} uit de urenverdeling; begin/eind: tijdstippen van de sessie, als die bekend zijn."""
+    if not tijdlijn and not samples and not blokken:
         return None
     tijden = [t for _, a, b in tijdlijn for t in (a, b)] + [t for t, _ in samples]
-    start, end = min(tijden), max(max(tijden), min(tijden) + 60)
-    parts, rijen, delen = ['<rect class="fase-leeg" x="0" y="178" width="276" height="22" rx="5"/>'], [], []
+    tijden += [t for t in (begin, eind) if t is not None]
+    relatief = not tijden                   # alleen minuten ingevuld, geen kloktijden
+    start = min(tijden, default=0)
+    end = max(max(tijden, default=0), start + max(60, sum(blokken.values()) * 60 if relatief else 0))
+    fasen = _fasen(tijdlijn, blokken, start, end)
     waarden = [v for _, v in samples]
-    laag = min([round(max_hr * .5) - 10] + [v - 5 for v in waarden])
-    hoog = max([max_hr] + [v + 5 for v in waarden])
-    y = lambda v: 8 + (hoog - v) / (hoog - laag) * 164
-    for z, deel in enumerate(ZONES, 1):
-        lijn = y(deel * max_hr)
-        parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
-        parts.append(_text(320, lijn - 2, f"Z{z} {round(deel * max_hr)}", "end"))
-    for nr, (key, a, b) in enumerate(tijdlijn):
+    onder = 172 if samples else 0           # zonder hartslag alleen de balk
+    top = onder + 12 if samples else 4
+    parts = [f'<rect class="fase-leeg" x="0" y="{top}" width="276" height="22" rx="5"/>']
+    schaal = None
+    if samples:
+        laag = min([round(max_hr * .5) - 10] + [v - 5 for v in waarden])
+        hoog = max([max_hr] + [v + 5 for v in waarden])
+        schaal = [8, 164, laag, hoog]
+        y = lambda v: 8 + (hoog - v) / (hoog - laag) * 164
+        for z, deel in enumerate(ZONES, 1):
+            lijn = y(deel * max_hr)
+            parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
+            parts.append(_text(320, lijn - 2, f"Z{z} {round(deel * max_hr)}", "end"))
+    kleur = {k: i % 6 for i, k in enumerate(namen)}      # elke fase een vaste kleur
+    rijen, delen = {}, []
+    for key, a, b, gemeten in fasen:
         x, w = (a - start) / (end - start) * 276, (b - a) / (end - start) * 276
-        naam = namen.get(key, key)
-        parts.append(f'<rect class="fase b{nr % 6}" x="{x:.1f}" y="178" width="{max(1, w - 2):.1f}" height="22" rx="5"/>')
-        parts.append(f'<text class="fasenaam" x="{x + w / 2:.0f}" y="193" text-anchor="middle">{escape(naam if w > len(naam) * 6 else str(nr + 1))}</text>')
-        delen.append([a, b, naam])
-        hr = [v for t, v in samples if a <= t <= b]
-        gem = round(sum(hr) / len(hr)) if hr else None
-        rijen.append({"nr": nr, "naam": naam, "min": max(1, round((b - a) / 60)), "gem": gem,
-                      "zone": zone(gem, max_hr) if gem else None})
+        naam, nr = namen.get(key, key), kleur.get(key, 0)
+        parts.append(f'<rect class="fase b{nr}" x="{x:.1f}" y="{top}" width="{max(1, w - 2):.1f}" height="22" rx="5"/>')
+        if w > len(naam) * 6:
+            parts.append(f'<text class="fasenaam" x="{x + w / 2:.0f}" y="{top + 15}" text-anchor="middle">{escape(naam)}</text>')
+        delen.append([a, b, naam, f"b{nr}"])
+        rij = rijen.setdefault(key, {"nr": nr, "naam": naam, "sec": 0, "hr": []})
+        rij["sec"] += b - a
+        if gemeten:                         # geschatte tijden krijgen geen hartslag
+            rij["hr"] += [v for t, v in samples if a <= t <= b]
+    regels = []
+    for key, rij in rijen.items():
+        gem = round(sum(rij["hr"]) / len(rij["hr"])) if rij["hr"] else None
+        minuten = blokken.get(key) or max(1, round(rij["sec"] / 60))
+        regels.append({"nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
+                       "zone": zone(gem, max_hr) if gem else None})
     d, vorige = "", None
     for t, v in samples:
         d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{(t - start) / (end - start) * 276:.1f},{y(v):.1f}'
         vorige = t
     if d:
         parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/></g>')
-    parts += [_text(0, 216, _klok(start, tz)), _text(276, 216, _klok(end, tz), "end")]
-    per = [sum(zone(v, max_hr) == z for _, v in samples) for z in range(6)]
+    uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
+    if not relatief:
+        parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]
+    per = [sum(zone(v, max_hr) == z for v in waarden) for z in range(6)]
     zones = [{"z": z, "pct": round(100 * n / len(samples))} for z, n in enumerate(per) if n] if samples else []
-    return {"svg": _svg(224, "Onderdelen, hartslag en zones", parts,
-                       {"van": start, "tot": end, "x": 0, "w": 276, "h": 200, "hr": samples, "delen": delen}), "rijen": rijen, "zones": zones}
+    gem = f"{round(sum(waarden) / len(waarden))} bpm" if waarden else _duur(end - start)
+    data = {"van": start, "tot": end, "x": 0, "w": 276, "h": top + 22, "hr": samples, "schaal": schaal,
+            "relatief": relatief, "kop": [gem, "Gemiddeld" if waarden else "Sessie", uren], "delen": delen}
+    geschat = any(not gemeten for *_, gemeten in fasen)
+    return {"svg": _svg(top + (46 if not relatief else 26), "Fasen, hartslag en zones", parts, data),
+            "rijen": regels, "zones": zones, "geschat": geschat}
 
 
 def staven(label, waarden, eenheid):

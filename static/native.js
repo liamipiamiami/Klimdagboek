@@ -13,6 +13,7 @@
   const gezien = document.querySelectorAll('#paneel .onderdeel');
   if (gezien.length) {
     gezien.forEach(el => { namen[el.dataset.key] = el.querySelector('span')?.textContent.trim() || el.dataset.key; });
+    try { localStorage.setItem('kd-keuzes', JSON.stringify([...gezien].map(el => el.dataset.key))); } catch {}
     try { localStorage.setItem('kd-namen', JSON.stringify(namen)); } catch {}
   }
   let sessieSig = null;
@@ -25,12 +26,25 @@
       (run.marks || []).forEach(([key, t]) => { totaal[key] = (totaal[key] || 0) + (t - laatst) / 60000; laatst = t; });
       const regel = Object.entries(totaal).map(([k, m]) => `${namen[k] || k} ${Math.max(1, Math.round(m))} min`).join(' · ');
       body = { titel: 'Klimsessie', ondertitel: regel || 'Sessie loopt', fase: 'sessie', modus: 'op',
-        start: run.start, einde: run.start, gepauzeerd: false, seconden: 0 };
+        start: run.start, einde: run.start, gepauzeerd: false, seconden: 0, sinds: laatst,
+        keuzes: (read('kd-keuzes') || []).map(k => ({ sleutel: k, naam: namen[k] || k, minuten: totaal[k] ? Math.max(1, Math.round(totaal[k])) : 0 })) };
     }
     const sig = JSON.stringify(body);
     if (sig === sessieSig) return;
     sessieSig = sig;
     bridge.postMessage(body ? { kind: 'sessie', action: 'sync', ...body } : { kind: 'sessie', action: 'end' });
+  };
+
+  // onderdelen die in de Live Activity zijn aangetikt
+  window.kdMerken = nieuw => {
+    const run = read('kd-sessie-' + user);
+    if (run?.start) {
+      const marks = run.marks || [];
+      nieuw.forEach(([key, t]) => { if (t > run.start && !marks.some(m => m[1] === t)) marks.push([key, t]); });
+      run.marks = marks.sort((a, b) => a[1] - b[1]);
+      localStorage.setItem('kd-sessie-' + user, JSON.stringify(run));
+    }
+    return true;
   };
 
   // menubalk onderaan (op elke pagina): de app tekent hem als Liquid Glass, een tik komt hier terug via kdNativeTap
@@ -109,10 +123,12 @@
       { id: 'gezondheid', icoon: 'heart', label: 'Gezondheid', actief: location.pathname.startsWith('/gezondheid') },
     ];
     document.documentElement.classList.toggle('native-workout', !!live);
-    const sig = JSON.stringify(knoppen);
+    const data = !live && !modaal && !/^\/(data|workouts)/.test(location.pathname)
+      && !document.querySelector('.pmenu[open], #paneel:not([hidden])');
+    const sig = JSON.stringify([knoppen, data]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen });
+    bridge.postMessage({ kind: 'ui', knoppen, data });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

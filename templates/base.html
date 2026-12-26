@@ -19,5 +19,5 @@
 {% if g.user %}<script src="{{ asset('native.js') }}" defer></script>{% endif %}
 {% block scripts %}{% endblock %}
 </head>
-<body {% block attrs %}{% endblock %}><main>{% block body %}{% endblock %}</main>{% if g.user and request.endpoint not in ('data_page', 'workout_page', 'privacy') %}<a class="data-knop" href="{{ url_for('data_page') }}">Data</a>{% endif %}{% block sheet %}{% endblock %}</body>
+<body {% block attrs %}{% endblock %}><main>{% block body %}{% endblock %}</main>{% if g.user and request.endpoint not in ('data_page', 'workout_page', 'privacy') %}<form class="data-knop"><input aria-label="Vertel over je sessie" placeholder="Vertel over je sessie…" maxlength="4000" enterkeyhint="send"><button type="button" aria-label="Data invoeren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg></button></form>{% endif %}{% block sheet %}{% endblock %}</body>
 </html>

@@ -91,3 +91,14 @@ pagina; Log onderdeel als meerkeuze, keuzes in instellingen; sessieverloop met o
 - Nieuwe kolommen: `gezondheid_dag.stages/hr`, `trainingen.tijdlijn/hr`. Google Health `heart-rate` en slaapfasen,
   hartslag voor de laatste 7 dagen. `HartslagManager` stuurt 120 vakken (nieuwe app-build nodig).
 - Niet getest op een iPhone, met een echte Fitbit Air, Google-account of AI-sleutel.
+
+## Data-knop, Live Activity (2026-12-26, branch fitbit_support)
+Wensen eigenaar: sessieverloop pas NA de afgeronde sessie; "Verstreken tijd" weg; Data-knop als vierkante Liquid Glass-knop
+met berichticoon in de hoek die uitrekt tot tekstvak, Enter verstuurt met haptics; live hartslag en onderdelen loggen in
+de Live Activity.
+- Vandaag heeft geen live hartslaggrafiek meer; `session_chart` geeft niets voor een concept-sessie.
+- `ios/App/DataKnop.swift` (native glas); in de browser een vlakke versie (geen eigen glas op de website). Beide gaan via
+  `window.kdData` (app.js) naar `/data`, dat bij `Accept: application/json` JSON teruggeeft.
+- Live Activity: hartslag (hooguit elke 5 s) en logknoppen (`ios/Shared/LogOnderdeelIntent.swift`, iOS 17+). Tikken komen in
+  een wachtrij (UserDefaults `merken`) en gaan via `window.kdMerken` (native.js) naar `kd-sessie-<id>`.
+- Niet op een iPhone getest.

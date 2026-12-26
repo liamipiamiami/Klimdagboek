@@ -621,7 +621,7 @@ def sleep_chart(night):
 
 
 def session_chart(entry):
-    if not entry:
+    if not entry or entry["concept"]:  # pas als de sessie klaar is
         return None
     return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"),
                             dict(blokken(entry)), voorkeur()["max_hr"], TZ)
@@ -673,6 +673,8 @@ def data_page():
             text = ""
         elif not fout:
             fout = "Niets gevonden om op te slaan."
+    if request.method == "POST" and "application/json" in request.headers.get("Accept", ""):
+        return app.json.response(ok=not fout and bool(regels), melding=fout or "Opgeslagen: " + ", ".join(regels))
     return render_template("data.html", tekst=text, regels=regels, fout=fout)
 
 

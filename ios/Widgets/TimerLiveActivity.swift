@@ -82,6 +82,51 @@ private struct OnderdeelRegels: View {
     }
 }
 
+private struct Hart: View {
+    let bpm: Int?
+
+    var body: some View {
+        if let bpm {
+            Label("\(bpm)", systemImage: "heart.fill")
+                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color(red: 1, green: 0.42, blue: 0.5))
+                .monospacedDigit()
+                .fixedSize()
+        }
+    }
+}
+
+/// Zes vakken: tik wat je net deed. Bij meer keuzes bladert "Meer" verder.
+@available(iOS 17.0, *)
+private struct LogKnoppen: View {
+    let keuzes: [TimerAttributes.Keuze]
+    let pagina: Int
+
+    private var zichtbaar: [TimerAttributes.Keuze] {
+        if keuzes.count <= 6 { return keuzes }
+        let start = (pagina % ((keuzes.count + 4) / 5)) * 5
+        return Array(keuzes[start..<min(start + 5, keuzes.count)]) + [.init(sleutel: "_meer", naam: "Meer…", minuten: 0)]
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+            ForEach(zichtbaar, id: \.sleutel) { keuze in
+                Button(intent: LogOnderdeelIntent(sleutel: keuze.sleutel)) {
+                    Text(keuze.minuten > 0 ? "\(keuze.naam) \(keuze.minuten)′" : keuze.naam)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(keuze.minuten > 0 ? Color.green.opacity(0.35) : Color.white.opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
 private struct VergrendeldScherm: View {
     let state: TimerAttributes.ContentState
 
@@ -97,6 +142,7 @@ private struct VergrendeldScherm: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer(minLength: 8)
+                Hart(bpm: state.hartslag)
                 KlokTekst(state: state)
                     .font(.system(size: 30, weight: .semibold, design: .rounded))
                     .foregroundStyle(Look.kleur(state.fase))
@@ -104,7 +150,9 @@ private struct VergrendeldScherm: View {
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.trailing)
             }
-            if state.fase == "sessie" {
+            if #available(iOS 17.0, *), state.fase == "sessie", let keuzes = state.keuzes, !keuzes.isEmpty {
+                LogKnoppen(keuzes: keuzes, pagina: state.pagina ?? 0)
+            } else if state.fase == "sessie" {
                 if state.ondertitel.contains(" min") {
                     OnderdeelRegels(tekst: state.ondertitel)
                 } else {
@@ -152,12 +200,15 @@ struct TimerLiveActivity: Widget {
                         .frame(minWidth: 84, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.titel)
-                        .font(.headline)
-                        .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Text(context.state.titel).font(.headline).lineLimit(1)
+                        Hart(bpm: context.state.hartslag)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if context.state.fase == "sessie" && context.state.ondertitel.contains(" min") {
+                    if #available(iOS 17.0, *), context.state.fase == "sessie", let keuzes = context.state.keuzes, !keuzes.isEmpty {
+                        LogKnoppen(keuzes: keuzes, pagina: context.state.pagina ?? 0)
+                    } else if context.state.fase == "sessie" && context.state.ondertitel.contains(" min") {
                         OnderdeelRegels(tekst: context.state.ondertitel, maxRijen: 2)
                     } else {
                         Text(context.state.ondertitel)

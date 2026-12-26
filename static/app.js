@@ -571,3 +571,47 @@ if (photo) {
   photo.querySelector('.upload').hidden = true;
   photo.querySelector('[type=file]').addEventListener('change', () => photo.requestSubmit(photo.querySelector('.upload')));
 }
+
+// Data-knop: in de browser een eigen knop, in de app de glazen knop (die roept window.kdData aan)
+(() => {
+  const csrf = document.querySelector('meta[name=kd-csrf]')?.content;
+  if (!csrf) return;
+  const bridge = window.webkit?.messageHandlers?.kd, vorm = document.querySelector('.data-knop');
+  const toon = tekst => {
+    let el = document.querySelector('.data-melding');
+    if (!el) { el = document.body.appendChild(document.createElement('p')); el.className = 'data-melding'; }
+    el.textContent = tekst;
+    setTimeout(() => el.remove(), 4000);
+  };
+  window.kdData = async tekst => {
+    let ok = false, melding = 'Versturen lukte niet: ' + tekst;
+    try {
+      await window.kdBewaar?.();  // anders overschrijft het logboek straks de nieuwe gegevens
+      const body = new FormData();
+      body.set('csrf', csrf); body.set('tekst', tekst);
+      const res = await fetch('/data', { method: 'POST', body, headers: { Accept: 'application/json' } });
+      ({ ok, melding } = await res.json());
+    } catch {}
+    if (bridge) bridge.postMessage({ kind: 'data', ok, melding });
+    else { try { sessionStorage.setItem('kd-melding', melding); } catch {} if (!ok) toon(melding); }
+    if (ok) location.reload();
+  };
+  try { const m = sessionStorage.getItem('kd-melding'); if (m) { sessionStorage.removeItem('kd-melding'); toon(m); } } catch {}
+  if (!vorm) return;
+  const knop = vorm.querySelector('button'), veld = vorm.querySelector('input');
+  const zet = open => { vorm.classList.toggle('open', open); veld.value = open ? veld.value : ''; };
+  knop.addEventListener('click', () => { const open = !vorm.classList.contains('open'); zet(open); if (open) veld.focus(); });
+  vorm.addEventListener('submit', e => {
+    e.preventDefault();
+    const tekst = veld.value.trim();
+    if (!tekst) return;
+    zet(false);
+    toon('Verwerken…');
+    window.kdData(tekst);
+  });
+  // boven het schermtoetsenbord blijven
+  window.visualViewport?.addEventListener('resize', () => {
+    const toetsen = innerHeight - visualViewport.height;
+    vorm.style.transform = toetsen > 100 ? `translateY(${-toetsen + 60}px)` : '';
+  });
+})();

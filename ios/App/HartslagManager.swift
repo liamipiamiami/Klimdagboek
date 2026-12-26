@@ -102,6 +102,7 @@ final class HartslagManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        LiveActivityManager.shared.hartslag(nil)
         if peripheral.identifier == bewaard { central.connect(peripheral) }
         stuur(altijd: true)
     }
@@ -127,6 +128,7 @@ final class HartslagManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         guard bpm > 0 else { return }
         let nu = Date()
         metingen.append((nu, bpm))
+        LiveActivityManager.shared.hartslag(bpm)
         if let eerste = metingen.first, nu.timeIntervalSince(eerste.tijd) > 6.5 * 3600 {
             metingen.removeAll { nu.timeIntervalSince($0.tijd) > 6 * 3600 }
         }

@@ -893,7 +893,10 @@ body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
 .fase-regel{display:flex;justify-content:space-between;gap:10px;margin:8px 0;font-size:.9rem}.fase-regel span{margin-right:auto}.fase-regel b{text-align:right;white-space:pre-line}
 .fase-regel i{width:8px;height:8px;border-radius:50%;align-self:center}
 .keuzes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.keuzes .onderdeel{flex-direction:column;justify-content:center;min-height:64px;margin:0}
-.data-knop{position:fixed;z-index:2;left:12px;right:12px;max-width:420px;margin:0 auto;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
-main{padding-bottom:130px}html.native .data-knop{bottom:calc(92px + env(safe-area-inset-bottom))}
+.data-knop{position:fixed;z-index:2;right:14px;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;width:56px;height:56px;margin:0;border-radius:18px;background:var(--solid);border:1px solid var(--edge)}
+.data-knop button{flex:none;width:54px;height:54px;padding:0;background:none}.data-knop svg{width:24px;height:24px;fill:var(--accent-text)}
+.data-knop input{display:none}.data-knop.open{left:14px;width:auto}.data-knop.open input{display:block;flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;padding:0 14px}
+.data-melding{position:fixed;z-index:3;left:14px;right:14px;bottom:calc(130px + env(safe-area-inset-bottom));padding:12px;border-radius:14px;background:var(--solid);border:1px solid var(--edge);font-size:.85rem}
+main{padding-bottom:130px}html.native .data-knop{display:none}
 html.native main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
-body:has(.paneel:not([hidden])) .data-knop,body:has(.fab) .data-knop{right:88px}body:has(.paneel:not([hidden])) .data-knop{display:none}
+body:has(.paneel:not([hidden])) .data-knop{display:none}body:has(.fab) .data-knop{right:88px}

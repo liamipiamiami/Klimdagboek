@@ -15,6 +15,17 @@ struct TimerAttributes: ActivityAttributes {
         var gepauzeerd: Bool
         /// Bij pauze: de tijd die nog (af) of al (op) gelopen is
         var seconden: Int
+        var hartslag: Int? = nil
+        /// Sessie: de keuzes om te loggen, welke pagina daarvan zichtbaar is en sinds wanneer er niet gelogd is
+        var keuzes: [Keuze]? = nil
+        var pagina: Int? = nil
+        var sinds: Date? = nil
+    }
+
+    public struct Keuze: Codable, Hashable {
+        var sleutel: String
+        var naam: String
+        var minuten: Int
     }
 
     /// "sessie" of "workout"

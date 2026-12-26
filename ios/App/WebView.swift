@@ -43,6 +43,16 @@ struct WebView: UIViewRepresentable {
         HartslagManager.shared.meld = { [weak web] json in
             web?.evaluateJavaScript("window.kdHartslag && window.kdHartslag(\(json))", completionHandler: nil)
         }
+        DataStand.shared.verstuur = { [weak web] tekst in
+            web?.callAsyncJavaScript("if (!window.kdData) throw 0; window.kdData(tekst)", arguments: ["tekst": tekst],
+                                     in: nil, in: .page) { resultaat in
+                if case .failure = resultaat { DataStand.shared.klaar(ok: false, tekst: "Versturen lukte niet: \(tekst)") }
+            }
+        }
+        context.coordinator.web = web
+        LiveActivityManager.shared.merk = { [weak coordinator = context.coordinator] in coordinator?.stuurMerken() }
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.stuurMerken),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
         web.load(URLRequest(url: url))
         return web
     }
@@ -52,6 +62,19 @@ struct WebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         private let basis: URL
         private let fout: Binding<String?>
+        weak var web: WKWebView?
+
+        /// Onderdelen uit de Live Activity doorgeven; pas uit de wachtrij als de pagina ze heeft aangenomen.
+        @objc func stuurMerken() {
+            let wachtrij = UserDefaults.standard.array(forKey: LiveActivityManager.merkSleutel) ?? []
+            guard !wachtrij.isEmpty, let data = try? JSONSerialization.data(withJSONObject: wachtrij),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            web?.evaluateJavaScript("window.kdMerken ? window.kdMerken(\(json)) : false") { antwoord, _ in
+                guard antwoord as? Bool == true else { return }
+                let nu = UserDefaults.standard.array(forKey: LiveActivityManager.merkSleutel) ?? []
+                UserDefaults.standard.set(Array(nu.dropFirst(wachtrij.count)), forKey: LiveActivityManager.merkSleutel)
+            }
+        }
 
         init(url: URL, fout: Binding<String?>) {
             self.basis = url
@@ -66,7 +89,12 @@ struct WebView: UIViewRepresentable {
                 NativeBalk.shared.zetPopup(body["popup"] as? [String: Any])
                 return
             }
+            if body["kind"] as? String == "data" {
+                DataStand.shared.klaar(ok: body["ok"] as? Bool ?? false, tekst: body["melding"] as? String ?? "")
+                return
+            }
             if body["kind"] as? String == "ui" {
+                DataStand.shared.aan = body["data"] as? Bool ?? false
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
                 return
             }
@@ -95,6 +123,8 @@ struct WebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             if fout.wrappedValue != nil { fout.wrappedValue = nil }
+            if webView.url?.path == "/login" { DataStand.shared.aan = false }
+            stuurMerken()
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

@@ -21,6 +21,8 @@ struct RootView: View {
                     .ignoresSafeArea()
                 GlasPopup()
                 GlasBalk()
+                    .ignoresSafeArea(.keyboard)
+                DataKnop()
                 if let tekst = fout {
                     FoutScherm(
                         tekst: tekst,

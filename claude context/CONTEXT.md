@@ -226,3 +226,5 @@ Wensen eigenaar: slaapscore direct onder slaapfasen/hartslagoverlay als balk met
 - Sessieverloop gebruikt drempels Licht 30 (blauw), Gemiddeld 98 (groen), Energiek 120 (geel), Piek 147 bpm (rood); stippellijnen en meetstippen zijn overeenkomstig gekleurd. Stippen worden kleiner bij hogere zones; legenda verduidelijkt dat kleur/stippen de gemiddelde hartslag aangeven.
 - Herstel-/sessieknoppen mogen tekst afbreken op woordgrenzen en passen binnen hun kolom.
 - Niet op iPhone getest; tests/build nog uitvoeren.
+
+- Nacontrole: Google Health-link blijft beschikbaar in Gezondheid, maar de automatische bijgewerkt-tijd is verwijderd. Zone-label f-string compatibel gemaakt met Python 3.10/3.11.

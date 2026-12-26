@@ -62,6 +62,11 @@
     </div>
     {% else %}<p class="muted klein">Nog geen slaapfasen in deze periode.</p>{% endif %}
   </div>
+  <p class="muted klein">
+    {% if verbonden %}<a href="{{ url_for('health_link') }}">Google Health</a>{% if fout %} · <span class="error">{{ fout }}</span>{% endif %}
+    {% else %}<a href="{{ url_for('health_link') }}">Verbind Google Health</a> voor de gegevens van je Fitbit Air.{% endif %}
+  </p>
+
   <h2 class="sectie">Trainingsbelasting</h2>
   <div class="kaartje">
     <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>

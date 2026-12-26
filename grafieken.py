@@ -124,7 +124,7 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
         for z, bpm in enumerate(ZONES, 1):
             lijn = y(bpm)
             parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
-            parts.append(_text(320, lijn - 2, f"{("Licht", "Gemiddeld", "Energiek", "Piek")[z-1]} {bpm}", "end"))
+            parts.append(_text(320, lijn - 2, f"{('Licht', 'Gemiddeld', 'Energiek', 'Piek')[z-1]} {bpm}", "end"))
     kleur = {k: i % 6 for i, k in enumerate(namen)}      # elke fase een vaste kleur
     rijen, delen = {}, []
     for key, a, b, gemeten in fasen:

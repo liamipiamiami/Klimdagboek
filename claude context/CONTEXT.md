@@ -215,3 +215,14 @@ Wensen eigenaar: slaapscore van vandaag onder de slaap; op Agenda en Gezondheid 
 - Score staat in de tegel Slaap op Vandaag (ook dagpagina) en Gezondheid → Vandaag.
 - `.data-knop[data-coach]` (base.html) op endpoints `index` en `health_page`; app krijgt `coach` in het `ui`-bericht
   (`native.js`, `WebView.swift`, `DataKnop.swift`). **Nieuwe app-build nodig**; iOS-code niet gebouwd op Linux.
+
+ 
+## Slaapscore, herstelweergave en hartslagzones (2026-12-26, branch fitbit_support)
+Wensen eigenaar: slaapscore direct onder slaapfasen/hartslagoverlay als balk met uitleg; Vandaag en Gezondheid dezelfde kop/tegels/toggle voor herstel vannacht; herstelgemiddelden zonder Google Health-syncstatus of efficiëntie; herstelknoppen zonder afgebroken tekst; sessieverloop met vier vaste hartslagzones.
+- `scores.py`: `slaapscore_uitleg` geeft de zes factoren en doelen achter de geschatte slaapscore.
+- `templates/slaapscore.html` is gedeeld door Vandaag en Gezondheid; scorebalk + uitklapbare factoruitleg staat direct onder de slaapverdeling.
+- Beide pagina's tonen nu dezelfde kop "Herstel vannacht", slaap/rusthartslag/HRV-tegels, slaapfasen en hartslag-schakelaar.
+- Gezondheid → Gemiddelden toont geen Google Health-bijwerkstatus en geen efficiëntie-tegel; alleen gemiddelde slaapscore.
+- Sessieverloop gebruikt drempels Licht 30 (blauw), Gemiddeld 98 (groen), Energiek 120 (geel), Piek 147 bpm (rood); stippellijnen en meetstippen zijn overeenkomstig gekleurd. Stippen worden kleiner bij hogere zones; legenda verduidelijkt dat kleur/stippen de gemiddelde hartslag aangeven.
+- Herstel-/sessieknoppen mogen tekst afbreken op woordgrenzen en passen binnen hun kolom.
+- Niet op iPhone getest; tests/build nog uitvoeren.

@@ -2,5 +2,5 @@
   {{ v.svg }}
   {% for r in v.rijen %}<p class="fase-regel"><i class="b{{ r.nr }}"></i><span>{{ r.naam }} · {{ r.min }} min</span><b>{% if r.gem %}{{ r.gem }} bpm · {{ 'zone ' ~ r.zone if r.zone else 'rust' }}{% else %}–{% endif %}</b></p>{% endfor %}
   {% if v.geschat %}<p class="muted klein">Niet live gelogd: de fasen staan achter elkaar, de echte volgorde kan anders zijn.</p>{% endif %}
-  {% if v.zones %}<p class="muted klein">{% for z in v.zones %}{{ 'Zone ' ~ z.z if z.z else 'Rust' }} {{ z.pct }}%{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if v.zones %}<p class="muted klein">Stippen en kleur = gemiddelde hartslag per meting. <span class="zonelegenda"><i class="z1"></i>Licht 30 · <i class="z2"></i>Gemiddeld 98 · <i class="z3"></i>Energiek 120 · <i class="z4"></i>Piek 147 bpm</span></p>{% endif %}
 </div>

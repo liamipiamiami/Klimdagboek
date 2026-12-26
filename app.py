@@ -530,7 +530,9 @@ def night_of(day):
     row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), day.isoformat())).fetchone()
     night = dict(row) if row else {}
     if night:
-        night["score"] = scores_mod.slaapscore(night, all_nights())
+        history = all_nights()
+        night["score"] = scores_mod.slaapscore(night, history)
+        night["score_uitleg"] = scores_mod.slaapscore_uitleg(night, history)
     return night
 
 

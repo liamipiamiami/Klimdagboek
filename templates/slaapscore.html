@@ -1,0 +1,10 @@
+{% if nacht.score is defined and nacht.score is not none %}
+<div class="kaartje slaapscorekaart">
+  <div class="slaapscore-kop"><span><small>Slaapscore</small><b>{{ nacht.score }}/100</b></span><span class="slaapscore-label">Schatting</span></div>
+  <div class="slaapscore-balk" role="img" aria-label="Slaapscore {{ nacht.score }} van 100"><span style="width:{{ nacht.score }}%"></span></div>
+  <details class="slaapscore-uitleg"><summary>Waarom deze score?</summary>
+    {% for regel in nacht.score_uitleg or [] %}<p>{{ regel }}</p>{% endfor %}
+    <p class="muted klein">Eigen schatting op basis van slaapduur, slaapfasen, HRV, efficiëntie, rusthartslag en regelmaat; geen officiële Fitbit- of Garmin-score.</p>
+  </details>
+</div>
+{% endif %}

@@ -5,13 +5,18 @@
 {% include "menu.html" %}
 <div class="tabpagina">
   <h1 class="titel">Gezondheid</h1>
-  <h2 class="sectie">Vandaag</h2>
+  <h2 class="sectie">Herstel vannacht</h2>
   <div class="tegels">
-    <div class="kaartje"><b>{{ nacht_slaap or '–' }}</b><small>Slaap</small><small>Score <strong>{{ nacht.score if nacht.score is not none and nacht.score is defined else '–' }}</strong></small></div>
-    <div class="kaartje"><b>{{ nacht.rust_hr or '–' }}</b><small>Rusthartslag</small></div>
-    <div class="kaartje"><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small>HRV</small></div>
+    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht_slaap or '–' }}</b></div>
+    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
+    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></div>
   </div>
-  {% if slaap %}<div class="kaartje">{{ slaap }}</div>{% endif %}
+  <div class="kaartje">
+    <p class="kopje">Slaapverdeling</p>
+    {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor vannacht.</p>{% endif %}
+    {% if slaap and 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
+  </div>
+  {% include "slaapscore.html" %}
   {% for item in vandaag %}{% set e = item.e %}
   <div class="kaartje">
     <p class="kopje">{{ e.type }} {% if e.start_tijd %}{{ e.start_tijd }}–{{ e.eind_tijd or '' }}{% endif %}</p>
@@ -46,8 +51,7 @@
   </div>
   <div class="kaartje">
     <p class="slaapkop">
-      <span><small>Slaapscore (schatting)</small><b>{{ herstel.score or '–' }}</b></span>
-      <span><small>Efficiëntie</small><b>{{ herstel.efficientie ~ '%' if herstel.efficientie else '–' }}</b></span>
+      <span><small>Gemiddelde slaapscore</small><b>{{ herstel.score or '–' }}</b></span>
     </p>
     {% if herstel.fasen %}
     <svg class="fasebalk" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
@@ -58,11 +62,6 @@
     </div>
     {% else %}<p class="muted klein">Nog geen slaapfasen in deze periode.</p>{% endif %}
   </div>
-  <p class="muted klein">
-    {% if verbonden %}{% if fout %}<span class="error">{{ fout }}</span> {% endif %}<a href="{{ url_for('health_link') }}">Google Health</a>{% if laatst %} · bijgewerkt {{ laatst }}{% endif %}
-    {% else %}<a href="{{ url_for('health_link') }}">Verbind Google Health</a> voor de gegevens van je Fitbit Air.{% endif %}
-  </p>
-
   <h2 class="sectie">Trainingsbelasting</h2>
   <div class="kaartje">
     <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>

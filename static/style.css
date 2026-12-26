@@ -891,7 +891,7 @@ body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
 .logtabs button.on{background:var(--solid);color:var(--text)}
 #log section[hidden]{display:none}
 #log textarea[rows="1"]{min-height:38px}
-.knoppen-rij button.wide{font-size:.95rem;white-space:nowrap;padding:0 6px;min-height:50px}.sessiekaart .kopje{margin:0}
+.knoppen-rij button.wide{font-size:.92rem;white-space:normal;overflow-wrap:anywhere;word-break:normal;min-width:0;padding:6px 8px;min-height:50px;line-height:1.2}.knoppen-rij{min-width:0}.knoppen-rij button{min-width:0}.sessiekaart .kopje{margin:0}
 /* grafieken, keuzes en de Data-knop */
 .graf{display:block;width:100%;height:auto}.graf text{fill:var(--muted);font-size:9px}.graf .raster{stroke:var(--line)}
 .graf .hr-lijn{fill:none;stroke:#ff6b81;stroke-width:1.5;stroke-linejoin:round}.graf .staaf{fill:var(--accent)}
@@ -928,7 +928,7 @@ body:has([data-dag]) .data-knop{display:none}
 .agendatitel{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin:0;padding:8px 14px;background:var(--bg)}
 .sessiekaart .knoppen-rij button.ghost.open{background:var(--field);color:var(--muted)}
 #onderdelen{margin-top:8px}#onderdelen .onderdeel{margin-bottom:6px}#onderdelen .onderdeel.klaar{border-color:#34c759}
-.graf text{font-size:10px}.graf .zonelijn{stroke:var(--muted);stroke-width:.7;stroke-dasharray:3 3;opacity:.6}
+.graf text{font-size:10px}.graf .zonelijn{stroke-width:1;stroke-dasharray:3 3;opacity:.9}.graf .zonelijn.z1{stroke:#2f7bff}.graf .zonelijn.z2{stroke:#20a66a}.graf .zonelijn.z3{stroke:#e6c229}.graf .zonelijn.z4{stroke:#e34b4b}.graf .hr-dot.z0{fill:var(--muted)}.graf .hr-dot.z1{fill:#2f7bff}.graf .hr-dot.z2{fill:#20a66a}.graf .hr-dot.z3{fill:#e6c229}.graf .hr-dot.z4{fill:#e34b4b}.zonelegenda{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.zonelegenda i{display:inline-block;width:7px;height:7px;border-radius:50%}.zonelegenda .z1{background:#2f7bff}.zonelegenda .z2{background:#20a66a}.zonelegenda .z3{background:#e6c229}.zonelegenda .z4{background:#e34b4b}
 .graf .fase{opacity:1}.graf .cursor{stroke:var(--text);stroke-width:1}
 /* herstelscore */
 .herstelkaart .kopje{margin:0}.herstelkaart .regel{display:flex;justify-content:space-between;gap:10px;margin:8px 0 0;font-size:.9rem}
@@ -981,3 +981,6 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 /* "VRAAG COACH" is langer dan "LOG DATA" */
 .log-breed .data-knop[data-coach]:not(.open){width:176px}.log-breed .data-knop[data-coach]:not(.open) button{width:174px}.log-breed .data-knop[data-coach] span{max-width:130px}
 .tegels small strong{color:var(--text)}
+
+/* slaapscore direct onder slaapfasen en hartslagoverlay */
+.slaapscorekaart{margin-top:8px}.slaapscore-kop{display:flex;align-items:end;justify-content:space-between;gap:12px}.slaapscore-kop small{display:block;color:var(--muted)}.slaapscore-kop b{font-size:1.8rem;font-variant-numeric:tabular-nums}.slaapscore-label{font-size:.8rem;color:var(--muted)}.slaapscore-balk{height:9px;border-radius:99px;background:var(--field);overflow:hidden;margin:8px 0}.slaapscore-balk span{display:block;height:100%;border-radius:inherit;background:var(--accent)}.slaapscore-uitleg summary{cursor:pointer;color:var(--accent-text);font-size:.9rem}.slaapscore-uitleg p{font-size:.85rem;margin:7px 0;color:var(--muted)}

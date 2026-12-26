@@ -51,6 +51,27 @@ def slaapscore(r, rows):
     return min(score, 90) if kalibratie else score
 
 
+def slaapscore_uitleg(r, rows):
+    """Korte, controleerbare uitleg van de onderdelen die de geschatte slaapscore bepalen."""
+    if slaapscore(r, rows) is None:
+        return []
+    duur = r["slaap_min"]
+    fasen = (r["diep"] or 0) + (r["rem"] or 0)
+    efficiency = round(100 * duur / r["bed_min"]) if r["bed_min"] else None
+    hrv_basis, _, hrv_n = basislijn(rows, r["dag"], "hrv")
+    rust_basis, _, _ = basislijn(rows, r["dag"], "rust_hr")
+    tijden = [_bedtijd(n["slaap_van"]) for n in _voor(rows, r["dag"], 7) if n["slaap_van"]]
+    vast = len(tijden) >= 3 and bool(r.get("slaap_van"))
+    return [
+        f"Slaapduur (35%): {duur // 60} u {duur % 60:02d} min; doel is 8 uur.",
+        f"Diep + REM (30%): {fasen // 60} u {fasen % 60:02d} min; doel is samen 4,5 uur.",
+        f"HRV (15%): {'basislijn nog niet gekalibreerd (' + str(hrv_n) + '/30 nachten)' if hrv_basis is None else 'vergeleken met je persoonlijke basislijn'}.",
+        f"Slaapefficiëntie (10%): {efficiency if efficiency is not None else '–'}% van de tijd in bed.",
+        f"Rusthartslag (5%): {'persoonlijke basislijn nog niet beschikbaar' if rust_basis is None or not r.get('rust_hr') else str(r['rust_hr']) + ' bpm, vergeleken met je basislijn'}.",
+        f"Regelmaat (5%): {'nog te weinig bedtijden om te vergelijken' if not vast else 'vergeleken met je bedtijd van de afgelopen 7 dagen'}.",
+    ]
+
+
 def belasting(entry, max_hr):
     """Trainingsbelasting van één sessie: met hartslag per zone, anders duur maal intensiteit."""
     if entry["type"] == "Rust":

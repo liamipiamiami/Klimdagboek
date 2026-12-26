@@ -3,12 +3,12 @@ import json
 from datetime import datetime
 from markupsafe import Markup, escape
 
-ZONES = (.5, .6, .7, .8, .9)
+ZONES = (30, 98, 120, 147)
 FASEN = {"AWAKE": (0, "Wakker"), "REM": (1, "REM"), "LIGHT": (2, "Kern"), "DEEP": (3, "Diep")}
 
 
 def zone(bpm, max_hr):
-    return sum(bpm >= z * max_hr for z in ZONES)
+    return sum(bpm >= z for z in ZONES)
 
 
 def _svg(h, label, parts, data=None):
@@ -121,10 +121,10 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
         hoog = max([max_hr] + [v + 5 for v in waarden])
         schaal = [8, 164, laag, hoog]
         y = lambda v: 8 + (hoog - v) / (hoog - laag) * 164
-        for z, deel in enumerate(ZONES, 1):
-            lijn = y(deel * max_hr)
+        for z, bpm in enumerate(ZONES, 1):
+            lijn = y(bpm)
             parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
-            parts.append(_text(320, lijn - 2, f"Z{z} {round(deel * max_hr)}", "end"))
+            parts.append(_text(320, lijn - 2, f"{("Licht", "Gemiddeld", "Energiek", "Piek")[z-1]} {bpm}", "end"))
     kleur = {k: i % 6 for i, k in enumerate(namen)}      # elke fase een vaste kleur
     rijen, delen = {}, []
     for key, a, b, gemeten in fasen:
@@ -149,7 +149,13 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
         d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{(t - start) / (end - start) * 276:.1f},{y(v):.1f}'
         vorige = t
     if d:
-        parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/></g>')
+        dots = []
+        for t, v in samples:
+            z = zone(v, max_hr)
+            radius = (3.2, 2.6, 2.0, 1.5, 1.1)[z]
+            x = (t - start) / (end - start) * 276
+            dots.append(f'<circle class="hr-dot z{z}" cx="{x:.1f}" cy="{y(v):.1f}" r="{radius}"/>')
+        parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/>{"".join(dots)}</g>')
     uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
     if not relatief:
         parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]

@@ -69,8 +69,9 @@
   {% for item in vandaag %}{% set e = item.e %}
   <div class="kaartje">
     <p class="kopje">{{ e.type }} {% if e.start_tijd %}{{ e.start_tijd }}–{{ e.eind_tijd or '' }}{% endif %}</p>
-    {% for naam, label in [('duur_min', 'Duur (min)'), ('gevoel', 'Sterkte'), ('plezier', 'Plezier'), ('slaap_uren', 'Slaap (uur)'), ('cafeine', 'Cafeïne'), ('eten_voor', 'Gegeten ervoor'), ('eten_na', 'Gegeten erna'), ('supplementen', 'Supplementen'), ('pijn', 'Pijn'), ('gewicht', 'Gewicht (kg)'), ('oefeningen', 'Workouts'), ('notities', 'Notities')] %}
+    {% for naam, label in [('duur_min', 'Duur (min)'), ('gevoel', 'Sterkte'), ('plezier', 'Plezier'), ('slaap_uren', 'Slaap (uur)'), ('cafeine', 'Cafeïne'), ('eten_voor', 'Gegeten ervoor'), ('eten_na', 'Gegeten erna'), ('supplementen', 'Supplementen'), ('pijn', 'Pijn'), ('gewicht', 'Gewicht (kg)'), ('notities', 'Notities')] %}
     {% if e[naam] %}<p class="fase-regel"><span>{{ label }}</span><b>{{ e[naam] }}</b></p>{% endif %}{% endfor %}
+    {% for titel, tekst in e.oefeningen|workoutlijst %}{% if tekst %}<details class="wk"><summary><span>{{ titel }}</span></summary><div>{{ tekst }}</div></details>{% else %}<p class="fase-regel"><span>Workout</span><b>{{ titel }}</b></p>{% endif %}{% endfor %}
     {% for naam, min, info in item.blokken %}<p class="fase-regel"><span>{{ naam }}{% if info %}: {{ info }}{% endif %}</span><b>{{ min or '–' }} min</b></p>{% endfor %}
     {% for b in e.boulders|lijst %}<p class="fase-regel"><span>Boulder {{ b.graad }} {{ b.naam }}</span><b>{{ b.status }}</b></p>{% endfor %}
     {% for w in e.sets|lijst %}<p class="fase-regel"><span>{{ w.naam }}</span><b>{{ w.sets or '' }} × {{ w.sec ~ ' s' if w.sec else (w.reps or '') }}</b></p>{% endfor %}

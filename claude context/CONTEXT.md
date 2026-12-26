@@ -134,3 +134,11 @@ met een plus om te loggen; niet gelogde tijd grijs (zonder tekst erbij); hele Li
 - `ContentState.kiezen`: de plus (`_plus`) opent de keuzes, een keuze logt en sluit. Balk: grijs = niet gelogd,
   bijgewerkt bij hartslag of een log (zonder band staat hij dus stil tussen logs).
 - Achtergrond zwart 0,35. Het Dynamic Island is altijd zwart. Niet op een iPhone getest.
+
+## Workouts als titel + beschrijving (2026-12-26, branch fitbit_support)
+Wens eigenaar: "Workout toevoegen" geeft een titel en tekst; de lijst toont alleen titels, tik = beschrijving eronder; AI ook.
+- `workoutnotities.py`: in kolom `oefeningen` een titelregel met ingesprongen beschrijving (geen migratie; oude regels = titels).
+- `velden.html` (Vandaag en agenda) en Gezondheid → Vandaag gebruiken `details.wk`. Op de agenda slaat de gewone
+  opslaanknop van het formulier op; op Vandaag gaat het vanzelf.
+- De oude oefeningenkiezer (sets/reps) is alleen nog zichtbaar bij trainingen die al sets hebben.
+- `invoer.py` vraagt de AI om `workouts: [{titel, tekst}]`.

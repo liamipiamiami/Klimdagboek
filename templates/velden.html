@@ -1,6 +1,6 @@
 {% set blocks = edit.blokken|blokken if edit else {} %}
 {% set own = edit.boulders|lijst if edit else [] %}
-{% set lines = edit.oefeningen.split('\n') if edit and edit.oefeningen else [] %}
+{% set lines = edit.oefeningen|workoutlijst if edit else [] %}
 {% set sets = edit.sets|lijst if edit else [] %}
 {% macro workout(s) %}
 {% set ns = namespace(known=false) %}
@@ -28,6 +28,14 @@
     <button type="button" class="weg" aria-label="Oefening verwijderen">×</button>
   </div>
 </div>
+{% endmacro %}
+{% macro notitie(titel, tekst, open) %}
+<details class="wk" {% if open %}open{% endif %}>
+  <summary><span>{{ titel or 'Nieuwe workout' }}</span></summary>
+  <input type="text" name="oefening_titel" value="{{ titel }}" placeholder="Titel" maxlength="80" aria-label="Titel van de workout">
+  <textarea name="oefening_tekst" rows="4" placeholder="Beschrijving" aria-label="Beschrijving van de workout">{{ tekst }}</textarea>
+  <div class="wk-knoppen"><button type="button" class="link weg">Verwijderen</button><button type="button" class="wk-klaar">Bewaar</button></div>
+</details>
 {% endmacro %}
 {% macro starrow(name, label) %}
 <div class="rating">
@@ -81,7 +89,7 @@
       <details class="group fold">
         <summary>Workouts <span id="n-workouts"></span></summary>
         <div id="exercises">
-          {% for line in lines %}<input name="oefening" value="{{ line }}" aria-label="Workout">{% endfor %}
+          {% for titel, tekst in lines %}{{ notitie(titel, tekst, false) }}{% endfor %}
           {% if edit and edit.routine and sets %}
           <div class="werk-kaart routine-rij">
             <div><b>{{ edit.routine }}</b><small>{{ sets|length }} oefening{{ 'en' if sets|length != 1 }} · {{ sets|sum(attribute='sets') }} sets</small></div>
@@ -98,7 +106,7 @@
           {% for s in sets %}{{ workout(s) }}{% endfor %}
           {% endif %}
         </div>
-        <template id="workout-leeg">{{ workout({}) }}</template>
+        <template id="workout-leeg">{{ notitie('', '', true) }}</template>
         <button type="button" id="add" class="add"><i class="dot"></i> Workout toevoegen</button>
       </details>
 

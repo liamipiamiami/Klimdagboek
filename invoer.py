@@ -1,12 +1,15 @@
 """Data-knop: vrije tekst door de AI laten verdelen over het dagboek."""
 import json, re
 
+import workoutnotities
+
 PROMPT = """Verdeel het bericht van een klimmer over de velden van zijn dagboek. Antwoord alleen met JSON, zonder uitleg.
 Neem alleen op wat echt gezegd is; laat andere velden weg. Gooi niets weg: alles wat je niet zeker in een ander veld
 kunt zetten, komt in "notities", in de woorden van de klimmer. Velden:
 "cafeine","eten_voor","eten_na","supplementen","pijn","herstel","notities": tekst.
 "gevoel" (hoe sterk) en "plezier": 0.5-5. "gewicht": kg. "slaap_van","slaap_tot": "HH:MM".
-"workouts": lijst van teksten. "boulders": [{"graad":"6B","naam":"","status":"flash|getopt|poging"}].
+"workouts": [{"titel":"korte naam","tekst":"wat er gedaan is: sets, herhalingen, gewicht, hoe het ging"}], een per workout of oefening.
+"boulders": [{"graad":"6B","naam":"","status":"flash|getopt|poging"}].
 "blokken": {sleutel: minuten} met alleen deze sleutels: """
 TEKST = {"cafeine": "Cafeïne", "eten_voor": "Gegeten ervoor", "eten_na": "Gegeten erna",
          "supplementen": "Supplementen", "pijn": "Pijn", "notities": "Notitie"}
@@ -46,9 +49,11 @@ def verwerk(antwoord, row, blokken, tekst):
         elif data.get(k) not in (None, ""):
             rest.append(f"{'Gaan slapen' if k == 'slaap_van' else 'Wakker'}: {data[k]}")
     for w in data.get("workouts") or []:
-        if isinstance(w, str) and w.strip():
-            voeg("oefeningen", w.strip()[:200])
-            regels.append("Workout: " + w.strip()[:200])
+        titel, body = (w.get("titel"), w.get("tekst")) if isinstance(w, dict) else (w, "")
+        nieuwe = workoutnotities.regels(str(titel or "")[:80], str(body or "")[:1000])
+        if nieuwe:
+            voeg("oefeningen", "\n".join(nieuwe))
+            regels.append("Workout: " + nieuwe[0])
     boulders = [{"graad": str(b.get("graad") or "")[:20], "naam": str(b.get("naam") or "")[:200],
                  "status": b["status"] if b.get("status") in ("flash", "getopt", "poging") else "getopt"}
                 for b in data.get("boulders") or [] if isinstance(b, dict) and (b.get("graad") or b.get("naam"))]

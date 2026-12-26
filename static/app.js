@@ -175,7 +175,7 @@ if (form) {
     const boulders = +$('#boulders').dataset.imported
       + [...form.querySelectorAll('.boulder')].filter(row => filled(row.querySelectorAll('input'))).length;
     $('#n-boulders').textContent = boulders || '';
-    $('#n-workouts').textContent = (filled(form.querySelectorAll('[name=oefening]'))
+    $('#n-workouts').textContent = (form.querySelectorAll('#exercises .wk').length
       + [...form.querySelectorAll('#exercises .workout')].filter(row => row.querySelector('[name=set_oefening]').value).length
       + form.querySelectorAll('#exercises .routine-rij').length) || '';
     form.querySelectorAll('output').forEach(out => {
@@ -196,6 +196,18 @@ if (form) {
   };
   $('#add').addEventListener('click', () => {
     $('#exercises').append($('#workout-leeg').content.cloneNode(true));
+    $('#exercises').lastElementChild.querySelector('input').focus();
+    count();
+  });
+  // de lijst toont alleen de titel; die volgt wat je typt
+  $('#exercises').addEventListener('input', e => {
+    if (e.target.name !== 'oefening_titel') return;
+    e.target.closest('.wk').querySelector('summary span').textContent = e.target.value.trim() || 'Nieuwe workout';
+  });
+  $('#exercises').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.name !== 'oefening_titel') return;
+    e.preventDefault();  // niet het hele formulier versturen
+    e.target.closest('.wk').querySelector('textarea').focus();
   });
   $('#exercises').addEventListener('change', e => {
     const row = e.target.closest('.workout');
@@ -213,8 +225,18 @@ if (form) {
     }
   });
   $('#exercises').addEventListener('click', e => {
+    if (e.target.classList.contains('wk-klaar')) {
+      const wk = e.target.closest('.wk');
+      // niets ingevuld: geen lege regel in de lijst laten staan
+      if ([...wk.querySelectorAll('input, textarea')].every(v => !v.value.trim())) wk.remove();
+      else wk.open = false;
+      document.activeElement?.blur();
+      window.kdBewaar?.();
+      count();
+      return;
+    }
     if (!e.target.classList.contains('weg')) return;
-    e.target.closest('.workout, .routine-rij').remove();
+    e.target.closest('.workout, .routine-rij, .wk').remove();
     count();
   });
   $('#add-boulder').addEventListener('click', () => {

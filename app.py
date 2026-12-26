@@ -7,7 +7,7 @@ from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import grafieken, invoer
-import ai, bibliotheek, boardsesh, database, fases, google_health, klimmen, oefeningen, onderzoek, routines, workouts
+import ai, bibliotheek, boardsesh, database, fases, google_health, klimmen, oefeningen, onderzoek, routines, workoutnotities, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
 PUBLIC_URL = os.environ.get("KD_URL", "https://klimdagboek.nblocks.nl").rstrip("/")
@@ -263,6 +263,9 @@ def phase_names():
     return {"fasen": fases.namen(db(), user["id"]) if user else fases.FASEN}
 
 
+app.add_template_filter(workoutnotities.lezen, "workoutlijst")
+
+
 def boulder_list():
     rows = zip(request.form.getlist("boulder_graad"), request.form.getlist("boulder_naam"),
                request.form.getlist("boulder_status"))
@@ -332,7 +335,10 @@ def form_values(old=None):
         sleep = old["slaap_uren"]
 
     sets = workout_list()
-    exercises = "\n".join(x.strip() for x in request.form.getlist("oefening") if x.strip())[:4000] or None
+    lines = [x.strip() for x in request.form.getlist("oefening") if x.strip()]
+    for title, body in zip(request.form.getlist("oefening_titel"), request.form.getlist("oefening_tekst")):
+        lines += workoutnotities.regels(title, body)
+    exercises = "\n".join(lines)[:4000] or None
     return [d.isoformat(), kind, duration, (old["intensiteit"] if old else None), (old["niveau"] if old else None), exercises,
             stars("gevoel"), sleep, text("pijn"), text("notities"),
             start, end, sleep_from, sleep_to, json.dumps(blocks) if blocks else None,

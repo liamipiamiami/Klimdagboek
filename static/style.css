@@ -272,6 +272,14 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .workout{padding:10px 0;border-bottom:1px solid var(--line)}
 .workout [hidden]{display:none}
 .workout>input{margin-top:6px}
+.wk{border-bottom:1px solid var(--line)}
+.wk>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-weight:600;overflow-wrap:anywhere}
+.wk>summary::-webkit-details-marker{display:none}
+.wk>summary::after{content:"›";color:var(--muted);font-size:1.3rem}
+.wk[open]>summary::after{transform:rotate(90deg)}
+#exercises .wk>input,#exercises .wk>textarea{width:100%;margin-bottom:6px;background:var(--field);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;text-align:left}
+.wk>div{white-space:pre-wrap;color:var(--muted);padding-bottom:10px;overflow-wrap:anywhere}
+.wk>.wk-knoppen{display:flex;justify-content:space-between;align-items:center;white-space:normal}
 .maten{display:flex;gap:6px;margin-top:6px}
 .maten input,.maten select{flex:1;min-width:0;padding:6px;text-align:center;text-align-last:center}
 .maten .weg{flex:none;width:36px;padding:0;background:none;box-shadow:none;color:var(--muted);font-size:1.4rem}

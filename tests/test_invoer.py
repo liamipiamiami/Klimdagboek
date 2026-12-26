@@ -1,6 +1,7 @@
 import unittest
 
 import invoer
+import workoutnotities
 
 
 class VerwerkTest(unittest.TestCase):
@@ -14,6 +15,12 @@ class VerwerkTest(unittest.TestCase):
                                   **dict.fromkeys(("cafeine", "blokken"))}, [], "x")
         self.assertEqual(nieuw["cafeine"], "koffie")
         self.assertEqual(nieuw["notities"], "eerder\nGevoel: 9\nweer: koud")
+
+    def test_workouts_met_titel_en_beschrijving(self):
+        nieuw, _ = invoer.verwerk('{"workouts": [{"titel": "Hangboard", "tekst": "5 x 10 s\\n20 mm"}, "Pull-ups"]}',
+                                  {"oefeningen": "Oud", "blokken": None}, [], "x")
+        self.assertEqual(workoutnotities.lezen(nieuw["oefeningen"]),
+                         [("Oud", ""), ("Hangboard", "5 x 10 s\n20 mm"), ("Pull-ups", "")])
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from flask import Flask, Response, abort, g, redirect, render_template, request,
 from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import grafieken, invoer
 import ai, bibliotheek, boardsesh, database, fases, google_health, klimmen, oefeningen, onderzoek, routines, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
@@ -21,6 +22,22 @@ FIELDS = ["datum", "type", "duur_min", "intensiteit", "niveau", "oefeningen",
           "cafeine", "eten_voor", "eten_na", "plezier", "boulders", "gewicht", "supplementen", "sets", "routine"]
 BLOKKEN = [("warmup", "Warm up"), ("comp", "Comp blocks"), ("power", "Power blocks"),
            ("slab", "Slab blocks"), ("spray", "Spray wall"), ("board", "Board stijl")]
+
+def voorkeur():
+    row = db().execute("SELECT * FROM voorkeuren WHERE gebruiker=?", (uid(),)).fetchone()
+    return {"onderdelen": json.loads(row["onderdelen"]) if row and row["onderdelen"] else [list(b) for b in BLOKKEN],
+            "max_hr": row and row["max_hr"] or 190}
+
+
+def blokken(*entries):
+    """Eigen keuzes van de klimmer; oude onderdelen in een training blijven zichtbaar."""
+    out = [tuple(b) for b in voorkeur()["onderdelen"]]
+    for e in entries:
+        for key in json.loads(e["blokken"] or "{}") if e else {}:
+            if key not in dict(out):
+                out.append((key, dict(BLOKKEN).get(key, key.replace("_", " ").capitalize())))
+    return out
+
 
 app = Flask(__name__)
 app.config.update(
@@ -296,7 +313,7 @@ def form_values(old=None):
     text = lambda n: request.form.get(n, "").strip()[:4000] or None
 
     blocks = {}
-    for key, _ in BLOKKEN:
+    for key, _ in blokken(old):
         minutes, info = number(f"min_{key}", 0, 1440), text(f"info_{key}")
         if minutes or info:
             blocks[key] = {"min": minutes, "info": info}
@@ -459,7 +476,7 @@ def index():
 
     return render_template(
         "index.html", day=day, today=today, months=months_between(shift(focus, -6), 13),  # de rest laadt bij het scrollen
-        focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=BLOKKEN,
+        focus="%d-%02d" % focus, entries=entries, edit=edit, types=TYPES, blokken=blokken(edit),
         show_form=show_form, climbs=climbs, nacht=night_of(day),
         oefengroepen=oefeningen.groepen(DB_PATH) if show_form else [])
 
@@ -485,7 +502,7 @@ def today_page():
     entry = next((r for r in reversed(entries) if r["concept"]), entries[-1] if entries else None)
     return render_template(
         "vandaag.html", today=today, day=today, datum=f"{DAGEN[today.weekday()].capitalize()} {today.day} {MAANDEN[today.month - 1]}",
-        blokken=BLOKKEN, types=TYPES, nacht=night, entry=entry, climbs=ticks_between(today, today).get(today.isoformat(), []),
+        blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night), verloop=session_chart(entry), types=TYPES, nacht=night, entry=entry, climbs=ticks_between(today, today).get(today.isoformat(), []),
         oefengroepen=oefeningen.groepen(DB_PATH),
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
 
@@ -534,12 +551,17 @@ def session_finish(entry_id):
         abort(400, "Ongeldige sessie.")
     blocks = json.loads(row["blokken"] or "{}")
     for key, minutes in re.findall(r"(\w+):(\d{1,4})", request.form.get("blokken", "")):
-        if key in dict(BLOKKEN) and not blocks.get(key, {}).get("min"):
+        if key in dict(blokken(row)) and not blocks.get(key, {}).get("min"):
             blocks[key] = {"min": min(int(minutes), 1440), "info": blocks.get(key, {}).get("info")}
     sets = [s for r in [row] + merge if r["sets"] for s in json.loads(r["sets"])]
     db().execute("UPDATE trainingen SET concept=NULL, eind_tijd=?, duur_min=?, blokken=?, sets=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
                  (datetime.fromtimestamp(end, TZ).strftime("%H:%M"), max(1, round((end - start) / 60)),
                   json.dumps(blocks) if blocks else None, json.dumps(sets) if sets else None, entry_id))
+    tijdlijn = [[k, int(a) // 1000, int(b) // 1000] for k, a, b in
+                re.findall(r"(\w+):(\d{10,14}):(\d{10,14})", request.form.get("tijdlijn", ""))][:100]
+    band = [[int(t) // 1000, int(v)] for t, v in re.findall(r"(\d{10,14}):(\d{2,3})", request.form.get("hr", ""))][:600]
+    db().execute("UPDATE trainingen SET tijdlijn=?, hr=COALESCE(?, hr) WHERE id=?",
+                 (json.dumps(tijdlijn) if tijdlijn else None, json.dumps(band) if band else None, entry_id))
     for r in merge:
         db().execute("DELETE FROM trainingen WHERE id=?", (r["id"],))
     db().commit()
@@ -578,19 +600,97 @@ def recovery(rows):
 
 def training_load(rows):
     rows = [r for r in rows if not r["concept"] and r["type"] != "Rust"]
-    split = dict.fromkeys((k for k, _ in BLOKKEN), 0)
+    keuzes = blokken(*rows)
+    split = dict.fromkeys((k for k, _ in keuzes), 0)
     for r in rows:
         for key, block in (json.loads(r["blokken"]) if r["blokken"] else {}).items():
             if key in split:
                 split[key] += block.get("min") or 0
     total, x, parts = sum(split.values()), 0, []
-    for nr, (key, name) in enumerate(BLOKKEN):
+    for nr, (key, name) in enumerate(keuzes):
         if split[key]:
             width = 100 * split[key] / total
-            parts.append({"nr": nr, "naam": name, "tijd": hours(split[key]), "x": round(x, 2),
+            parts.append({"nr": nr % 6, "naam": name, "tijd": hours(split[key]), "x": round(x, 2),
                           "breed": round(max(width - 1, .5), 2)})
             x += width
     return {"totaal": hours(sum(r["duur_min"] or 0 for r in rows)), "sessies": len(rows), "delen": parts}
+
+
+def sleep_chart(night):
+    return grafieken.hypnogram(json.loads(night.get("stages") or "[]"), json.loads(night.get("hr") or "[]"), TZ)
+
+
+def session_chart(entry):
+    if not entry:
+        return None
+    return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"),
+                            dict(blokken(entry)), voorkeur()["max_hr"], TZ)
+
+
+def trends(nights, entries, first, days):
+    nacht = {r["dag"]: r for r in nights}
+    dagen = [first + timedelta(days=i) for i in range(days)]
+    reeks = lambda f: [(f"{d.day}-{d.month}", f(d.isoformat())) for d in dagen]
+    uit = lambda key, deel=1: reeks(lambda d: nacht[d][key] / deel if d in nacht and nacht[d][key] else None)
+    return [grafieken.staven("Slaap", uit("slaap_min", 60), "u"),
+            grafieken.staven("Slaapscore (schatting)", reeks(lambda d: sleep_score(nacht[d]) if d in nacht else None), ""),
+            grafieken.staven("HRV", uit("hrv"), "ms"), grafieken.staven("Rusthartslag", uit("rust_hr"), "bpm"),
+            grafieken.staven("Trainingstijd", reeks(lambda d: sum(e["duur_min"] or 0 for e in entries if e["datum"] == d and e["type"] != "Rust")), "min"),
+            grafieken.staven("Gevoel", reeks(lambda d: max((e["gevoel"] or 0 for e in entries if e["datum"] == d), default=0)), "/ 5")]
+
+
+def parse_blocks(entry):
+    namen = dict(blokken(entry))
+    return [(namen.get(k, k), b.get("min"), b.get("info")) for k, b in json.loads(entry["blokken"] or "{}").items()]
+
+
+@app.route("/data", methods=["GET", "POST"])
+def data_page():
+    text, regels, fout = request.form.get("tekst", "").strip()[:4000], [], None
+    if request.method == "POST" and text:
+        settings, today = ai.load(DB_PATH), datetime.now(TZ).date().isoformat()
+        row = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=? ORDER BY concept IS NULL, id DESC",
+                           (uid(), today)).fetchone()
+        keuzes = blokken(row)
+        try:
+            answer = ai.ask(settings, invoer.PROMPT + json.dumps(dict(keuzes), ensure_ascii=False),
+                            [{"role": "user", "content": text}])
+            new, regels = invoer.verwerk(answer, row, keuzes)
+        except RuntimeError as e:
+            new, fout = {}, str(e)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            new, fout = {}, "De AI gaf geen bruikbaar antwoord. Probeer het opnieuw."
+        if new:
+            entry_id = row["id"] if row else db().execute(
+                "INSERT INTO trainingen (datum, type, gebruiker) VALUES (?, 'Boulderen', ?)", (today, uid())).lastrowid
+            sleep = span(new.get("slaap_van", row and row["slaap_van"]), new.get("slaap_tot", row and row["slaap_tot"]))
+            if sleep:
+                new["slaap_uren"] = round(sleep / 60, 2)
+            db().execute(f"UPDATE trainingen SET {','.join(k + '=?' for k in new)}, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                         [*new.values(), entry_id])
+            google_health.fill_sleep(db(), uid())
+            db().commit()
+            text = ""
+        elif not fout:
+            fout = "Niets gevonden om op te slaan."
+    return render_template("data.html", tekst=text, regels=regels, fout=fout)
+
+
+@app.post("/instellingen/training")
+def set_training():
+    old = {name: key for key, name in [*BLOKKEN, *voorkeur()["onderdelen"]]}
+    items, keys = [], set()
+    for name in request.form.get("onderdelen", "").splitlines():
+        name = name.strip()[:30]
+        key = old.get(name) or re.sub(r"\W+", "_", name.lower()).strip("_")
+        if name and key and key not in keys:
+            keys.add(key)
+            items.append([key, name])
+    db().execute("INSERT OR REPLACE INTO voorkeuren (gebruiker, onderdelen, max_hr) VALUES (?,?,?)",
+                 (uid(), json.dumps(items[:20]) if items else None, number("max_hr", 120, 230)))
+    db().commit()
+    session["melding"] = "Trainingsinstellingen opgeslagen."
+    return redirect(url_for("settings_page"))
 
 
 @app.get("/gezondheid")
@@ -611,8 +711,12 @@ def health_page():
             counts[grade] = counts.get(grade, 0) + 1
     top = max(counts.values(), default=1)
     state = db().execute("SELECT tijd, fout FROM gezondheid_sync WHERE gebruiker=?", (uid(),)).fetchone()
+    night = night_of(today)
+    vandaag = [e for e in entries if e["datum"] == today.isoformat()]
     return render_template(
-        "gezondheid.html", dagen=days,
+        "gezondheid.html", dagen=days, trends=trends(nights, entries, first, days), nacht=night, slaap=sleep_chart(night),
+        nacht_slaap=hours(night["slaap_min"]) if night.get("slaap_min") else None,
+        vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
         bereik=f"{first.day} {MAANDEN[first.month - 1][:3]} – {today.day} {MAANDEN[today.month - 1][:3]}",
         herstel=recovery(nights), belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
@@ -947,7 +1051,7 @@ def diary_text(weeks):
     start = today - timedelta(days=weeks * 7 - 1)
     rows = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ? ORDER BY datum, id",
                         (uid(), start.isoformat(), today.isoformat())).fetchall()
-    text = ai.diary(rows, dict(BLOKKEN), weeks)
+    text = ai.diary(rows, dict(blokken(*rows)), weeks)
     climbs = ticks_between(start, today)
     if climbs:
         text += "\n\nBeklimmingen uit Boardsesh:"
@@ -1228,6 +1332,7 @@ def account_page():
 
 @app.get("/instellingen")
 def settings_page():
+    training = voorkeur()
     settings = ai.load(DB_PATH)
     data_dir = os.path.dirname(os.path.abspath(DB_PATH))
     try:
@@ -1249,7 +1354,7 @@ def settings_page():
     except OSError:
         update_status = "Nog geen website-update aangevraagd."
     return render_template(
-        "instellingen.html", oef=oefening_beheer() if g.user["beheerder"] else None, current_version=current_version, current_branch=current_branch, update_status=update_status,
+        "instellingen.html", training=training, oef=oefening_beheer() if g.user["beheerder"] else None, current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
         research_studies=ai.research_studies(settings),
         selected_study_ids=[study["id"] for _, study in ai.selected_sources(settings)],

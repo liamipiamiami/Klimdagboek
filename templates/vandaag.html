@@ -15,16 +15,6 @@
       <p id="sessie-tijd" class="grote-tijd">00:00</p>
       <p class="verstreken" id="verstreken" hidden>Verstreken tijd<b id="onderdeel-nu"></b></p>
     </div>
-    <div id="live" hidden>
-      <div class="hr-kop"><span><i aria-hidden="true">♥</i>Hartslag</span><span id="live-badge" class="live-badge" hidden>LIVE</span></div>
-      <p class="bpm"><b id="bpm">–</b> <small>bpm</small></p>
-      <svg id="grafiek" viewBox="0 0 300 122" role="img" aria-label="Hartslag tijdens de sessie"></svg>
-    </div>
-    <div id="band" class="band" hidden>
-      <p id="band-status" class="muted"></p>
-      <div id="band-lijst"></div>
-      <button type="button" id="band-knop" class="tekstknop">Fitbit Air verbinden</button>
-    </div>
     <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"><span>Start sessie</span></button>
     <div class="knoppen-rij">
       <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
@@ -38,7 +28,18 @@
     <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
     <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></div>
   </div>
+  <div class="kaartje">
+    <p class="kopje">Slaapverdeling</p>
+    {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor vannacht.</p>{% endif %}
+  </div>
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
+
+  <h2 class="sectie">Sessieverloop</h2>
+  <div id="live" class="kaartje" data-max="{{ max_hr }}" hidden>
+    <p class="bpm"><b id="bpm">–</b> <small>bpm</small> <small id="zone-nu"></small></p>
+    <svg id="grafiek" class="graf" viewBox="0 0 320 138" role="img" aria-label="Onderdelen en hartslag"></svg>
+  </div>
+  <div id="bewaard-verloop">{% if verloop %}{% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}{% else %}<p class="muted klein">Nog geen verloop vandaag.</p>{% endif %}</div>
 
   <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
   <div class="logtabs" role="group" aria-label="Logboek">
@@ -55,8 +56,9 @@
   <div class="kaart" role="dialog" aria-label="Onderdeel loggen">
     <i class="greep" aria-hidden="true"></i>
     <div class="kop"><span id="paneel-tijden"></span></div>
-    <div id="paneel-lijst">
-      {% for key, naam in blokken %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
+    <p class="kopje">Wat heb je net gedaan?</p>
+    <div id="paneel-lijst" class="keuzes">
+      {% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
     </div>
     <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
   </div>

@@ -884,3 +884,16 @@ body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
 #log section[hidden]{display:none}
 #log textarea[rows="1"]{min-height:38px}
 .knoppen-rij button.wide{font-size:.95rem;white-space:nowrap;padding:0 6px;min-height:50px}.sessiekaart .kopje{margin:0}
+/* grafieken, keuzes en de Data-knop */
+.graf{display:block;width:100%;height:auto}.graf text{fill:var(--muted);font-size:9px}.graf .raster{stroke:var(--line)}
+.graf .hr-lijn{fill:none;stroke:#ff6b81;stroke-width:1.5;stroke-linejoin:round}.graf .staaf{fill:var(--accent)}
+.s-AWAKE{fill:#ff8a65}.s-REM{fill:#5ac8fa}.s-LIGHT{fill:#2f7bff}.s-DEEP{fill:#5e5ce6}
+.graf .band{opacity:.22}.graf .band.open{fill:var(--field)}
+.b0{fill:#8b5cf6;background:#8b5cf6}.b1{fill:#2f7bff;background:#2f7bff}.b2{fill:#20a66a;background:#20a66a}.b3{fill:#e8a33f;background:#e8a33f}.b4{fill:#e8743f;background:#e8743f}.b5{fill:#4fd1c5;background:#4fd1c5}
+.fase-regel{display:flex;justify-content:space-between;gap:10px;margin:8px 0;font-size:.9rem}.fase-regel span{margin-right:auto}.fase-regel b{text-align:right;white-space:pre-line}
+.fase-regel i{width:8px;height:8px;border-radius:50%;align-self:center}
+.keuzes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.keuzes .onderdeel{flex-direction:column;justify-content:center;min-height:64px;margin:0}
+.data-knop{position:fixed;z-index:2;left:12px;right:12px;max-width:420px;margin:0 auto;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}
+main{padding-bottom:130px}html.native .data-knop{bottom:calc(92px + env(safe-area-inset-bottom))}
+html.native main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+body:has(.paneel:not([hidden])) .data-knop,body:has(.fab) .data-knop{right:88px}body:has(.paneel:not([hidden])) .data-knop{display:none}

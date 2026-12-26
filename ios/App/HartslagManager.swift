@@ -150,7 +150,7 @@ final class HartslagManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         var punten: [Any] = []
         var gemiddeld = 0
         if let begin = sessieStart {
-            let vakken = 24
+            let vakken = 120
             let duur = max(nu.timeIntervalSince(begin), Double(vakken))
             var laag = [Int?](repeating: nil, count: vakken)
             var hoog = [Int?](repeating: nil, count: vakken)

@@ -104,6 +104,12 @@ def init(db_path):
             if column not in _columns(conn, "gezondheid_dag"):
                 conn.execute(f"ALTER TABLE gezondheid_dag ADD COLUMN {column} TEXT")
 
+        for table, columns in (("gezondheid_dag", ("stages", "hr")), ("trainingen", ("tijdlijn", "hr"))):
+            for column in columns:
+                if column not in _columns(conn, table):
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+        conn.execute("CREATE TABLE IF NOT EXISTS voorkeuren (gebruiker INTEGER PRIMARY KEY, onderdelen TEXT, max_hr INTEGER)")
+
         old = _columns(conn, "boardsesh_ticks")
         if old and "gebruiker" not in old:
             conn.execute("ALTER TABLE boardsesh_ticks RENAME TO ticks_oud")

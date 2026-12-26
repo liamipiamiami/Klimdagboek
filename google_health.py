@@ -1,6 +1,9 @@
 """Google Health API (alleen lezen): slaap, rusthartslag en HRV van o.a. de Fitbit Air, met OAuth + PKCE."""
 import base64, hashlib, json, os, secrets, sqlite3, threading, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+TZ = ZoneInfo("Europe/Amsterdam")
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -140,6 +143,47 @@ def _clock(interval, which):
     return (moment.astimezone(timezone.utc) + timedelta(seconds=offset)).strftime("%H:%M")
 
 
+def _epoch(text):
+    return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp())
+
+
+def _minutes(access, start, end):
+    """Hartslag als gemiddelde per minuut: [[epoch, bpm], ...]."""
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    vakken = {}
+    for p in _points(access, "heart-rate", f'heart_rate.sample_time.physical_time >= "{iso(start)}" AND '
+                                           f'heart_rate.sample_time.physical_time < "{iso(end)}"', 10000):
+        v = p.get("heartRate", {})
+        if v.get("beatsPerMinute") and v.get("sampleTime", {}).get("physicalTime"):
+            vakken.setdefault(_epoch(v["sampleTime"]["physicalTime"]) // 60 * 60, []).append(int(v["beatsPerMinute"]))
+    return [[t, round(sum(x) / len(x))] for t, x in sorted(vakken.items())]
+
+
+def _fill_heart(db_path, user, access):
+    """Hartslag bij de nachten en sessies van de laatste week; mislukt dit, dan blijft de rest staan."""
+    since = (datetime.now(TZ) - timedelta(days=7)).date().isoformat()
+    conn = sqlite3.connect(db_path, timeout=10)
+    try:
+        for dag, stages in conn.execute("SELECT dag, stages FROM gezondheid_dag WHERE gebruiker=? AND dag>=? AND stages IS NOT NULL", (user, since)).fetchall():
+            s = json.loads(stages)
+            if s:
+                hr = _minutes(access, s[0][0], s[-1][1])
+                with conn:
+                    conn.execute("UPDATE gezondheid_dag SET hr=? WHERE gebruiker=? AND dag=?", (json.dumps(hr), user, dag))
+        for entry, dag, van, tot in conn.execute("SELECT id, datum, start_tijd, eind_tijd FROM trainingen WHERE gebruiker=? AND datum>=? "
+                                                 "AND start_tijd IS NOT NULL AND eind_tijd IS NOT NULL", (user, since)).fetchall():
+            start = datetime.fromisoformat(f"{dag}T{van}").replace(tzinfo=TZ).timestamp()
+            end = datetime.fromisoformat(f"{dag}T{tot}").replace(tzinfo=TZ).timestamp()
+            hr = _minutes(access, start, end if end > start else end + 86400)
+            if hr:
+                with conn:
+                    conn.execute("UPDATE trainingen SET hr=? WHERE id=?", (json.dumps(hr), entry))
+    except (HealthError, KeyError, TypeError, ValueError):
+        pass
+    finally:
+        conn.close()
+
+
 def fill_sleep(conn, user):
     """Gemeten slaap automatisch in de trainingen van die dag zetten; zonder meting blijft de invoer staan."""
     match = "FROM gezondheid_dag d WHERE d.gebruiker=trainingen.gebruiker AND d.dag=trainingen.datum AND d.slaap_min>0"
@@ -171,10 +215,13 @@ def parse(rest, hrv, sleep):
         stages = {s.get("type"): int(s.get("minutes") or 0) for s in summary.get("stagesSummary", [])}
         day.update(slaap_min=asleep, slaap_van=_clock(v["interval"], "start"), slaap_tot=_clock(v["interval"], "end"), bed_min=int(summary.get("minutesInSleepPeriod") or 0) or None,
                    licht=stages.get("LIGHT"), diep=stages.get("DEEP"), rem=stages.get("REM"))
+        blocks = sorted([_epoch(s["startTime"]), _epoch(s["endTime"]), s.get("type")]
+                        for s in v.get("stages", []) if s.get("startTime") and s.get("endTime"))
+        day["stages"] = json.dumps(blocks) if blocks else None
     return days
 
 
-COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem", "slaap_van", "slaap_tot")
+COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem", "slaap_van", "slaap_tot", "stages")
 
 
 def _state(db_path, user, error):
@@ -206,6 +253,7 @@ def sync(db_path, user):
                 [(user, day, *(values.get(c) for c in COLUMNS)) for day, values in days.items()])
             fill_sleep(conn, user)
         conn.close()
+        _fill_heart(db_path, user, access)
         _state(db_path, user, None)
         return f"Bijgewerkt: {len(days)} dagen."
 

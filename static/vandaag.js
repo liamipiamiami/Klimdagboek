@@ -18,71 +18,43 @@
     return el;
   };
 
+  const max = Number($('#live').dataset.max) || 190;
+  const zone = v => [.5, .6, .7, .8, .9].filter(z => v >= z * max).length;
+  // de vakken van de app omgezet naar [tijd, bpm]
+  const metingen = run => (data.punten || []).flatMap((p, i, all) =>
+    p ? [[Math.round(run.start + (i + .5) / all.length * (Date.now() - run.start)), Math.round((p[0] + p[1]) / 2)]] : []);
+  window.kdMetingen = run => metingen(run).map(m => m.join(':')).join(',');
+
   const chart = run => {
-    const root = $('#grafiek');
-    const punten = data.punten || [];
-    const vol = punten.filter(Boolean);
-    const low = vol.length ? Math.floor((Math.min(...vol.map(p => p[0])) - 5) / 10) * 10 : 60;
-    const high = vol.length ? Math.ceil((Math.max(...vol.map(p => p[1])) + 5) / 10) * 10 : 180;
-    const y = v => 96 - (v - low) / (high - low || 1) * 88;
-    const x = i => i * 268 / Math.max(1, punten.length - 1);
-    const nodes = [];
-    const line = (v, cls, label) => {
-      nodes.push(svg('line', { x1: 0, x2: 268, y1: y(v), y2: y(v), class: cls }));
-      nodes.push(svg('text', { x: 300, y: y(v) + 3, class: cls, 'text-anchor': 'end' }, String(Math.round(v))));
-    };
-    [low, high].forEach(v => line(v, 'raster'));
-    // vloeiende lijn; bij een gat in de meting begint een nieuw stuk
-    const stukken = [[]];
-    punten.forEach((p, i) => p ? stukken[stukken.length - 1].push([x(i), y((p[0] + p[1]) / 2)]) : stukken.push([]));
-    stukken.filter(s => s.length).forEach(s => {
-      let d = `M${s[0]}`;
-      for (let i = 1; i < s.length; i++) {
-        const m = (s[i - 1][0] + s[i][0]) / 2;
-        d += `C${m},${s[i - 1][1]} ${m},${s[i][1]} ${s[i]}`;
-      }
-      nodes.push(svg('path', { d: `${d}L${s[s.length - 1][0]},96L${s[0][0]},96Z`, class: 'vlak' }));
-      nodes.push(svg('path', { d, class: 'lijn' }));
+    const total = Math.max(60000, Date.now() - run.start), x = t => (t - run.start) / total * 292;
+    const hr = metingen(run), nodes = [];
+    let vorige = run.start;
+    [...(run.marks || []), ['', Date.now()]].forEach(([key, t], i) => {
+      nodes.push(svg('rect', { x: x(vorige), y: 4, width: Math.max(0, x(t) - x(vorige)), height: 112, class: key ? `band b${i % 6}` : 'band open' }));
+      if (key) nodes.push(svg('text', { x: x(vorige) + 3, y: 14 }, namen[key] || key));
+      vorige = t;
     });
-    const eind = stukken.flat().pop();
-    if (eind) nodes.push(svg('circle', { cx: eind[0], cy: eind[1], r: 4, class: 'nu-punt' }));
-    if (vol.length && data.gemiddeld) line(data.gemiddeld, 'gemiddelde');
-    const total = Math.max(1, Date.now() - run.start);
-    nodes.push(svg('text', { x: 0, y: 116 }, '0:00'));
-    nodes.push(svg('text', { x: 268, y: 116, 'text-anchor': 'end' }, `${Math.floor(total / 60000)}:${String(Math.floor(total / 1000) % 60).padStart(2, '0')}`));
-    root.replaceChildren(...nodes);
+    if (hr.length) {
+      const low = Math.min(...hr.map(m => m[1])) - 5, high = Math.max(...hr.map(m => m[1])) + 5;
+      const y = v => 20 + (high - v) / (high - low) * 96;
+      nodes.push(svg('path', { class: 'hr-lijn', d: hr.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t)},${y(v)}`).join('') }));
+      nodes.push(svg('text', { x: 320, y: 28, 'text-anchor': 'end' }, String(high)), svg('text', { x: 320, y: 116, 'text-anchor': 'end' }, String(low)));
+    }
+    nodes.push(svg('text', { x: 0, y: 132 }, '0:00'), svg('text', { x: 292, y: 132, 'text-anchor': 'end' }, `${Math.floor(total / 60000)} min`));
+    $('#grafiek').replaceChildren(...nodes);
   };
 
   const draw = () => {
     const run = read();
     $('#live').hidden = !run;
+    $('#bewaard-verloop').hidden = !!run;
     if (run) chart(run);
     $('#sessie-status').textContent = run ? 'Sessie bezig' : 'Klaar om te starten';
     $('#verstreken').hidden = !run;
     const mark = run?.marks?.[run.marks.length - 1];
     $('#onderdeel-nu').textContent = mark ? namen[mark[0]] || mark[0] : '';
-    $('#live-badge').hidden = !data.bpm;
     $('#bpm').textContent = data.bpm || '–';
-    $('#band').hidden = !bridge;
-    if (!bridge) return;
-    const teksten = { uit: 'Geen hartslagband gekozen.', zoeken: 'Zoeken… zet in Google Health "Hartslag delen" aan.',
-      verbinden: 'Verbinden…', verbonden: `${data.naam || 'Band'} verbonden${!run && data.bpm ? ` · ${data.bpm} bpm` : ''}`,
-      geenbluetooth: 'Zet Bluetooth aan en geef de app toestemming.' };
-    $('#band-status').textContent = teksten[data.status] || '';
-    $('#band-knop').textContent = data.status === 'uit' || data.status === 'geenbluetooth' ? 'Fitbit Air verbinden'
-      : data.status === 'zoeken' ? 'Stop zoeken' : 'Ontkoppel';
-    const lijst = data.status === 'zoeken' ? data.apparaten || [] : [];
-    const sig = JSON.stringify(lijst);
-    if ($('#band-lijst').dataset.sig === sig) return;
-    $('#band-lijst').dataset.sig = sig;
-    $('#band-lijst').replaceChildren(...lijst.map(a => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'onderdeel';
-      b.textContent = a.naam;
-      b.addEventListener('click', () => send('kies', { id: a.id }));
-      return b;
-    }));
+    $('#zone-nu').textContent = data.bpm ? (zone(data.bpm) ? `zone ${zone(data.bpm)}` : 'rust') : '';
   };
 
   const tabs = document.querySelectorAll('.logtabs button');
@@ -94,9 +66,6 @@
   kies('1');
 
   window.kdHartslag = d => { data = d; draw(); };
-  $('#band-knop').addEventListener('click', () => {
-    send(data.status === 'uit' || data.status === 'geenbluetooth' ? 'zoek' : data.status === 'zoeken' ? 'stop' : 'wis');
-  });
   let start;
   const tick = () => {
     const now = read()?.start || 0;

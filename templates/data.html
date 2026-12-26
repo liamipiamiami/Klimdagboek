@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="ai">
+  <div class="top"><a href="{{ url_for('today_page') }}">&lsaquo; Vandaag</a><h2>Data</h2><span></span></div>
+  {% if fout %}<p class="group text error">{{ fout }}</p>{% endif %}
+  {% if regels %}<div class="group text"><p><b>Opgeslagen bij vandaag</b></p>{% for r in regels %}<p>{{ r }}</p>{% endfor %}</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div class="group"><textarea name="tekst" rows="7" required maxlength="4000" aria-label="Vertel over je sessie" placeholder="Vertel iets: slaap, herstel, eten, cafeïne, gevoel, workouts, boulders…">{{ tekst }}</textarea></div>
+    <button class="wide">Verdeel met AI</button>
+  </form>
+</div>
+{% endblock %}

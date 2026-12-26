@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "iconen.html" import icon %}
+{% block scripts %}<script src="{{ asset('band.js') }}" defer></script>{% endblock %}
 {% block body %}
 <div class="ai set">
   <div class="top">
@@ -25,6 +26,11 @@
   <div class="group list">
     <a class="item" href="{{ url_for('links') }}"><i class="badge">{{ icon('link') }}</i><span>Boardsesh</span><em>{{ 'Verbonden' if boardsesh_on else 'Niet verbonden' }}</em></a>
     <a class="item" href="{{ url_for('health_link') }}"><i class="badge">{{ icon('link') }}</i><span>Google Health (Fitbit Air)</span><em></em></a>
+  </div>
+  <div id="band" class="band" hidden>
+    <p id="band-status" class="muted"></p>
+    <div id="band-lijst"></div>
+    <button type="button" id="band-knop" class="wide">Fitbit Air verbinden</button>
   </div>
 
   <h3 class="label">Gegevens</h3>

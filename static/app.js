@@ -324,6 +324,7 @@ if ($('#sessie')) {
     const body = new FormData();
     body.set('csrf', document.querySelector('meta[name=kd-csrf]').content);
     body.set('start', o.start); body.set('eind', o.end); body.set('blokken', o.blokken || '');
+    body.set('tijdlijn', o.tijdlijn || ''); body.set('hr', o.hr || '');
     try {
       const res = await fetch(`/sessie/${o.concept}/klaar`, { method: 'POST', body });
       if (!res.ok || res.redirected) throw 0;
@@ -346,7 +347,6 @@ if ($('#sessie')) {
       panel.querySelectorAll('.onderdeel').forEach(row => {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);
-        row.disabled = !!m;
         row.querySelector('small').textContent = m ? `${Math.max(1, Math.round(m))} min` : '';
       });
     }
@@ -382,12 +382,13 @@ if ($('#sessie')) {
   card.addEventListener('touchcancel', release);
   panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
   $('#sessie-stop').addEventListener('click', () => stop());
-  // een keuze is definitief; het venster blijft open
+  // kies wat je net deed; het venster sluit
   $('#paneel-lijst').addEventListener('click', e => {
     const row = e.target.closest('.onderdeel'), run = read(KEY);
-    if (!row || !run || row.disabled) return;
+    if (!row || !run) return;
     run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
     try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
+    panel.hidden = true;
     draw();
   });
   const stop = async () => {
@@ -405,7 +406,8 @@ if ($('#sessie')) {
       return;
     }
     const blokken = Object.entries(totals(run)).map(([k, m]) => `${k}:${Math.max(1, Math.round(m))}`).join(',');
-    const saved = { start: run.start, end, blokken, concept: run.id };
+    const tijdlijn = (run.marks || []).map(([k, t], i) => `${k}:${i ? run.marks[i - 1][1] : run.start}:${t}`).join(',');
+    const saved = { start: run.start, end, blokken, tijdlijn, hr: window.kdMetingen?.(run) || '', concept: run.id };
     try { localStorage.removeItem(KEY); if (run.id > 0) localStorage.setItem(OPEN, JSON.stringify(saved)); } catch {}
     if (run.id > 0) return finish(saved);
     draw();

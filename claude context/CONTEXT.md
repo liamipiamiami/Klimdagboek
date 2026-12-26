@@ -79,3 +79,15 @@ niet opnieuw toevoegen. Dit bestand bij elke wijziging bijwerken.
 - Slaapscore is een eigen schatting (`sleep_score` in `app.py`): de Google Health API geeft die van Fitbit niet.
   Duur 50, diep+REM 25, efficiëntie 25.
 - Niet getest op een iPhone.
+
+## Timer, grafieken en Data-knop (2026-12-26, branch fitbit_support)
+Wensen eigenaar: timerkaart alleen de timer; (ont)koppelen van de band bij Account naast Google Health; slaapverdeling zoals
+Apple Gezondheid met hartslag erover; Gezondheid met Gemiddeld (grafieken) en Vandaag (alle data); grote Data-knop op elke
+pagina; Log onderdeel als meerkeuze, keuzes in instellingen; sessieverloop met onderdelen, hartslag en zones.
+- `grafieken.py`: server-side SVG (hypnogram, sessie, staven). Live sessiegrafiek in `static/vandaag.js`.
+- `static/band.js` op Account: hartslagband koppelen/ontkoppelen (alleen in de app).
+- `/data` (`invoer.py`, `templates/data.html`): AI verdeelt vrije tekst over de training van vandaag en vult tekst aan.
+- Tabel `voorkeuren` (onderdelen, max_hr); Instellingen → Uiterlijk → Training. Zones: 50/60/70/80/90% van max (standaard 190).
+- Nieuwe kolommen: `gezondheid_dag.stages/hr`, `trainingen.tijdlijn/hr`. Google Health `heart-rate` en slaapfasen,
+  hartslag voor de laatste 7 dagen. `HartslagManager` stuurt 120 vakken (nieuwe app-build nodig).
+- Niet getest op een iPhone, met een echte Fitbit Air, Google-account of AI-sleutel.

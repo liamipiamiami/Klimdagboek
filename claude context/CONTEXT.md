@@ -257,3 +257,9 @@ Wens eigenaar: alle Liquid Glass-vormgeving van de uitklapbediening Log onderdee
 - app.py: day_page berekent per dag de baseline over de 30 voorafgaande kalenderdagen (de huidige nacht telt niet mee) en geeft de delta's door.
 - Vandaag toont onder Slaap, Rusthartslag en HRV de procentuele stijging/daling; ontbrekende meting of baseline geeft een streepje. Kleurregels zijn gelijk aan Gezondheid: meer slaap/hogere HRV groen, lagere rusthartslag groen; omgekeerd rood.
 - Niet getest op iPhone; tests/build nog uitvoeren.
+
+ 
+## Coach-/logdataknop alleen op Vandaag, agenda en Gezondheid (2026-12-26, branch fitbit_support)
+Wens eigenaar: de Vraag Coach / Log Data-knop uitsluitend tonen op Vandaag, de agenda en Gezondheid.
+- `templates/base.html`: de globale knop wordt alleen gerenderd voor endpoints `today_page`, `index` (agendaweergave zonder dagdetail) en `health_page`. De knop krijgt op deze drie schermen de Coach-actie en is op alle andere pagina's volledig afwezig.
+- Dagdetailweergaven via een datumparameter op de agenda vallen buiten de agendaweergave en tonen de knop niet.

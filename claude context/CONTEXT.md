@@ -109,3 +109,12 @@ Wens eigenaar: AI-knop (Data-knop) netjes rechts in het midden, vierkanter, in d
 - Dicht rechts midden; open onderaan als tekstvak. Hoekradius 8. Zelfde gedrag in de browser (`style.css`).
 - `native.js` stuurt `--accent` mee in het `ui`-bericht; `WebView.swift` zet `DataStand.kleur`.
 - Server moet bijgewerkt zijn én de nieuwe app-build geïnstalleerd.
+
+## Live Activity met hartslaggrafiek (2026-12-26, branch fitbit_support)
+Wens eigenaar: live activiteit echt clean: hartslaggrafiek, daaronder de lopende tijd, daaronder in kleuren de tijd per onderdeel.
+- `TimerLiveActivity.swift`: `SessieInhoud` (`HartGrafiek`, klok, `Verdeling`), ook in het uitgeklapte Dynamic Island.
+- De gekleurde vakjes zijn tegelijk de logknoppen (iOS 17+), zodat loggen vanaf het vergrendelscherm blijft werken.
+- `HartslagManager.verloop(vanaf:)` geeft 40 gemiddelden; `ContentState.verloop` wordt hooguit elke 5 s bijgewerkt.
+  Metingen staan alleen in het geheugen: na herstart van de app begint de grafiek opnieuw.
+- Hoogte is krap (max. 160 pt): niets toevoegen zonder iets weg te halen.
+- Niet op een iPhone getest.

@@ -23,6 +23,7 @@ final class LiveActivityManager {
         bpmGemeld = Date()
         var state = activity.content.state
         state.hartslag = nieuw
+        state.verloop = HartslagManager.shared.verloop(vanaf: state.start)
         Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
     }
 
@@ -91,6 +92,7 @@ final class LiveActivityManager {
         let bestaand = huidige(kind)
         if kind == "sessie" {
             state.hartslag = bpm
+            state.verloop = HartslagManager.shared.verloop(vanaf: state.start)
             state.pagina = bestaand?.content.state.pagina
             state.sinds = (body["sinds"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
             state.keuzes = (body["keuzes"] as? [[String: Any]])?.compactMap { k in

@@ -135,6 +135,21 @@ final class HartslagManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         stuur(altijd: false)
     }
 
+    /// Gemiddelde hartslag in 40 gelijke stukjes sinds `begin` (0 = geen meting), klein genoeg voor de Live Activity.
+    func verloop(vanaf begin: Date) -> [Int] {
+        let vakken = 40
+        let duur = max(Date().timeIntervalSince(begin), 60)
+        var som = [Int](repeating: 0, count: vakken)
+        var aantal = [Int](repeating: 0, count: vakken)
+        for m in metingen where m.tijd >= begin {
+            let i = min(vakken - 1, Int(m.tijd.timeIntervalSince(begin) / duur * Double(vakken)))
+            som[i] += m.bpm
+            aantal[i] += 1
+        }
+        if aantal.allSatisfy({ $0 == 0 }) { return [] }
+        return (0..<vakken).map { aantal[$0] > 0 ? som[$0] / aantal[$0] : 0 }
+    }
+
     private var status: String {
         if let state = central?.state, state == .poweredOff || state == .unauthorized || state == .unsupported {
             return "geenbluetooth"

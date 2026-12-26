@@ -20,6 +20,8 @@ struct TimerAttributes: ActivityAttributes {
         var keuzes: [Keuze]? = nil
         var pagina: Int? = nil
         var sinds: Date? = nil
+        /// Sessie: gemiddelde hartslag per stukje van de sessie voor de grafiek (0 = geen meting)
+        var verloop: [Int]? = nil
     }
 
     public struct Keuze: Codable, Hashable {

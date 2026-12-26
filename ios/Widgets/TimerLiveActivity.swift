@@ -50,38 +50,6 @@ private struct KlokTekst: View {
     }
 }
 
-/// De regel met minuten per onderdeel ("Warm-up 20 min · Comp 15 min") als nette rijtjes van twee, zodat alles leesbaar blijft.
-private struct OnderdeelRegels: View {
-    let tekst: String
-    var maxRijen = 3
-
-    private var delen: [String] {
-        tekst.components(separatedBy: " · ").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
-    var body: some View {
-        let d = delen
-        let zichtbaar = Array(d.suffix(maxRijen * 2))  // de nieuwste onderdelen
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(stride(from: 0, to: zichtbaar.count, by: 2)), id: \.self) { i in
-                HStack(spacing: 10) {
-                    cel(zichtbaar[i])
-                    if i + 1 < zichtbaar.count { cel(zichtbaar[i + 1]) } else { Spacer(minLength: 0) }
-                }
-            }
-        }
-    }
-
-    private func cel(_ t: String) -> some View {
-        Text(t)
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(.white.opacity(0.85))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 private struct Hart: View {
     let bpm: Int?
 
@@ -96,11 +64,88 @@ private struct Hart: View {
     }
 }
 
-/// Zes vakken: tik wat je net deed. Bij meer keuzes bladert "Meer" verder.
-@available(iOS 17.0, *)
-private struct LogKnoppen: View {
+/// Hartslag sinds de start van de sessie, met hoogste en laagste waarde rechts.
+private struct HartGrafiek: View {
+    let punten: [Int]
+    private let kleur = Color(red: 1, green: 0.42, blue: 0.5)
+
+    var body: some View {
+        let gemeten = punten.filter { $0 > 0 }
+        if let laag = gemeten.min(), let hoog = gemeten.max() {
+            HStack(spacing: 6) {
+                GeometryReader { geo in
+                    let delen = stukken(geo.size, laag: laag - 5, hoog: hoog + 5)
+                    ZStack {
+                        ForEach(delen.indices, id: \.self) { i in
+                            vlak(delen[i], onder: geo.size.height).fill(kleur.opacity(0.18))
+                            lijn(delen[i]).stroke(kleur, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        }
+                        if let laatste = delen.last?.last {
+                            Circle().fill(kleur).frame(width: 5, height: 5).position(laatste)
+                        }
+                    }
+                }
+                VStack(alignment: .trailing) {
+                    Text("\(hoog)")
+                    Spacer(minLength: 0)
+                    Text("\(laag)")
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+                .monospacedDigit()
+                .frame(width: 22, alignment: .trailing)
+            }
+        } else {
+            Text("Nog geen hartslag")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// Aaneengesloten stukken lijn; een gat van meer dan drie vakken breekt de lijn.
+    private func stukken(_ maat: CGSize, laag: Int, hoog: Int) -> [[CGPoint]] {
+        var delen: [[CGPoint]] = []
+        var vorige: Int?
+        for (i, bpm) in punten.enumerated() where bpm > 0 {
+            let punt = CGPoint(x: maat.width * CGFloat(i) / CGFloat(max(1, punten.count - 1)),
+                               y: maat.height * CGFloat(hoog - bpm) / CGFloat(max(1, hoog - laag)))
+            if let v = vorige, i - v <= 4 {
+                delen[delen.count - 1].append(punt)
+            } else {
+                delen.append([punt])
+            }
+            vorige = i
+        }
+        return delen
+    }
+
+    private func lijn(_ punten: [CGPoint]) -> Path {
+        Path { p in p.addLines(punten) }
+    }
+
+    private func vlak(_ punten: [CGPoint], onder: CGFloat) -> Path {
+        Path { p in
+            guard let eerste = punten.first, let laatste = punten.last else { return }
+            p.move(to: CGPoint(x: eerste.x, y: onder))
+            for punt in punten { p.addLine(to: punt) }
+            p.addLine(to: CGPoint(x: laatste.x, y: onder))
+            p.closeSubpath()
+        }
+    }
+}
+
+/// Tijd per onderdeel: een gekleurde balk met daaronder per onderdeel een vakje in dezelfde kleur.
+/// Op iOS 17+ is een vakje ook de logknop; bij meer dan zes keuzes bladert "Meer" verder.
+private struct Verdeling: View {
     let keuzes: [TimerAttributes.Keuze]
     let pagina: Int
+
+    private static let kleuren: [Color] = [.blue, .orange, .green, .purple, .yellow, .teal, .pink, .mint, .red, .indigo]
+
+    private func kleur(_ sleutel: String) -> Color {
+        Self.kleuren[(keuzes.firstIndex { $0.sleutel == sleutel } ?? 0) % Self.kleuren.count]
+    }
 
     private var zichtbaar: [TimerAttributes.Keuze] {
         if keuzes.count <= 6 { return keuzes }
@@ -109,19 +154,83 @@ private struct LogKnoppen: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-            ForEach(zichtbaar, id: \.sleutel) { keuze in
-                Button(intent: LogOnderdeelIntent(sleutel: keuze.sleutel)) {
-                    Text(keuze.minuten > 0 ? "\(keuze.naam) \(keuze.minuten)′" : keuze.naam)
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(keuze.minuten > 0 ? Color.green.opacity(0.35) : Color.white.opacity(0.14),
-                                    in: RoundedRectangle(cornerRadius: 10))
+        VStack(spacing: 5) {
+            balk.frame(height: 5).clipShape(Capsule())
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 3), spacing: 4) {
+                ForEach(zichtbaar, id: \.sleutel) { keuze in
+                    if #available(iOS 17.0, *) {
+                        Button(intent: LogOnderdeelIntent(sleutel: keuze.sleutel)) { vak(keuze) }
+                            .buttonStyle(.plain)
+                    } else {
+                        vak(keuze)
+                    }
                 }
-                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var balk: some View {
+        let gelogd = keuzes.filter { $0.minuten > 0 }
+        let totaal = CGFloat(gelogd.reduce(0) { $0 + $1.minuten })
+        return GeometryReader { geo in
+            HStack(spacing: 0) {
+                if gelogd.isEmpty {
+                    Color.white.opacity(0.14)
+                }
+                ForEach(gelogd, id: \.sleutel) { keuze in
+                    kleur(keuze.sleutel).frame(width: geo.size.width * CGFloat(keuze.minuten) / totaal)
+                }
+            }
+        }
+    }
+
+    private func vak(_ keuze: TimerAttributes.Keuze) -> some View {
+        HStack(spacing: 4) {
+            if keuze.sleutel != "_meer" {
+                Circle().fill(kleur(keuze.sleutel)).frame(width: 7, height: 7)
+            }
+            Text(keuze.naam).lineLimit(1).minimumScaleFactor(0.7)
+            if keuze.minuten > 0 {
+                Text("\(keuze.minuten)′").monospacedDigit().foregroundStyle(kleur(keuze.sleutel)).fixedSize()
+            }
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 5)
+        .frame(maxWidth: .infinity, minHeight: 22)
+        .background(keuze.minuten > 0 ? kleur(keuze.sleutel).opacity(0.22) : Color.white.opacity(0.1),
+                    in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// De sessie: hartslaggrafiek, daaronder de lopende tijd, daaronder de tijd per onderdeel.
+/// Alle maten zijn vast, zodat het binnen de 160 pt van een Live Activity past.
+private struct SessieInhoud: View {
+    let state: TimerAttributes.ContentState
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HartGrafiek(punten: state.verloop ?? [])
+                .frame(height: 36)
+            ZStack {
+                HStack {
+                    Text(state.titel)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                    Spacer()
+                    Hart(bpm: state.hartslag)
+                }
+                KlokTekst(state: state)
+                    .font(.system(size: 28, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 130)
+            }
+            .frame(height: 30)
+            if let keuzes = state.keuzes, !keuzes.isEmpty {
+                Verdeling(keuzes: keuzes, pagina: state.pagina ?? 0)
             }
         }
     }
@@ -131,6 +240,22 @@ private struct VergrendeldScherm: View {
     let state: TimerAttributes.ContentState
 
     var body: some View {
+        Group {
+            if state.fase == "sessie" {
+                SessieInhoud(state: state)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+            } else {
+                timer
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+            }
+        }
+        .activityBackgroundTint(Color.black.opacity(0.75))
+        .activitySystemActionForegroundColor(.white)
+    }
+
+    private var timer: some View {
         VStack(alignment: .leading, spacing: 10) {
             // bovenste rij: icoon en titel links, klok rechts; de klok krimpt liever dan dat hij afbreekt (0:00:00 past op een iPhone 13 mini)
             HStack(spacing: 8) {
@@ -150,33 +275,16 @@ private struct VergrendeldScherm: View {
                     .minimumScaleFactor(0.6)
                     .multilineTextAlignment(.trailing)
             }
-            if #available(iOS 17.0, *), state.fase == "sessie", let keuzes = state.keuzes, !keuzes.isEmpty {
-                LogKnoppen(keuzes: keuzes, pagina: state.pagina ?? 0)
-            } else if state.fase == "sessie" {
-                if state.ondertitel.contains(" min") {
-                    OnderdeelRegels(tekst: state.ondertitel)
-                } else {
-                    Text(state.ondertitel)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .lineLimit(1)
-                }
-            } else {
-                Text(state.ondertitel)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(2)
-            }
+            Text(state.ondertitel)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+                .lineLimit(2)
             if state.modus == "af" && !state.gepauzeerd {
                 ProgressView(timerInterval: state.start...max(state.start.addingTimeInterval(1), state.einde),
                              countsDown: state.fase == "rust")
                     .tint(Look.kleur(state.fase))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .activityBackgroundTint(Color.black.opacity(0.75))
-        .activitySystemActionForegroundColor(.white)
     }
 }
 
@@ -187,29 +295,33 @@ struct TimerLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: Look.icoon(context.state.fase))
-                        .font(.title2)
-                        .foregroundStyle(Look.kleur(context.state.fase))
+                    if context.state.fase != "sessie" {
+                        Image(systemName: Look.icoon(context.state.fase))
+                            .font(.title2)
+                            .foregroundStyle(Look.kleur(context.state.fase))
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    KlokTekst(state: context.state)
-                        .font(.system(size: 24, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Look.kleur(context.state.fase))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(minWidth: 84, alignment: .trailing)
+                    if context.state.fase != "sessie" {
+                        KlokTekst(state: context.state)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Look.kleur(context.state.fase))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(minWidth: 84, alignment: .trailing)
+                    }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    HStack(spacing: 8) {
-                        Text(context.state.titel).font(.headline).lineLimit(1)
-                        Hart(bpm: context.state.hartslag)
+                    if context.state.fase != "sessie" {
+                        HStack(spacing: 8) {
+                            Text(context.state.titel).font(.headline).lineLimit(1)
+                            Hart(bpm: context.state.hartslag)
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if #available(iOS 17.0, *), context.state.fase == "sessie", let keuzes = context.state.keuzes, !keuzes.isEmpty {
-                        LogKnoppen(keuzes: keuzes, pagina: context.state.pagina ?? 0)
-                    } else if context.state.fase == "sessie" && context.state.ondertitel.contains(" min") {
-                        OnderdeelRegels(tekst: context.state.ondertitel, maxRijen: 2)
+                    if context.state.fase == "sessie" {
+                        SessieInhoud(state: context.state)
                     } else {
                         Text(context.state.ondertitel)
                             .font(.system(size: 14, weight: .medium))

@@ -272,6 +272,6 @@ Wens eigenaar: de knop alleen op de AI-pagina; breedte gelijk aan de menubalk; t
 - `static/app.js`: `window.kdCoachVraag(tekst)` stuurt tekst via dezelfde bestaande `/ai/vraag`-chatfunctie, inclusief gesprekshistorie, gekozen modus en provider.
 - `static/native.js`: native knop wordt alleen op `/ai` geactiveerd; AI-pagina-status gaat expliciet naar de app.
 - `ios/App/DataKnop.swift` en `ios/App/WebView.swift`: op de AI-pagina vult de knop de breedte van de menubalk (maximaal 420 pt, 24 pt marge), opent een native invoerveld en verstuurt naar de AI-chat. Andere pagina's krijgen deze knop niet.
-- Browserweergave gebruikt dezelfde brede knop boven de menubalk; tik opent het invoerveld, Enter of de knop verstuurt naar dezelfde AI-chat. De oude AI-composer is verwijderd.
+- Browserweergave gebruikt dezelfde brede knop boven de menubalk; het verborgen invoerveld neemt geen breedte in als de knop dicht is. Tik opent het invoerveld, Enter of de knop verstuurt naar dezelfde AI-chat. De oude AI-composer is verwijderd.
 - De bestaande chatfunctie accepteert nu ook tekst rechtstreeks vanuit het native invoerveld; de verborgen verzendknop blokkeert die route niet.
 - De push van `ios/App/**` triggert `.github/workflows/iphone-app.yml`; die bouwt de IPA en vervangt het bestand in release `iphone-fitbit`. Buildresultaat moet nog worden gecontroleerd; geen Xcode-build lokaal beschikbaar.

@@ -1019,6 +1019,7 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 
 /* AI-pagina: één brede invoerknop, gelijk aan de breedte van de menubalk. */
 body:has(#coach) .data-knop{left:24px;right:24px;width:auto;max-width:420px;margin:0 auto;bottom:calc(76px + env(safe-area-inset-bottom))}
+body:has(#coach) .data-knop:not(.open) input{display:none}
 body:has(#coach) .data-knop button{flex:1;width:auto}
 body:has(#coach) .data-knop span{max-width:100px;opacity:1;margin-left:8px}
 body:has(#coach) .data-knop.open{left:24px;right:24px;width:auto;max-width:420px}

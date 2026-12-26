@@ -136,11 +136,9 @@ private struct HartGrafiek: View {
 }
 
 /// Tijd per onderdeel: een balk (grijs = nog niet gelogd) met daaronder alleen de gedane onderdelen.
-/// Op iOS 17+ opent de plus alle keuzes; bij meer dan vijf bladert "Meer" verder.
+/// Alleen lezen: loggen gebeurt in de app.
 private struct Verdeling: View {
     let keuzes: [TimerAttributes.Keuze]
-    let pagina: Int
-    let kiezen: Bool
     let start: Date
 
     private static let kleuren: [Color] = [.blue, .orange, .green, .purple, .yellow, .teal, .pink, .mint, .red, .indigo]
@@ -157,28 +155,11 @@ private struct Verdeling: View {
         return gedaan.filter { top.contains($0.sleutel) }
     }
 
-    private var zichtbaar: [TimerAttributes.Keuze] {
-        guard #available(iOS 17.0, *) else { return langste }
-        if !kiezen { return langste + [.init(sleutel: "_plus", naam: "Loggen", minuten: 0)] }
-        let sluit = TimerAttributes.Keuze(sleutel: "_plus", naam: "Sluiten", minuten: 0)
-        if keuzes.count <= 5 { return keuzes + [sluit] }
-        let begin = (pagina % ((keuzes.count + 3) / 4)) * 4
-        return Array(keuzes[begin..<min(begin + 4, keuzes.count)])
-            + [.init(sleutel: "_meer", naam: "Meer…", minuten: 0), sluit]
-    }
-
     var body: some View {
         VStack(spacing: 5) {
             balk.frame(height: 5).clipShape(Capsule())
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 3), spacing: 4) {
-                ForEach(zichtbaar, id: \.sleutel) { keuze in
-                    if #available(iOS 17.0, *) {
-                        Button(intent: LogOnderdeelIntent(sleutel: keuze.sleutel)) { vak(keuze) }
-                            .buttonStyle(.plain)
-                    } else {
-                        vak(keuze)
-                    }
-                }
+                ForEach(langste, id: \.sleutel) { vak($0) }
             }
         }
     }
@@ -201,29 +182,16 @@ private struct Verdeling: View {
     }
 
     private func vak(_ keuze: TimerAttributes.Keuze) -> some View {
-        let gewoon = !keuze.sleutel.hasPrefix("_")
-        let klaar = keuze.minuten > 0
-        return HStack(spacing: 4) {
-            if gewoon {
-                Circle().fill(klaar ? kleur(keuze.sleutel) : Color.gray).frame(width: 7, height: 7)
-            } else if keuze.sleutel == "_plus" {
-                Image(systemName: kiezen ? "xmark" : "plus")
-            }
-            if keuze.sleutel != "_plus" {
-                Text(keuze.naam).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            if klaar {
-                Text("\(keuze.minuten)′").monospacedDigit().foregroundStyle(kleur(keuze.sleutel)).fixedSize()
-            }
+        HStack(spacing: 4) {
+            Circle().fill(kleur(keuze.sleutel)).frame(width: 7, height: 7)
+            Text(keuze.naam).lineLimit(1).minimumScaleFactor(0.7)
+            Text("\(keuze.minuten)′").monospacedDigit().foregroundStyle(kleur(keuze.sleutel)).fixedSize()
         }
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.white.opacity(gewoon && !klaar ? 0.6 : 1))
+        .foregroundStyle(.white)
         .padding(.horizontal, 5)
-        .frame(maxWidth: .infinity, minHeight: 22)
-        .background(klaar ? kleur(keuze.sleutel).opacity(0.22) : Color.gray.opacity(0.25),
-                    in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-        .accessibilityLabel(keuze.naam)
+        .frame(maxWidth: .infinity, minHeight: 20)
+        .background(kleur(keuze.sleutel).opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -235,7 +203,7 @@ private struct SessieInhoud: View {
     var body: some View {
         VStack(spacing: 5) {
             HartGrafiek(punten: state.verloop ?? [])
-                .frame(height: 36)
+                .frame(height: 48)
             ZStack {
                 HStack {
                     Text(state.titel)
@@ -254,7 +222,7 @@ private struct SessieInhoud: View {
             }
             .frame(height: 30)
             if let keuzes = state.keuzes, !keuzes.isEmpty {
-                Verdeling(keuzes: keuzes, pagina: state.pagina ?? 0, kiezen: state.kiezen ?? false, start: state.start)
+                Verdeling(keuzes: keuzes, start: state.start)
             }
         }
     }
@@ -268,7 +236,7 @@ private struct VergrendeldScherm: View {
             if state.fase == "sessie" {
                 SessieInhoud(state: state)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 8)
             } else {
                 timer
                     .padding(.horizontal, 16)

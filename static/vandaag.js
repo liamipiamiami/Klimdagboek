@@ -13,6 +13,28 @@
     vink.addEventListener('change', () => { zet(); try { localStorage.setItem(sleutel, vink.checked ? 'aan' : 'uit'); } catch {} });
     zet();
   });
+  // grotere grafieken: schuif door de tijd
+  const klok = t => new Date(t * 1000).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' });
+  document.querySelectorAll('svg[data-graf]').forEach(svg => {
+    const g = JSON.parse(svg.dataset.graf);
+    const lijn = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    lijn.setAttribute('class', 'cursor'); lijn.setAttribute('y1', 4); lijn.setAttribute('y2', g.h);
+    svg.append(lijn);
+    const schuif = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, value: 0, className: 'graf-schuif' });
+    schuif.setAttribute('aria-label', 'Tijd in de grafiek');
+    const uit = Object.assign(document.createElement('p'), { className: 'graf-uit' });
+    const zet = () => {
+      const t = g.van + (g.tot - g.van) * schuif.value / 1000, x = g.x + g.w * schuif.value / 1000;
+      lijn.setAttribute('x1', x); lijn.setAttribute('x2', x);
+      const deel = g.delen.find(([a, b]) => t >= a && t <= b);
+      const dichtst = g.hr.reduce((m, p) => !m || Math.abs(p[0] - t) < Math.abs(m[0] - t) ? p : m, null);
+      const hart = dichtst && Math.abs(dichtst[0] - t) <= 600 && !svg.closest('.zonder-hr') ? `${dichtst[1]} bpm` : '';
+      uit.textContent = [klok(t), deel?.[2], hart].filter(Boolean).join(' · ');
+    };
+    schuif.addEventListener('input', zet);
+    svg.after(schuif, uit);
+    zet();
+  });
   const KEY = 'kd-sessie-' + button?.dataset.user;
   const bridge = window.webkit?.messageHandlers?.kd;
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };

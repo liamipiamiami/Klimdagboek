@@ -1,4 +1,5 @@
 """Server-side SVG-grafieken (CSP staat geen inline scripts of styles toe)."""
+import json
 from datetime import datetime
 from markupsafe import Markup, escape
 
@@ -10,8 +11,9 @@ def zone(bpm, max_hr):
     return sum(bpm >= z * max_hr for z in ZONES)
 
 
-def _svg(h, label, parts):
-    return Markup(f'<svg class="graf" viewBox="0 0 320 {h}" role="img" aria-label="{escape(label)}">{"".join(parts)}</svg>')
+def _svg(h, label, parts, data=None):
+    extra = f'data-graf="{escape(json.dumps(data))}" ' if data else ""
+    return Markup(f'<svg class="graf" {extra}viewBox="0 0 320 {h}" role="img" aria-label="{escape(label)}">{"".join(parts)}</svg>')
 
 
 def _text(x, y, text, anchor="start"):
@@ -40,7 +42,7 @@ def hypnogram(stages, samples, tz):
     if not stages:
         return ""
     start, end = stages[0][0], max(s[1] for s in stages)
-    parts = [_text(0, 20 + row * 32, naam) + f'<line class="raster" x1="0" x2="292" y1="{30 + row * 32}" y2="{30 + row * 32}"/>'
+    parts = [_text(0, 23 + row * 46, naam) + f'<line class="raster" x1="0" x2="292" y1="{36 + row * 46}" y2="{36 + row * 46}"/>'
              for row, naam in FASEN.values()]
     vorige = None
     for a, b, soort in stages:
@@ -49,12 +51,14 @@ def hypnogram(stages, samples, tz):
         row = FASEN[soort][0]
         x, w = 44 + (a - start) / (end - start) * 248, max(1.5, (b - a) / (end - start) * 248)
         if vorige is not None and vorige != row:
-            parts.append(f'<line class="raster" x1="{x:.1f}" x2="{x:.1f}" y1="{17 + vorige * 32}" y2="{17 + row * 32}"/>')
-        parts.append(f'<rect class="s-{soort}" x="{x:.1f}" y="{8 + row * 32}" width="{w:.1f}" height="18" rx="3"/>')
+            parts.append(f'<line class="raster" x1="{x:.1f}" x2="{x:.1f}" y1="{21 + vorige * 46}" y2="{21 + row * 46}"/>')
+        parts.append(f'<rect class="s-{soort}" x="{x:.1f}" y="{8 + row * 46}" width="{w:.1f}" height="26" rx="3"/>')
         vorige = row
-    parts += _hr(samples, start, end, 44, 248, 8, 114)
-    parts += [_text(44, 144, _klok(start, tz)), _text(292, 144, _klok(end, tz), "end")]
-    return _svg(150, "Slaapfasen en hartslag", parts)
+    parts += _hr(samples, start, end, 44, 248, 8, 166)
+    parts += [_text(44, 200, _klok(start, tz)), _text(292, 200, _klok(end, tz), "end")]
+    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": samples,
+            "delen": [[a, b, FASEN[s][1]] for a, b, s in stages if s in FASEN]}
+    return _svg(206, "Slaapfasen en hartslag", parts, data)
 
 
 def sessie(tijdlijn, samples, namen, max_hr, tz):
@@ -63,20 +67,36 @@ def sessie(tijdlijn, samples, namen, max_hr, tz):
         return None
     tijden = [t for _, a, b in tijdlijn for t in (a, b)] + [t for t, _ in samples]
     start, end = min(tijden), max(max(tijden), min(tijden) + 60)
-    parts, rijen = [], []
+    parts, rijen, delen = [], [], []
+    waarden = [v for _, v in samples]
+    laag = min([round(max_hr * .5) - 10] + [v - 5 for v in waarden])
+    hoog = max([max_hr] + [v + 5 for v in waarden])
+    y = lambda v: 8 + (hoog - v) / (hoog - laag) * 164
+    for z, deel in enumerate(ZONES, 1):
+        lijn = y(deel * max_hr)
+        parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
+        parts.append(_text(320, lijn - 2, f"Z{z} {round(deel * max_hr)}", "end"))
     for nr, (key, a, b) in enumerate(tijdlijn):
-        x, w = (a - start) / (end - start) * 292, (b - a) / (end - start) * 292
-        parts.append(f'<rect class="band b{nr % 6}" x="{x:.1f}" y="4" width="{w:.1f}" height="112"/>')
-        parts.append(_text(x + 3, 14, str(nr + 1)))
+        x, w = (a - start) / (end - start) * 276, (b - a) / (end - start) * 276
+        naam = namen.get(key, key)
+        parts.append(f'<rect class="fase b{nr % 6}" x="{x:.1f}" y="184" width="{max(1, w - 2):.1f}" height="5" rx="2.5"/>')
+        parts.append(_text(x + w / 2, 201, naam if w > len(naam) * 5.2 else str(nr + 1), "middle"))
+        delen.append([a, b, naam])
         hr = [v for t, v in samples if a <= t <= b]
         gem = round(sum(hr) / len(hr)) if hr else None
-        rijen.append({"nr": nr, "naam": namen.get(key, key), "min": max(1, round((b - a) / 60)), "gem": gem,
+        rijen.append({"nr": nr, "naam": naam, "min": max(1, round((b - a) / 60)), "gem": gem,
                       "zone": zone(gem, max_hr) if gem else None})
-    parts += _hr(samples, start, end, 0, 292, 20, 96)
-    parts += [_text(0, 132, _klok(start, tz)), _text(292, 132, _klok(end, tz), "end")]
+    d, vorige = "", None
+    for t, v in samples:
+        d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{(t - start) / (end - start) * 276:.1f},{y(v):.1f}'
+        vorige = t
+    if d:
+        parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/></g>')
+    parts += [_text(0, 218, _klok(start, tz)), _text(276, 218, _klok(end, tz), "end")]
     per = [sum(zone(v, max_hr) == z for _, v in samples) for z in range(6)]
     zones = [{"z": z, "pct": round(100 * n / len(samples))} for z, n in enumerate(per) if n] if samples else []
-    return {"svg": _svg(138, "Onderdelen en hartslag", parts), "rijen": rijen, "zones": zones}
+    return {"svg": _svg(224, "Onderdelen, hartslag en zones", parts,
+                       {"van": start, "tot": end, "x": 0, "w": 276, "h": 189, "hr": samples, "delen": delen}), "rijen": rijen, "zones": zones}
 
 
 def staven(label, waarden, eenheid):

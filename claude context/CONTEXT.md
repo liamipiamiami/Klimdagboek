@@ -155,3 +155,12 @@ met slaapverdeling en sessieverloop van die dag; hartslaglijn in beide uit te ze
   `/vandaag/opslaan` krijgt `dag` mee. Op andere dagen is de logknop verborgen, want `/data` schrijft altijd naar vandaag.
 - Hartslag aan/uit: `[data-hr]` in vandaag.html, onthouden in localStorage (`kd-hr-slaap`, `kd-hr-sessie`).
 - Getest met unittests en Chromium; de iOS-code is niet gebouwd of op een iPhone getest.
+
+## Agenda-titel, zones, uitklapknop (2026-12-26, branch fitbit_support)
+Wensen eigenaar: titel "Agenda"; sessieverloop met zonelijnen en onderaan de trainingsfasen; "Log onderdeel" klapt omlaag
+(geen Liquid Glass-menu), knop wordt grijs om te annuleren; geen loggen in de Live Activity, wel duur per onderdeel en iets
+hoger; slaap- en sessieverdeling groter met een slider. Dit bestand bij elke wijziging bijwerken.
+- `#paneel` is vervangen door `#onderdelen` in de sessiekaart (`vandaag.html`, `app.js`, `native.js`).
+- `grafieken.py` zet `data-graf` op de SVG; `vandaag.js` maakt de schuif (tijd, fase/onderdeel, hartslag).
+- Live Activity alleen lezen (ongeveer 160 pt, het maximum). `LogOnderdeelIntent` en de wachtrij staan er nog, ongebruikt.
+- iOS-code niet gebouwd; nieuwe app-build en bijgewerkte server nodig.

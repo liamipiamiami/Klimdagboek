@@ -22,6 +22,11 @@
       <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
       <button type="button" id="sessie-stop" class="wide big stop" hidden>■ Stop sessie</button>
     </div>
+    <div id="onderdelen" hidden>
+      <p id="paneel-tijden" class="muted klein"></p>
+      <div id="paneel-lijst">{% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}</div>
+      <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
+    </div>
   </section>
   {% endif %}
 
@@ -68,16 +73,5 @@
   {% endif %}
 </div>
 
-<div id="paneel" class="paneel" hidden>
-  <div class="kaart" role="dialog" aria-label="Onderdeel loggen">
-    <i class="greep" aria-hidden="true"></i>
-    <div class="kop"><span id="paneel-tijden"></span></div>
-    <p class="kopje">Wat heb je net gedaan?</p>
-    <div id="paneel-lijst" class="keuzes">
-      {% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}
-    </div>
-    <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
-  </div>
-</div>
 {% set tab = 'vandaag' if vandaag else 'agenda' %}{% include "nav.html" %}
 {% endblock %}

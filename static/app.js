@@ -341,7 +341,7 @@ const kdSession = (() => {
 
 // sessietimer (pagina Vandaag): starten, onderdelen loggen en stoppen
 if ($('#sessie')) {
-  const button = $('#sessie'), label = button.querySelector('span'), panel = $('#paneel');
+  const button = $('#sessie'), label = button.querySelector('span'), panel = $('#onderdelen'), log = $('#sessie-log');
   const KEY = 'kd-sessie-' + button.dataset.user, OPEN = 'kd-sessie-open-' + button.dataset.user;
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const clock = ms => {
@@ -374,6 +374,9 @@ if ($('#sessie')) {
     $('#sessie-tijd').textContent = clock(run ? Date.now() - run.start : 0);
     label.textContent = open ? 'Sessie opslaan' : 'Start sessie';
     if (!run) panel.hidden = true;
+    log.textContent = panel.hidden ? '+ Log onderdeel' : 'Annuleren';
+    log.classList.toggle('open', !panel.hidden);
+    log.setAttribute('aria-expanded', !panel.hidden);
     if (run && !panel.hidden) {
       const done = totals(run);
       // de tijd die je nu aan een onderdeel geeft: sinds de vorige afvinking (of de start)
@@ -397,25 +400,7 @@ if ($('#sessie')) {
       return location.reload();  // het logboek hoort nu bij deze sessie
     }
   });
-  $('#sessie-log').addEventListener('click', () => { panel.hidden = false; draw(); });
-  // naar beneden vegen sluit het venster
-  const card = panel.querySelector('.kaart');
-  let y0 = null, dy = 0;
-  card.addEventListener('touchstart', e => { if (card.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
-  card.addEventListener('touchmove', e => {
-    if (y0 === null) return;
-    dy = Math.max(0, e.touches[0].clientY - y0);
-    card.style.transform = `translateY(${dy}px)`;
-  }, { passive: true });
-  const release = () => {
-    if (y0 === null) return;
-    y0 = null;
-    card.style.transform = '';
-    if (dy > 70) panel.hidden = true;
-  };
-  card.addEventListener('touchend', release);
-  card.addEventListener('touchcancel', release);
-  panel.addEventListener('click', e => { if (e.target === panel) panel.hidden = true; });
+  log.addEventListener('click', () => { panel.hidden = !panel.hidden; draw(); });
   $('#sessie-stop').addEventListener('click', () => stop());
   // kies wat je net deed; het venster sluit
   $('#paneel-lijst').addEventListener('click', e => {

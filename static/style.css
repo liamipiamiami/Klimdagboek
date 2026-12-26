@@ -924,3 +924,11 @@ body:has([data-dag]) .data-knop{display:none}
 .hr-keuze input{width:auto;margin:0}.zonder-hr .graf .hr{display:none}
 .naar-dag{display:inline-block;margin-bottom:8px;text-decoration:none}
 .data-knop input:focus{outline:none;box-shadow:none}
+
+.agendatitel{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin:0;padding:8px 14px;background:var(--bg)}
+.sessiekaart .knoppen-rij button.ghost.open{background:var(--field);color:var(--muted)}
+#onderdelen{margin-top:8px}#onderdelen .onderdeel{margin-bottom:6px}#onderdelen .onderdeel.klaar{border-color:#34c759}
+.graf text{font-size:10px}.graf .zonelijn{stroke:var(--muted);stroke-width:.7;stroke-dasharray:3 3;opacity:.6}
+.graf .fase{opacity:1}.graf .cursor{stroke:var(--text);stroke-width:1}
+.graf-schuif{width:100%;min-height:36px;margin:6px 0 0;accent-color:var(--accent);touch-action:pan-y}
+.graf-uit{margin:0;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}

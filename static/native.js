@@ -10,7 +10,7 @@
   // Live Activity alleen voor de sessietimer: de klok telt zelf door, eronder staan de minuten per onderdeel
   // de namen staan alleen op de agenda; onthoud ze voor andere pagina's
   const namen = read('kd-namen') || {};
-  const gezien = document.querySelectorAll('#paneel .onderdeel');
+  const gezien = document.querySelectorAll('#onderdelen .onderdeel');
   if (gezien.length) {
     gezien.forEach(el => { namen[el.dataset.key] = el.querySelector('span')?.textContent.trim() || el.dataset.key; });
     try { localStorage.setItem('kd-keuzes', JSON.stringify([...gezien].map(el => el.dataset.key))); } catch {}

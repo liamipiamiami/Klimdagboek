@@ -1003,3 +1003,9 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 .fase-gemiddelde>p b{min-width:54px;text-align:right}
 .fase-lijn{height:6px;border-radius:99px;background:var(--field);overflow:hidden;margin:6px 0 0}
 .fase-lijn span{display:block;height:100%;border-radius:inherit}
+
+/* Gezondheid: procentuele verandering onder hersteltegels */
+.tegels .kaartje .trend{display:block;margin-top:3px;font-size:.78rem;font-weight:700;font-variant-numeric:tabular-nums}
+.tegels .kaartje .trend.goed{color:#20c878}.tegels .kaartje .trend.slecht{color:#ff626b}
+/* Bij ingeschakelde hartslagoverlay komen de slaapfasen visueel meer naar de achtergrond */
+.kaartje:has(.hr-schakel input:checked) .graf rect[class^="s-"]{opacity:.42}

@@ -592,16 +592,29 @@ def all_nights():
     return db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=?", (uid(),)).fetchall()
 
 
-def recovery(rows, history):
+def recovery(rows, history, compare_rows=None):
     def mean(values):
         values = [v for v in values if v]
         return sum(values) / len(values) if values else None
-    sleep = mean(r["slaap_min"] for r in rows)
+    metrics = {"slaap": mean(r["slaap_min"] for r in rows),
+               "rust_hr": mean(r["rust_hr"] for r in rows),
+               "hrv": mean(r["hrv"] for r in rows)}
+    compare_rows = compare_rows or []
+    baseline = {"slaap": mean(r["slaap_min"] for r in compare_rows),
+                "rust_hr": mean(r["rust_hr"] for r in compare_rows),
+                "hrv": mean(r["hrv"] for r in compare_rows)}
+    delta = {}
+    for key, value in metrics.items():
+        old = baseline[key]
+        pct = round((value - old) / old * 100) if value is not None and old else None
+        # Meer slaap en hogere HRV zijn gunstig; een lagere rusthartslag is gunstig.
+        delta[key] = {"pct": pct, "goed": (pct >= 0 if key in ("slaap", "hrv") else pct <= 0)} if pct is not None else None
+    sleep = metrics["slaap"]
     with_bed = [r for r in rows if r["slaap_min"] and r["bed_min"]]
     stages = [(label, mean(r[key] for r in rows)) for key, label in (("diep", "Diep"), ("rem", "REM"), ("licht", "Licht"))]
     total = sum(v or 0 for _, v in stages)
     scores = [s for s in (scores_mod.slaapscore(r, history) for r in rows) if s is not None]
-    return {"hrv": mean(r["hrv"] for r in rows), "rust_hr": mean(r["rust_hr"] for r in rows),
+    return {"hrv": metrics["hrv"], "rust_hr": metrics["rust_hr"], "delta": delta,
             "slaap": hours(sleep) if sleep else None,
             "efficientie": round(100 * sum(r["slaap_min"] for r in with_bed) / sum(r["bed_min"] for r in with_bed))
             if with_bed else None,
@@ -746,6 +759,11 @@ def health_page():
     top = max(counts.values(), default=1)
     state = db().execute("SELECT tijd, fout FROM gezondheid_sync WHERE gebruiker=?", (uid(),)).fetchone()
     night = night_of(today)
+    history = all_nights()
+    night_baseline = [r for r in history if (today - timedelta(days=30)).isoformat() <= r["dag"] < today.isoformat()]
+    previous_first = first - timedelta(days=days)
+    previous = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag BETWEEN ? AND ?",
+                            (uid(), previous_first.isoformat(), (first - timedelta(days=1)).isoformat())).fetchall()
     vandaag = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=?", (uid(), today.isoformat())).fetchall()
     return render_template(
         "gezondheid.html", dagen=days, trends=trends(nights, entries, first, days), nacht=night, slaap=sleep_chart(night),
@@ -753,7 +771,8 @@ def health_page():
         vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
         eigen=bool(van and tot), van=first.isoformat(), tot=last.isoformat(), vandaag_iso=today.isoformat(),
         bereik=" – ".join(f"{d.day} {MAANDEN[d.month - 1][:3]}" + ("" if d.year == today.year else f" {d.year}") for d in (first, last)),
-        herstel=recovery(nights, all_nights()), belasting=training_load(entries), getopt=sum(counts.values()),
+        herstel=recovery(nights, history, previous), nacht_delta=recovery([night], history, night_baseline)["delta"],
+        belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,
         laatst=datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and nights else None)

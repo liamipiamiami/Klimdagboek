@@ -237,3 +237,12 @@ Wens eigenaar: hartslaglijn zelf volgt zonekleur (blauw onder 98 bpm, groen 98â€
 - `templates/gezondheid.html`: Gemiddeld toont dezelfde drie tegels (slaap, rusthartslag, HRV) en gemiddelde slaapscore; slaapfasen per rij met gekleurde horizontale voortgangslijn. De waarden volgen de geselecteerde periode.
 - `static/style.css`: zonekleur per lijnsegment, grotere lijn, verticale legenda en fase-lijnen.
 - Niet op iPhone getest; tests/build nog uitvoeren.
+
+
+## Gezondheid: procentuele veranderingen en slaapoverlay (2026-12-26, branch fitbit_support)
+Wens eigenaar: onder de slaap-, rusthartslag- en HRV-tegels het percentage stijging/daling tonen met groen/rood; slaapfasen iets donkerder/terughoudender tonen wanneer de hartslagoverlay aan staat.
+- `app.py`: procentuele verandering toegevoegd. Bij Herstel vannacht vergelijkt de laatste nacht met de voorafgaande 30 dagen; bij Herstel gemiddeld vergelijkt de gekozen periode met de direct voorafgaande periode van gelijke lengte.
+- Richting van de kleuren: meer slaap en hogere HRV groen; minder slaap en lagere HRV rood; lagere rusthartslag groen en hogere rusthartslag rood. Geen vergelijkingsdata = streepje.
+- `templates/gezondheid.html`: percentages direct onder de drie hersteltegels geplaatst.
+- `static/style.css`: groen/rood voor trendpercentages; slaapfasen in de slaapgrafiek worden gedimd zodra de hartslag-schakelaar aan staat.
+- Niet getest op iPhone; tests/build nog uitvoeren.

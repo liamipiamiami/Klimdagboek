@@ -19,6 +19,8 @@ struct TimerAttributes: ActivityAttributes {
         /// Sessie: de keuzes om te loggen, welke pagina daarvan zichtbaar is en sinds wanneer er niet gelogd is
         var keuzes: [Keuze]? = nil
         var pagina: Int? = nil
+        /// Na een tik op de plus: toon alle keuzes om te loggen
+        var kiezen: Bool? = nil
         var sinds: Date? = nil
         /// Sessie: gemiddelde hartslag per stukje van de sessie voor de grafiek (0 = geen meting)
         var verloop: [Int]? = nil

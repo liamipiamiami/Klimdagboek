@@ -135,11 +135,13 @@ private struct HartGrafiek: View {
     }
 }
 
-/// Tijd per onderdeel: een gekleurde balk met daaronder per onderdeel een vakje in dezelfde kleur.
-/// Op iOS 17+ is een vakje ook de logknop; bij meer dan zes keuzes bladert "Meer" verder.
+/// Tijd per onderdeel: een balk (grijs = nog niet gelogd) met daaronder alleen de gedane onderdelen.
+/// Op iOS 17+ opent de plus alle keuzes; bij meer dan vijf bladert "Meer" verder.
 private struct Verdeling: View {
     let keuzes: [TimerAttributes.Keuze]
     let pagina: Int
+    let kiezen: Bool
+    let start: Date
 
     private static let kleuren: [Color] = [.blue, .orange, .green, .purple, .yellow, .teal, .pink, .mint, .red, .indigo]
 
@@ -147,10 +149,22 @@ private struct Verdeling: View {
         Self.kleuren[(keuzes.firstIndex { $0.sleutel == sleutel } ?? 0) % Self.kleuren.count]
     }
 
+    private var gedaan: [TimerAttributes.Keuze] { keuzes.filter { $0.minuten > 0 } }
+
+    /// De gedane onderdelen; passen ze niet, dan de vijf langste.
+    private var langste: [TimerAttributes.Keuze] {
+        let top = Set(gedaan.sorted { $0.minuten > $1.minuten }.prefix(5).map(\.sleutel))
+        return gedaan.filter { top.contains($0.sleutel) }
+    }
+
     private var zichtbaar: [TimerAttributes.Keuze] {
-        if keuzes.count <= 6 { return keuzes }
-        let start = (pagina % ((keuzes.count + 4) / 5)) * 5
-        return Array(keuzes[start..<min(start + 5, keuzes.count)]) + [.init(sleutel: "_meer", naam: "Meer…", minuten: 0)]
+        guard #available(iOS 17.0, *) else { return langste }
+        if !kiezen { return langste + [.init(sleutel: "_plus", naam: "Loggen", minuten: 0)] }
+        let sluit = TimerAttributes.Keuze(sleutel: "_plus", naam: "Sluiten", minuten: 0)
+        if keuzes.count <= 5 { return keuzes + [sluit] }
+        let begin = (pagina % ((keuzes.count + 3) / 4)) * 4
+        return Array(keuzes[begin..<min(begin + 4, keuzes.count)])
+            + [.init(sleutel: "_meer", naam: "Meer…", minuten: 0), sluit]
     }
 
     var body: some View {
@@ -170,36 +184,46 @@ private struct Verdeling: View {
     }
 
     private var balk: some View {
-        let gelogd = keuzes.filter { $0.minuten > 0 }
-        let totaal = CGFloat(gelogd.reduce(0) { $0 + $1.minuten })
+        let gelogd = gedaan
+        let som = gelogd.reduce(0) { $0 + $1.minuten }
+        // de hele sessie tot nu; wat niet gelogd is blijft grijs
+        let totaal = CGFloat(max(Double(som), Date().timeIntervalSince(start) / 60, 1))
         return GeometryReader { geo in
-            HStack(spacing: 0) {
-                if gelogd.isEmpty {
-                    Color.white.opacity(0.14)
-                }
-                ForEach(gelogd, id: \.sleutel) { keuze in
-                    kleur(keuze.sleutel).frame(width: geo.size.width * CGFloat(keuze.minuten) / totaal)
+            ZStack(alignment: .leading) {
+                Color.gray.opacity(0.6)
+                HStack(spacing: 0) {
+                    ForEach(gelogd, id: \.sleutel) { keuze in
+                        kleur(keuze.sleutel).frame(width: geo.size.width * CGFloat(keuze.minuten) / totaal)
+                    }
                 }
             }
         }
     }
 
     private func vak(_ keuze: TimerAttributes.Keuze) -> some View {
-        HStack(spacing: 4) {
-            if keuze.sleutel != "_meer" {
-                Circle().fill(kleur(keuze.sleutel)).frame(width: 7, height: 7)
+        let gewoon = !keuze.sleutel.hasPrefix("_")
+        let klaar = keuze.minuten > 0
+        return HStack(spacing: 4) {
+            if gewoon {
+                Circle().fill(klaar ? kleur(keuze.sleutel) : Color.gray).frame(width: 7, height: 7)
+            } else if keuze.sleutel == "_plus" {
+                Image(systemName: kiezen ? "xmark" : "plus")
             }
-            Text(keuze.naam).lineLimit(1).minimumScaleFactor(0.7)
-            if keuze.minuten > 0 {
+            if keuze.sleutel != "_plus" {
+                Text(keuze.naam).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            if klaar {
                 Text("\(keuze.minuten)′").monospacedDigit().foregroundStyle(kleur(keuze.sleutel)).fixedSize()
             }
         }
         .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(.white)
+        .foregroundStyle(.white.opacity(gewoon && !klaar ? 0.6 : 1))
         .padding(.horizontal, 5)
         .frame(maxWidth: .infinity, minHeight: 22)
-        .background(keuze.minuten > 0 ? kleur(keuze.sleutel).opacity(0.22) : Color.white.opacity(0.1),
+        .background(klaar ? kleur(keuze.sleutel).opacity(0.22) : Color.gray.opacity(0.25),
                     in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+        .accessibilityLabel(keuze.naam)
     }
 }
 
@@ -230,7 +254,7 @@ private struct SessieInhoud: View {
             }
             .frame(height: 30)
             if let keuzes = state.keuzes, !keuzes.isEmpty {
-                Verdeling(keuzes: keuzes, pagina: state.pagina ?? 0)
+                Verdeling(keuzes: keuzes, pagina: state.pagina ?? 0, kiezen: state.kiezen ?? false, start: state.start)
             }
         }
     }
@@ -251,7 +275,7 @@ private struct VergrendeldScherm: View {
                     .padding(.vertical, 14)
             }
         }
-        .activityBackgroundTint(Color.black.opacity(0.75))
+        .activityBackgroundTint(Color.black.opacity(0.35))
         .activitySystemActionForegroundColor(.white)
     }
 

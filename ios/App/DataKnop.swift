@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Vierkante glazen knop rechts net boven de menubalk, in de themakleur. Een tik rekt hem onderaan uit tot een tekstvak; Enter verstuurt.
+/// Vierkante glazen knop boven de knop Gezondheid in de menubalk, in de themakleur. Een tik rekt hem onderaan uit tot een tekstvak; Enter verstuurt.
 final class DataStand: ObservableObject {
     static let shared = DataStand()
     @Published var aan = false
@@ -21,6 +21,7 @@ final class DataStand: ObservableObject {
 
 struct DataKnop: View {
     @ObservedObject private var stand = DataStand.shared
+    @ObservedObject private var balk = NativeBalk.shared
     @State private var open = false
     @State private var tekst = ""
     @State private var toetsenbord = false
@@ -33,11 +34,13 @@ struct DataKnop: View {
             }
             // verborgen als de site zelf het toetsenbord gebruikt
             if stand.aan && (open || !toetsenbord) {
-                knop
-                    .padding(.trailing, 14)
-                    // dicht: net boven de menubalk; open: boven het toetsenbord
-                    .padding(.bottom, open ? 10 : Maat.balkHoogte + Maat.balkOnder + 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                GeometryReader { geo in
+                    knop
+                        // dicht: midden boven Gezondheid; open: boven het toetsenbord
+                        .padding(.trailing, open ? 14 : bovenGezondheid(geo.size.width))
+                        .padding(.bottom, open ? 10 : Maat.balkHoogte + Maat.balkOnder + 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
             }
             if let melding = stand.melding {
                 Text(melding)
@@ -46,12 +49,20 @@ struct DataKnop: View {
                     .padding(12)
                     .modifier(GlasKaart(radius: 12))
                     .padding(.horizontal, 14)
-                    .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 72)  // boven de knop
+                    .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 84)  // boven de knop
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in toetsenbord = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in toetsenbord = false }
+    }
+
+    /// Ruimte rechts zodat de knop (56 pt) midden boven het laatste tabblad staat.
+    private func bovenGezondheid(_ breedte: CGFloat) -> CGFloat {
+        var rand: CGFloat = 0
+        if #available(iOS 26, *) { rand = 21 }  // de glazen capsule staat los van de schermrand, zie SysteemBalk
+        let tabs = CGFloat(max(balk.knoppen.count, 1))
+        return max(8, rand + (breedte - 2 * rand) / tabs / 2 - 28)
     }
 
     private var knop: some View {

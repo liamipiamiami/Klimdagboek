@@ -31,7 +31,10 @@ final class LiveActivityManager {
     func log(_ sleutel: String) async {
         guard let activity = huidige("sessie") else { return }
         var state = activity.content.state
-        if sleutel == "_meer" {
+        if sleutel == "_plus" {  // keuzes openen of sluiten
+            state.kiezen = !(state.kiezen ?? false)
+            state.pagina = 0
+        } else if sleutel == "_meer" {
             state.pagina = (state.pagina ?? 0) + 1
         } else {
             let nu = Date()
@@ -42,6 +45,7 @@ final class LiveActivityManager {
                 state.keuzes?[i].minuten += max(1, Int((nu.timeIntervalSince(state.sinds ?? state.start) / 60).rounded()))
             }
             state.sinds = nu
+            state.kiezen = false
         }
         await activity.update(ActivityContent(state: state, staleDate: nil))
         merk()
@@ -94,6 +98,7 @@ final class LiveActivityManager {
             state.hartslag = bpm
             state.verloop = HartslagManager.shared.verloop(vanaf: state.start)
             state.pagina = bestaand?.content.state.pagina
+            state.kiezen = bestaand?.content.state.kiezen
             state.sinds = (body["sinds"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
             state.keuzes = (body["keuzes"] as? [[String: Any]])?.compactMap { k in
                 guard let sleutel = k["sleutel"] as? String, let naam = k["naam"] as? String else { return nil }

@@ -126,3 +126,11 @@ kan verdelen komt bij de sessienotities.
 - `invoer.py`: de prompt vraagt niets weg te gooien; onbekende velden en ongeldige waarden gaan naar `notities`, en bij
   een onbruikbaar antwoord het hele bericht. Bij een fout van de AI-dienst zelf wordt niets opgeslagen.
 - Tests: `tests/test_invoer.py`. Server bijwerken en nieuwe app-build installeren.
+
+## Knop boven Gezondheid, rustigere Live Activity (2026-12-26, branch fitbit_support)
+Wensen eigenaar: AI-knop uitgelijnd met Gezondheid en iets hoger; Live Activity toont onderaan alleen gedane onderdelen,
+met een plus om te loggen; niet gelogde tijd grijs (zonder tekst erbij); hele Live Activity transparanter.
+- `DataKnop.bovenGezondheid` rekent de plek uit (capsulerand 21 pt op iOS 26 is een schatting, zie `SysteemBalk`).
+- `ContentState.kiezen`: de plus (`_plus`) opent de keuzes, een keuze logt en sluit. Balk: grijs = niet gelogd,
+  bijgewerkt bij hartslag of een log (zonder band staat hij dus stil tussen logs).
+- Achtergrond zwart 0,35. Het Dynamic Island is altijd zwart. Niet op een iPhone getest.

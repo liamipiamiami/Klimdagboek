@@ -510,12 +510,15 @@ def day_page(day):
     night = night_of(day)
     night["slaap"] = hours(night["slaap_min"]) if night.get("slaap_min") else None
     entry = day_row(day.isoformat())
+    history = all_nights()
+    baseline = [r for r in history if (day - timedelta(days=30)).isoformat() <= r["dag"] < day.isoformat()]
+    nacht_delta = recovery([night] if night else [], history, baseline)["delta"]
     return render_template(
         "vandaag.html", vandaag=day == today, day=day, today=today,
         datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}" + ("" if day.year == today.year else f" {day.year}"),
         gereed=readiness(day) if day == today else None,
         klaar=session_done(entry), blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night),
-        verloop=session_chart(entry), types=TYPES, nacht=night, entry=entry, climbs=ticks_between(day, day).get(day.isoformat(), []),
+        verloop=session_chart(entry), types=TYPES, nacht=night, nacht_delta=nacht_delta, entry=entry, climbs=ticks_between(day, day).get(day.isoformat(), []),
         oefengroepen=oefeningen.groepen(DB_PATH),
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
 

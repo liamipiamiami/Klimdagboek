@@ -248,3 +248,12 @@ Wens eigenaar: onder de slaap-, rusthartslag- en HRV-tegels het percentage stijg
 - Niet getest op iPhone; tests/build nog uitvoeren.
 
 - Nacontrole: als er nog geen nachtmeting bestaat, wordt de trendberekening overgeslagen (lege tegels geven een streepje; geen foutmelding).
+
+ 
+## Timerstijl en percentages op Vandaag (2026-12-26, branch fitbit_support)
+Wens eigenaar: alle Liquid Glass-vormgeving van de uitklapbediening Log onderdeel bij de timer verwijderen en de bediening dezelfde vlakke stijl geven als de rest van de app; op Vandaag de procentuele afwijking van slaap, rusthartslag en HRV tonen ten opzichte van het gemiddelde van de voorafgaande 30 dagen.
+- static/native.js: de sessie-onderdelenlijst wordt niet meer als native Liquid Glass-pop-up aangeboden; alleen het profielmenu blijft native. De timerlijst blijft inline in de pagina.
+- templates/vandaag.html + static/style.css: de knop en de onderdelenrijen gebruiken vlakke velden, subtiele randen en dezelfde hoekradius als overige bediening.
+- app.py: day_page berekent per dag de baseline over de 30 voorafgaande kalenderdagen (de huidige nacht telt niet mee) en geeft de delta's door.
+- Vandaag toont onder Slaap, Rusthartslag en HRV de procentuele stijging/daling; ontbrekende meting of baseline geeft een streepje. Kleurregels zijn gelijk aan Gezondheid: meer slaap/hogere HRV groen, lagere rusthartslag groen; omgekeerd rood.
+- Niet getest op iPhone; tests/build nog uitvoeren.

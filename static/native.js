@@ -83,8 +83,6 @@
     if (id === 'p:sluit') {
       const pm = document.querySelector('.pmenu');
       if (pm?.open) pm.open = false;
-      const pa = document.querySelector('#paneel');
-      if (pa && !pa.hidden) pa.click();
       return;
     }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
@@ -92,19 +90,10 @@
     acties[id]?.();
   };
 
-  // pop-ups (sessiepaneel, profielmenu): de app tekent ze als Liquid Glass; de webversie blijft verborgen klikbaar
+  // Alleen het profielmenu wordt native getekend; de timerlijst blijft onderdeel van de gewone pagina.
   const menuIcoon = t => /account/i.test(t) ? 'person.crop.circle' : /instell/i.test(t) ? 'gearshape'
     : /workout/i.test(t) ? 'dumbbell.fill' : /coach/i.test(t) ? 'sparkles' : /fase/i.test(t) ? 'calendar' : 'circle';
   const popupInfo = () => {
-    const pa = document.querySelector('#paneel');
-    if (pa && !pa.hidden) {
-      popupEls = [...pa.querySelectorAll('.onderdeel'), pa.querySelector('#paneel-annuleer')].filter(Boolean);
-      return { plaats: 'onder', titel: pa.querySelector('#paneel-tijden')?.textContent.trim() || 'Sessie',
-        items: popupEls.map(el => el.classList.contains('onderdeel')
-          ? { label: el.querySelector('span')?.textContent.trim() || '', sub: el.querySelector('small')?.textContent.trim() || '',
-              klaar: el.classList.contains('klaar') }
-          : { label: el.textContent.trim(), sub: '', gevaar: true }) };
-    }
     const pm = document.querySelector('.pmenu');
     if (pm?.open) {
       popupEls = [...pm.querySelectorAll('.pmenu-list a')];
@@ -142,7 +131,7 @@
     document.documentElement.classList.toggle('native-workout', !!live);
     const breed = document.documentElement.classList.contains('log-breed');
     const data = !live && !modaal && !document.querySelector('[data-dag]') && !/^\/(data|workouts)/.test(location.pathname)
-      && !document.querySelector('.pmenu[open], #paneel:not([hidden])');
+      && !document.querySelector('.pmenu[open]');
     // themakleur voor de native AI-knop
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const coach = document.querySelector('.data-knop')?.dataset.coach || '';  // Agenda en Gezondheid

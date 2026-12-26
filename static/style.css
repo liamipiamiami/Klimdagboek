@@ -1009,3 +1009,9 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 .tegels .kaartje .trend.goed{color:#20c878}.tegels .kaartje .trend.slecht{color:#ff626b}
 /* Bij ingeschakelde hartslagoverlay komen de slaapfasen visueel meer naar de achtergrond */
 .kaartje:has(.hr-schakel input:checked) .graf rect[class^="s-"]{opacity:.42}
+
+/* Timer: Log onderdeel gebruikt dezelfde vlakke bediening als de overige app-knoppen. */
+.sessiekaart .knoppen-rij #sessie-log{border-radius:10px;background:var(--field);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.sessiekaart .knoppen-rij #sessie-log.open{background:var(--field);color:var(--muted)}
+#onderdelen .onderdeel{border-radius:10px;background:var(--field);border:1px solid var(--line);box-shadow:none}
+#onderdelen .onderdeel.klaar{background:color-mix(in srgb,#20c878 18%,var(--field));border-color:#20c878;color:var(--text)}

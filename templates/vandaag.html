@@ -53,9 +53,9 @@
 
   <h2 class="sectie">Herstel {{ 'vannacht' if vandaag else 'die nacht' }}</h2>
   <div class="tegels">
-    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b></div>
-    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
-    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></div>
+    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b><small class="trend {{ 'goed' if nacht_delta.slaap and nacht_delta.slaap.goed else 'slecht' if nacht_delta.slaap else '' }}">{{ '%+d%%' % nacht_delta.slaap.pct if nacht_delta.slaap else '–' }}</small></div>
+    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.rust_hr and nacht_delta.rust_hr.goed else 'slecht' if nacht_delta.rust_hr else '' }}">{{ '%+d%%' % nacht_delta.rust_hr.pct if nacht_delta.rust_hr else '–' }}</small></div>
+    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.hrv and nacht_delta.hrv.goed else 'slecht' if nacht_delta.hrv else '' }}">{{ '%+d%%' % nacht_delta.hrv.pct if nacht_delta.hrv else '–' }}</small></div>
   </div>
   <div class="kaartje">
     <p class="kopje">Slaapverdeling</p>

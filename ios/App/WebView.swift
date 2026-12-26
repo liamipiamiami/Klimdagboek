@@ -44,7 +44,7 @@ struct WebView: UIViewRepresentable {
             web?.evaluateJavaScript("window.kdHartslag && window.kdHartslag(\(json))", completionHandler: nil)
         }
         DataStand.shared.verstuur = { [weak web] tekst in
-            web?.callAsyncJavaScript("if (!window.kdData) throw 0; window.kdData(tekst)", arguments: ["tekst": tekst],
+            web?.callAsyncJavaScript("if (window.kdCoachVraag) { window.kdCoachVraag(tekst); } else if (window.kdData) { window.kdData(tekst); } else { throw 0; }", arguments: ["tekst": tekst],
                                      in: nil, in: .page) { resultaat in
                 if case .failure = resultaat { DataStand.shared.klaar(ok: false, tekst: "Versturen lukte niet: \(tekst)") }
             }
@@ -104,6 +104,7 @@ struct WebView: UIViewRepresentable {
                 DataStand.shared.aan = body["data"] as? Bool ?? false
                 DataStand.shared.breed = body["breed"] as? Bool ?? false
                 DataStand.shared.coach = !(body["coach"] as? String ?? "").isEmpty
+                DataStand.shared.ai = body["ai"] as? Bool ?? false
                 if let hex = body["accent"] as? String, hex.hasPrefix("#"), hex.count == 7,
                    let rgb = Int(hex.dropFirst(), radix: 16) {
                     DataStand.shared.kleur = Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,

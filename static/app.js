@@ -529,8 +529,8 @@ if ($('#coach') && $('#weeks')) {
   weeks.addEventListener('change', () => { clearChat(); store('kd-weken', weeks.value); count(); });
   mode.addEventListener('change', () => store('kd-stand', mode.value));
 
-  const ask = async () => {
-    const text = question.value.trim();
+  const ask = async (bericht = null) => {
+    const text = (bericht ?? question.value).trim();
     if (!text) return question.focus();
     if (send.disabled || send.hidden) return;
     send.disabled = true;
@@ -588,6 +588,7 @@ if ($('#coach') && $('#weeks')) {
     reply.scrollIntoView({ block: 'start' });
   };
   send.addEventListener('click', ask);
+  window.kdCoachVraag = tekst => ask(tekst);
 
   showSoort();
   count();

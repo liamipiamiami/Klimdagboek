@@ -37,9 +37,7 @@
   {% if not providers %}<p class="muted ai-note">Antwoorden hier in de app kan pas met een AI-sleutel{% if g.user.beheerder %} (<a href="{{ url_for('settings_page') }}">Instellingen</a>){% endif %}.</p>{% endif %}
 
   <input type="hidden" id="csrf" value="{{ csrf_token() }}">
-  <div class="composer">
-    <textarea id="question" rows="1" placeholder="Stel een vraag" aria-label="Je vraag"></textarea>
-    <button type="button" id="send" aria-label="Verstuur" {% if not providers %}hidden{% endif %}>&uarr;</button>
-  </div>
+  <textarea id="question" rows="1" hidden aria-hidden="true" tabindex="-1"></textarea>
+  <button type="button" id="send" hidden aria-hidden="true" tabindex="-1">Verstuur</button>
 </div>
 {% endblock %}

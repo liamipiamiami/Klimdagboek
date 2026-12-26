@@ -263,3 +263,14 @@ Wens eigenaar: alle Liquid Glass-vormgeving van de uitklapbediening Log onderdee
 Wens eigenaar: de Vraag Coach / Log Data-knop uitsluitend tonen op Vandaag, de agenda en Gezondheid.
 - `templates/base.html`: de globale knop wordt alleen gerenderd voor endpoints `today_page`, `index` (agendaweergave zonder dagdetail) en `health_page`. De knop krijgt op deze drie schermen de Coach-actie en is op alle andere pagina's volledig afwezig.
 - Dagdetailweergaven via een datumparameter op de agenda vallen buiten de agendaweergave en tonen de knop niet.
+
+
+## AI-invoerknop uitsluitend op AI-pagina (2026-12-26, branch fitbit_support)
+Wens eigenaar: de knop alleen op de AI-pagina; breedte gelijk aan de menubalk; tikken opent direct invoer voor de AI; oude tekstbalk en verzendpijl verwijderen; IPA opnieuw bouwen.
+- `templates/base.html`: de zwevende knop wordt alleen aangemaakt op endpoint `coach` (`/ai`) als er een AI-provider beschikbaar is. Hij staat nergens meer op Vandaag, Agenda of Gezondheid.
+- `templates/ai.html`: de oude zichtbare composer met tekstbalk en pijl is verwijderd. De verborgen `#question` blijft als intern veld voor de bestaande chatcode.
+- `static/app.js`: `window.kdCoachVraag(tekst)` stuurt tekst via dezelfde bestaande `/ai/vraag`-chatfunctie, inclusief gesprekshistorie, gekozen modus en provider.
+- `static/native.js`: native knop wordt alleen op `/ai` geactiveerd; AI-pagina-status gaat expliciet naar de app.
+- `ios/App/DataKnop.swift` en `ios/App/WebView.swift`: op de AI-pagina vult de knop de breedte van de menubalk (maximaal 420 pt, 24 pt marge), opent een native invoerveld en verstuurt naar de AI-chat. Andere pagina's krijgen deze knop niet.
+- Browserweergave gebruikt dezelfde brede knop boven de menubalk; tik opent het invoerveld. De oude AI-composer is verwijderd.
+- De push van `ios/App/**` triggert `.github/workflows/iphone-app.yml`; die bouwt de IPA en vervangt het bestand in release `iphone-fitbit`. Buildresultaat moet nog worden gecontroleerd; geen Xcode-build lokaal beschikbaar.

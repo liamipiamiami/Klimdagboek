@@ -130,15 +130,16 @@
     ];
     document.documentElement.classList.toggle('native-workout', !!live);
     const breed = document.documentElement.classList.contains('log-breed');
-    const data = !live && !modaal && !document.querySelector('[data-dag]') && !/^\/(data|workouts)/.test(location.pathname)
+    const data = !live && !modaal && !!document.querySelector('.data-knop[data-ai]')
       && !document.querySelector('.pmenu[open]');
     // themakleur voor de native AI-knop
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const coach = document.querySelector('.data-knop')?.dataset.coach || '';  // Agenda en Gezondheid
-    const sig = JSON.stringify([knoppen, data, accent, breed, coach]);
+    const ai = !!document.querySelector('.data-knop[data-ai]');
+    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

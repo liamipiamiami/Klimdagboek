@@ -11,8 +11,9 @@ final class DataStand: ObservableObject {
     /// Themakleur van de website (Instellingen → Uiterlijk → Kleur); standaard paars.
     @Published var kleur = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     var verstuur: (String) -> Void = { _ in }
-    /// Op Agenda en Gezondheid is het "VRAAG COACH" en opent een tik de coachpagina.
+    /// Op de AI-pagina is de knop breed en opent een tik het invoerveld.
     @Published var coach = false
+    @Published var ai = false
     var naarCoach: () -> Void = {}
 
     func klaar(ok: Bool, tekst: String) {
@@ -42,9 +43,10 @@ struct DataKnop: View {
                 GeometryReader { geo in
                     knop
                         // dicht: midden boven Gezondheid; open: boven het toetsenbord
-                        .padding(.trailing, open ? 14 : bovenGezondheid(geo.size.width))
+                        .frame(width: stand.ai ? min(420, geo.size.width - 48) : nil)
+                        .padding(.trailing, stand.ai ? 0 : (open ? 14 : bovenGezondheid(geo.size.width)))
                         .padding(.bottom, open ? 10 : Maat.balkHoogte + Maat.balkOnder + 20)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stand.ai ? .bottom : .bottomTrailing)
                 }
             }
             if let melding = stand.melding {
@@ -70,13 +72,13 @@ struct DataKnop: View {
         return max(8, rand + (breedte - 2 * rand) / tabs / 2 - 28)
     }
 
-    private var breed: Bool { stand.breed && !open }
-    private var knopBreedte: CGFloat { breed ? (stand.coach ? 176 : 150) : 56 }
+    private var breed: Bool { (stand.ai || stand.breed) && !open }
+    private var knopBreedte: CGFloat { stand.ai ? min(420, UIScreen.main.bounds.width - 48) : (breed ? (stand.coach ? 176 : 150) : 56) }
 
     private var knop: some View {
         HStack(spacing: 8) {
             if open {
-                TextField("Vertel over je sessie…", text: $tekst)
+                TextField(stand.ai ? "Stel een vraag aan je AI-coach…" : "Vertel over je sessie…", text: $tekst)
                     .focused($focus)
                     .submitLabel(.send)
                     .onSubmit(verzend)
@@ -95,7 +97,7 @@ struct DataKnop: View {
                     Image(systemName: open ? "xmark" : "text.bubble.fill")
                         .font(.system(size: 21, weight: .semibold))
                     if breed {
-                        Text(stand.coach ? "VRAAG COACH" : "LOG DATA")
+                        Text(stand.ai ? "VRAAG AI" : stand.coach ? "VRAAG COACH" : "LOG DATA")
                             .font(.system(size: 15, weight: .heavy))
                             .lineLimit(1)
                             .fixedSize()

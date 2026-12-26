@@ -53,7 +53,7 @@
 
   <h2 class="sectie">Herstel {{ 'vannacht' if vandaag else 'die nacht' }}</h2>
   <div class="tegels">
-    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b></div>
+    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b><small>Score <strong>{{ nacht.score if nacht.score is not none and nacht.score is defined else '–' }}</strong></small></div>
     <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></div>
     <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></div>
   </div>

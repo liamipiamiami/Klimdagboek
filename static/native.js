@@ -76,6 +76,7 @@
       if (vandaag && !open()) vandaag.click(); else location.href = agendaUrl();
     },
     gezondheid: () => { location.href = '/gezondheid'; },
+    coach: () => { const url = document.querySelector('.data-knop')?.dataset.coach; if (url) location.href = url; },
   };
   let popupEls = [];
   window.kdNativeTap = id => {
@@ -144,10 +145,11 @@
       && !document.querySelector('.pmenu[open], #paneel:not([hidden])');
     // themakleur voor de native AI-knop
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-    const sig = JSON.stringify([knoppen, data, accent, breed]);
+    const coach = document.querySelector('.data-knop')?.dataset.coach || '';  // Agenda en Gezondheid
+    const sig = JSON.stringify([knoppen, data, accent, breed, coach]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

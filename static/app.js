@@ -629,7 +629,10 @@ if (photo) {
   const knop = vorm.querySelector('button'), veld = vorm.querySelector('input');
   const zet = open => { vorm.classList.toggle('open', open); veld.tabIndex = open ? 0 : -1; veld.value = open ? veld.value : ''; if (!open) veld.blur(); };
   veld.tabIndex = -1;
-  knop.addEventListener('click', () => { const open = !vorm.classList.contains('open'); zet(open); if (open) veld.focus(); });
+  knop.addEventListener('click', () => {
+    if (vorm.dataset.coach) { location.href = vorm.dataset.coach; return; }
+    const open = !vorm.classList.contains('open'); zet(open); if (open) veld.focus();
+  });
   vorm.addEventListener('submit', e => {
     e.preventDefault();
     const tekst = veld.value.trim();

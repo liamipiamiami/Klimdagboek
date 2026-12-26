@@ -208,3 +208,10 @@ Dit bestand bij elke wijziging bijwerken.
 - Gezondheid: `?van=&tot=` (server begrenst op vandaag en hooguit een jaar) naast 7/30/90 dagen.
 - `#to-today`: positie in de app spiegelt `DataKnop.swift` (waarden staan ook in `style.css`); samen aanpassen.
 - Alleen website: server bijwerken is genoeg. Getest met unittests en Chromium, niet op een iPhone.
+
+## Slaapscore vandaag en knop "VRAAG COACH" (2026-12-26, branch fitbit_support)
+Wensen eigenaar: slaapscore van vandaag onder de slaap; op Agenda en Gezondheid is de logknop dezelfde knop met
+"VRAAG COACH" die naar de coachpagina gaat. Dit bestand bij elke wijziging bijwerken.
+- Score staat in de tegel Slaap op Vandaag (ook dagpagina) en Gezondheid → Vandaag.
+- `.data-knop[data-coach]` (base.html) op endpoints `index` en `health_page`; app krijgt `coach` in het `ui`-bericht
+  (`native.js`, `WebView.swift`, `DataKnop.swift`). **Nieuwe app-build nodig**; iOS-code niet gebouwd op Linux.

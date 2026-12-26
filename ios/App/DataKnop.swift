@@ -11,6 +11,9 @@ final class DataStand: ObservableObject {
     /// Themakleur van de website (Instellingen → Uiterlijk → Kleur); standaard paars.
     @Published var kleur = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     var verstuur: (String) -> Void = { _ in }
+    /// Op Agenda en Gezondheid is het "VRAAG COACH" en opent een tik de coachpagina.
+    @Published var coach = false
+    var naarCoach: () -> Void = {}
 
     func klaar(ok: Bool, tekst: String) {
         UINotificationFeedbackGenerator().notificationOccurred(ok ? .success : .error)
@@ -68,7 +71,7 @@ struct DataKnop: View {
     }
 
     private var breed: Bool { stand.breed && !open }
-    private var knopBreedte: CGFloat { breed ? 150 : 56 }
+    private var knopBreedte: CGFloat { breed ? (stand.coach ? 176 : 150) : 56 }
 
     private var knop: some View {
         HStack(spacing: 8) {
@@ -82,13 +85,17 @@ struct DataKnop: View {
                     .transition(.opacity)
             }
             Button {
-                if open { sluit() } else { openen() }
+                if open { sluit() }
+                else if stand.coach {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    stand.naarCoach()
+                } else { openen() }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: open ? "xmark" : "text.bubble.fill")
                         .font(.system(size: 21, weight: .semibold))
                     if breed {
-                        Text("LOG DATA")
+                        Text(stand.coach ? "VRAAG COACH" : "LOG DATA")
                             .font(.system(size: 15, weight: .heavy))
                             .lineLimit(1)
                             .fixedSize()
@@ -101,7 +108,7 @@ struct DataKnop: View {
                 .background(stand.kleur.opacity(open ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(open ? "Sluiten" : "Data invoeren")
+            .accessibilityLabel(open ? "Sluiten" : stand.coach ? "Vraag coach" : "Data invoeren")
         }
         .frame(maxWidth: open ? .infinity : knopBreedte)
         .frame(height: 56)

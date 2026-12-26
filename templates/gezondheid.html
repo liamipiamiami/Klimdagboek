@@ -7,7 +7,7 @@
   <h1 class="titel">Gezondheid</h1>
   <h2 class="sectie">Vandaag</h2>
   <div class="tegels">
-    <div class="kaartje"><b>{{ nacht_slaap or '–' }}</b><small>Slaap</small></div>
+    <div class="kaartje"><b>{{ nacht_slaap or '–' }}</b><small>Slaap</small><small>Score <strong>{{ nacht.score if nacht.score is not none and nacht.score is defined else '–' }}</strong></small></div>
     <div class="kaartje"><b>{{ nacht.rust_hr or '–' }}</b><small>Rusthartslag</small></div>
     <div class="kaartje"><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small>HRV</small></div>
   </div>

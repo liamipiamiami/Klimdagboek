@@ -43,6 +43,10 @@ class GezondheidTests(unittest.TestCase):
         page = client.get("/gezondheid").get_data(as_text=True)
         self.assertIn("1 u 30", page)
         self.assertIn("6A", page)
+        self.assertIn("Score <strong>", page)
+        self.assertIn("VRAAG COACH", page)
+        self.assertIn("VRAAG COACH", client.get("/?dicht=1").get_data(as_text=True))
+        self.assertIn("LOG DATA", client.get("/vandaag").get_data(as_text=True))
         self.assertNotIn('id="sessie"', client.get("/?dicht=1").get_data(as_text=True))
 
 

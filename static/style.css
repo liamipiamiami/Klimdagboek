@@ -978,3 +978,6 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 /* eigen periode op Gezondheid */
 .datums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.datums label{font-size:.8rem;color:var(--muted)}
 .datums input{width:100%;min-width:0}.datums button{grid-column:1/-1}
+/* "VRAAG COACH" is langer dan "LOG DATA" */
+.log-breed .data-knop[data-coach]:not(.open){width:176px}.log-breed .data-knop[data-coach]:not(.open) button{width:174px}.log-breed .data-knop[data-coach] span{max-width:130px}
+.tegels small strong{color:var(--text)}

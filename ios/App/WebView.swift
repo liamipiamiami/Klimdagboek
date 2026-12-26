@@ -49,6 +49,9 @@ struct WebView: UIViewRepresentable {
                 if case .failure = resultaat { DataStand.shared.klaar(ok: false, tekst: "Versturen lukte niet: \(tekst)") }
             }
         }
+        DataStand.shared.naarCoach = { [weak web] in
+            web?.evaluateJavaScript("window.kdNativeTap && window.kdNativeTap('coach')", completionHandler: nil)
+        }
         context.coordinator.web = web
         LiveActivityManager.shared.merk = { [weak coordinator = context.coordinator] in coordinator?.stuurMerken() }
         NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.stuurMerken),
@@ -100,6 +103,7 @@ struct WebView: UIViewRepresentable {
             if body["kind"] as? String == "ui" {
                 DataStand.shared.aan = body["data"] as? Bool ?? false
                 DataStand.shared.breed = body["breed"] as? Bool ?? false
+                DataStand.shared.coach = !(body["coach"] as? String ?? "").isEmpty
                 if let hex = body["accent"] as? String, hex.hasPrefix("#"), hex.count == 7,
                    let rgb = Int(hex.dropFirst(), radix: 16) {
                     DataStand.shared.kleur = Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,

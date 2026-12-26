@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Vierkante glazen knop rechts in het midden, in de themakleur. Een tik rekt hem onderaan uit tot een tekstvak; Enter verstuurt.
+/// Vierkante glazen knop rechts net boven de menubalk, in de themakleur. Een tik rekt hem onderaan uit tot een tekstvak; Enter verstuurt.
 final class DataStand: ObservableObject {
     static let shared = DataStand()
     @Published var aan = false
@@ -35,9 +35,9 @@ struct DataKnop: View {
             if stand.aan && (open || !toetsenbord) {
                 knop
                     .padding(.trailing, 14)
-                    .padding(.bottom, open ? 10 : 0)
-                    // dicht: rechts in het midden; open: onderaan, boven het toetsenbord
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: open ? .bottomTrailing : .trailing)
+                    // dicht: net boven de menubalk; open: boven het toetsenbord
+                    .padding(.bottom, open ? 10 : Maat.balkHoogte + Maat.balkOnder + 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             if let melding = stand.melding {
                 Text(melding)
@@ -46,7 +46,7 @@ struct DataKnop: View {
                     .padding(12)
                     .modifier(GlasKaart(radius: 12))
                     .padding(.horizontal, 14)
-                    .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 10)
+                    .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 72)  // boven de knop
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
         }

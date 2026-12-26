@@ -655,11 +655,12 @@ def data_page():
         try:
             answer = ai.ask(settings, invoer.PROMPT + json.dumps(dict(keuzes), ensure_ascii=False),
                             [{"role": "user", "content": text}])
-            new, regels = invoer.verwerk(answer, row, keuzes)
+            new, regels = invoer.verwerk(answer, row, keuzes, text)
         except RuntimeError as e:
             new, fout = {}, str(e)
         except (ValueError, TypeError, KeyError, AttributeError):
-            new, fout = {}, "De AI gaf geen bruikbaar antwoord. Probeer het opnieuw."
+            # antwoord met een onverwachte vorm: het hele bericht bij de notities zetten
+            new, regels = invoer.verwerk("", row, keuzes, text)
         if new:
             entry_id = row["id"] if row else db().execute(
                 "INSERT INTO trainingen (datum, type, gebruiker) VALUES (?, 'Boulderen', ?)", (today, uid())).lastrowid

@@ -118,3 +118,11 @@ Wens eigenaar: live activiteit echt clean: hartslaggrafiek, daaronder de lopende
   Metingen staan alleen in het geheugen: na herstart van de app begint de grafiek opnieuw.
 - Hoogte is krap (max. 160 pt): niets toevoegen zonder iets weg te halen.
 - Niet op een iPhone getest.
+
+## Knop boven de menubalk, rest naar notities (2026-12-26, branch fitbit_support)
+Wensen eigenaar: AI-knop rechts net boven de menubalk (vervangt "rechts in het midden" hierboven); alles wat de AI niet
+kan verdelen komt bij de sessienotities.
+- `DataKnop.swift` en `.data-knop` in `style.css` staan weer onderaan rechts.
+- `invoer.py`: de prompt vraagt niets weg te gooien; onbekende velden en ongeldige waarden gaan naar `notities`, en bij
+  een onbruikbaar antwoord het hele bericht. Bij een fout van de AI-dienst zelf wordt niets opgeslagen.
+- Tests: `tests/test_invoer.py`. Server bijwerken en nieuwe app-build installeren.

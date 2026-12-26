@@ -893,10 +893,10 @@ body:has(#sessie[hidden]) #log.dag .line:has([name=start_tijd]){display:none}
 .fase-regel{display:flex;justify-content:space-between;gap:10px;margin:8px 0;font-size:.9rem}.fase-regel span{margin-right:auto}.fase-regel b{text-align:right;white-space:pre-line}
 .fase-regel i{width:8px;height:8px;border-radius:50%;align-self:center}
 .keuzes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.keuzes .onderdeel{flex-direction:column;justify-content:center;min-height:64px;margin:0}
-.data-knop{position:fixed;z-index:2;right:14px;top:50%;transform:translateY(-50%);display:flex;width:56px;height:56px;margin:0;border-radius:8px;background:var(--accent);border:1px solid var(--edge)}
+.data-knop{position:fixed;z-index:2;right:14px;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;width:56px;height:56px;margin:0;border-radius:8px;background:var(--accent);border:1px solid var(--edge)}
 .data-knop button{flex:none;width:54px;height:54px;padding:0;background:var(--accent);border-radius:7px}.data-knop svg{width:24px;height:24px;fill:#fff}
-.data-knop input{display:none}.data-knop.open{left:14px;width:auto;top:auto;bottom:calc(64px + env(safe-area-inset-bottom));transform:none;background:var(--solid)}.data-knop.open input{display:block;flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;padding:0 14px}
+.data-knop input{display:none}.data-knop.open{left:14px;width:auto;background:var(--solid)}.data-knop.open input{display:block;flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;padding:0 14px}
 .data-melding{position:fixed;z-index:3;left:14px;right:14px;bottom:calc(130px + env(safe-area-inset-bottom));padding:12px;border-radius:14px;background:var(--solid);border:1px solid var(--edge);font-size:.85rem}
 main{padding-bottom:130px}html.native .data-knop{display:none}
 html.native main{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
-body:has(.paneel:not([hidden])) .data-knop{display:none}
+body:has(.paneel:not([hidden])) .data-knop{display:none}body:has(.fab) .data-knop{right:88px}

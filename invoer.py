@@ -2,7 +2,8 @@
 import json, re
 
 PROMPT = """Verdeel het bericht van een klimmer over de velden van zijn dagboek. Antwoord alleen met JSON, zonder uitleg.
-Neem alleen op wat echt gezegd is; laat andere velden weg. Velden:
+Neem alleen op wat echt gezegd is; laat andere velden weg. Gooi niets weg: alles wat je niet zeker in een ander veld
+kunt zetten, komt in "notities", in de woorden van de klimmer. Velden:
 "cafeine","eten_voor","eten_na","supplementen","pijn","herstel","notities": tekst.
 "gevoel" (hoe sterk) en "plezier": 0.5-5. "gewicht": kg. "slaap_van","slaap_tot": "HH:MM".
 "workouts": lijst van teksten. "boulders": [{"graad":"6B","naam":"","status":"flash|getopt|poging"}].
@@ -11,9 +12,16 @@ TEKST = {"cafeine": "Cafeïne", "eten_voor": "Gegeten ervoor", "eten_na": "Geget
          "supplementen": "Supplementen", "pijn": "Pijn", "notities": "Notitie"}
 
 
-def verwerk(antwoord, row, blokken):
-    """Geeft ({kolom: waarde}, [regels voor de klimmer]); bestaande tekst wordt aangevuld."""
-    data = json.loads(re.search(r"\{.*\}", antwoord, re.S)[0])
+def verwerk(antwoord, row, blokken, tekst):
+    """Geeft ({kolom: waarde}, [regels voor de klimmer]); bestaande tekst wordt aangevuld.
+    Wat niet te verdelen is, komt bij de notities: desnoods het hele bericht (`tekst`)."""
+    try:
+        data = json.loads(re.search(r"\{.*\}", antwoord, re.S)[0])
+        if not isinstance(data, dict):
+            data = {}
+    except (TypeError, ValueError):
+        data = {}
+    rest = []  # door de AI genoemd, maar in geen veld te plaatsen
     nieuw, regels = {}, []
     oud = lambda k: row[k] if row and row[k] not in (None, "") else None
     voeg = lambda k, t: nieuw.__setitem__(k, "\n".join(str(x) for x in (nieuw.get(k, oud(k)), t) if x)[:4000])
@@ -29,10 +37,14 @@ def verwerk(antwoord, row, blokken):
         if isinstance(v, (int, float)) and low <= v <= high:
             nieuw[k] = v if k == "gewicht" else round(v * 2) / 2
             regels.append(f"{k.capitalize()}: {nieuw[k]}")
+        elif v not in (None, ""):
+            rest.append(f"{k.capitalize()}: {v}")
     for k in ("slaap_van", "slaap_tot"):
         if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(data.get(k))):
             nieuw[k] = data[k]
             regels.append(f"{'Gaan slapen' if k == 'slaap_van' else 'Wakker'}: {data[k]}")
+        elif data.get(k) not in (None, ""):
+            rest.append(f"{'Gaan slapen' if k == 'slaap_van' else 'Wakker'}: {data[k]}")
     for w in data.get("workouts") or []:
         if isinstance(w, str) and w.strip():
             voeg("oefeningen", w.strip()[:200])
@@ -49,4 +61,13 @@ def verwerk(antwoord, row, blokken):
             blocks[k] = {"min": int(m), "info": blocks.get(k, {}).get("info")}
             nieuw["blokken"] = json.dumps(blocks)
             regels.append(f"{namen[k]}: {int(m)} min")
+        else:
+            rest.append(f"{namen.get(k, k)}: {m}")
+    bekend = {*TEKST, "herstel", "gevoel", "plezier", "gewicht", "slaap_van", "slaap_tot", "workouts", "boulders", "blokken"}
+    rest += [f"{k}: {v}" for k, v in data.items() if k not in bekend and v not in (None, "", [], {})]
+    if not nieuw and not rest:
+        rest = [tekst]
+    for r in rest:
+        voeg("notities", r)
+        regels.append(f"Notitie: {r}")
     return nieuw, regels

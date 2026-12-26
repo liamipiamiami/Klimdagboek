@@ -3,7 +3,7 @@ import json
 from datetime import date, timedelta
 from statistics import mean, median, pstdev
 
-KALIBRATIE = 19          # nachten met HRV voordat de eigen basislijn telt
+KALIBRATIE = 30          # nachten met HRV en dagen training voordat je eigen basislijn telt
 VENSTER = 60             # de basislijn kijkt zoveel dagen terug
 SLAAP_DOEL = 480         # 8 uur
 FASE_DOEL = 270          # 4,5 uur diep + REM samen
@@ -63,6 +63,17 @@ def belasting(entry, max_hr):
     return duur * (.6 + entry["intensiteit"] / 4 if entry["intensiteit"] else 1.8)
 
 
+def gewend(per, dag):
+    """(normale sessiebelasting van de afgelopen tijd, dagen sinds je eerste training).
+    De belasting is None zolang er geen 30 dagen (en minstens 4 sessies) zijn."""
+    eerder = {d: b for d, b in per.items() if b and d < dag.isoformat()}
+    dagen = (dag - date.fromisoformat(min(eerder))).days if eerder else 0
+    recent = [b for d, b in eerder.items() if d >= (dag - timedelta(VENSTER)).isoformat()]
+    if dagen < KALIBRATIE or len(recent) < 4:
+        return None, min(dagen, KALIBRATIE)
+    return median(recent), KALIBRATIE
+
+
 def herstel(dag, nachten, trainingen, max_hr):
     """Herstelscore voor `dag` (date), zoals Garmins trainingsgereedheid. None zonder metingen."""
     sleutel = dag.isoformat()
@@ -96,21 +107,25 @@ def herstel(dag, nachten, trainingen, max_hr):
         if not e["concept"]:
             per[e["datum"]] = per.get(e["datum"], 0) + belasting(e, max_hr)
     last = lambda i: per.get((dag - timedelta(i)).isoformat(), 0)
-    vers = sum(f * last(i) for i, f in enumerate((1, .8, .5, .3)))
-    fractie = _klem(1 - (vers - 80) / 400)
-    week, maand = sum(map(last, range(7))), sum(map(last, range(28))) / 4
-    if maand > 60 and week > 1.3 * maand:            # deze week veel meer dan gewend
-        fractie = _klem(fractie - min(.3, week / maand - 1.3))
-    delen.append(("Training laatste dagen", fractie, 30,
-                  "licht" if fractie > .8 else "stevig" if fractie > .45 else "zwaar"))
+    normaal, trainingsdagen = gewend(per, dag)
+    if normaal:                                      # pas na de kalibratie weten we wat zwaar is voor jou
+        vers = sum(f * last(i) for i, f in enumerate((1, .8, .5, .3))) / normaal
+        fractie = _klem(1 - (vers - .3) / 2.3)
+        week = sum(map(last, range(7)))
+        gewoon = sum(map(last, range(7, VENSTER))) / (min(VENSTER, (dag - date.fromisoformat(min(per))).days + 1) - 7) * 7
+        if gewoon and week > 1.3 * gewoon:           # deze week veel meer dan gewend
+            fractie = _klem(fractie - min(.3, week / gewoon - 1.3))
+        zwaarte = "licht" if fractie > .8 else "stevig" if fractie > .45 else "zwaar"
+        delen.append(("Training laatste dagen", fractie, 30, f"{zwaarte} voor jou"))
     score = round(100 * sum(f * g for _, f, g, _ in delen) / sum(g for _, _, g, _ in delen))
     if score_nacht is not None and score_nacht < 40:
         score = min(score, 49)
     hrv_nachten = basislijn(nachten, morgen, "hrv")[2]
-    if basis is None:
+    if basis is None or not normaal:
         score = min(score, 90)
     niveau, kleur = next((n, k) for grens, n, k in ((95, "Uitstekend", "top"), (75, "Hoog", "hoog"), (50, "Redelijk", "midden"),
                                                      (25, "Laag", "laag"), (0, "Slecht", "slecht")) if score >= grens)
     return {"score": score, "niveau": niveau, "kleur": kleur,
             "delen": [{"naam": n, "uitleg": u, "pct": round(100 * f)} for n, f, _, u in delen],
-            "kalibratie": f"{min(hrv_nachten, KALIBRATIE)}/{KALIBRATIE}" if basis is None else None}
+            "kalibratie": None if basis is not None and normaal else
+            f"{min(hrv_nachten, KALIBRATIE)}/{KALIBRATIE} nachten, {trainingsdagen}/{KALIBRATIE} dagen training"}

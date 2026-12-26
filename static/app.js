@@ -1,5 +1,13 @@
 const $ = s => document.querySelector(s);
 
+// niet zoomen en niet kopiëren (Safari negeert user-scalable=no); typen in velden blijft gewoon werken
+['gesturestart', 'gesturechange', 'dblclick'].forEach(soort => document.addEventListener(soort, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+['copy', 'cut', 'contextmenu'].forEach(soort => document.addEventListener(soort, e => {
+  if (!e.target.closest?.('.text code')) e.preventDefault();  // het adres bij Google Health koppelen moet je kunnen overnemen
+}));
+
 // logknop breed bij omhoog scrollen, compact bij omlaag
 const scrollStand = new WeakMap();
 document.addEventListener('scroll', e => {

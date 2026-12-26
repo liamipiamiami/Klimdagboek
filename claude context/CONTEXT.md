@@ -193,3 +193,18 @@ fasen in verschillende kleuren, uit de urenverdeling. Dit bestand bij elke wijzi
 - Na aanpassen van de urenverdeling verandert de balk pas na herladen.
 - Alleen website: server bijwerken is genoeg, geen nieuwe app-build nodig.
 - Tests: `tests/test_grafieken.py`. Getest met unittests en Chromium, niet op een iPhone.
+
+## Geen zoom, eigen kalibratie, Gezondheid met eigen periode (2026-12-26, branch fitbit_support)
+Wensen eigenaar: niet kunnen zoomen of kopiëren; herstelscore op basis van jezelf met 30 dagen kalibratie; hartslag als
+schakelaar (links/rechts) onder de slaapverdeling en weg bij sessieverloop; pagina staat stil tijdens het wijzen in een
+grafiek; Gezondheid eerst Vandaag, dan gemiddelden, ook tussen twee datums; simpele hartslag in de timer (grafiek links,
+getal rechts, anders dan de Live Activity); "terug naar vandaag" vierkant zoals de logknop, links boven Vandaag.
+Dit bestand bij elke wijziging bijwerken.
+- Zoom/kopiëren: viewport + `app.js` + onderaan `style.css`. Uitzondering: `.text code` (adres bij Google Health koppelen).
+- `scores.py`: `KALIBRATIE = 30` (nachten met HRV én dagen sinds de eerste training, minstens 4 sessies). Trainingszwaarte
+  is relatief: t.o.v. je mediane sessie van de laatste 60 dagen. Tijdens kalibratie telt training niet mee, score
+  hooguit 90 en "voorlopig". Geldt ook voor de HRV-basislijn van de slaapscore.
+- Grafieken met `data-graf`: `touch-action:none`, dus scrollen kan niet door op de grafiek te beginnen (bewust).
+- Gezondheid: `?van=&tot=` (server begrenst op vandaag en hooguit een jaar) naast 7/30/90 dagen.
+- `#to-today`: positie in de app spiegelt `DataKnop.swift` (waarden staan ook in `style.css`); samen aanpassen.
+- Alleen website: server bijwerken is genoeg. Getest met unittests en Chromium, niet op een iPhone.

@@ -952,3 +952,29 @@ body:has([data-dag]) .data-knop{display:none}
 /* profielknop boven de Agenda-balk, op één lijn met de titel */
 body:has(.agendatitel) .account{z-index:6;top:calc(env(safe-area-inset-top) + 6px)}
 body:has(.agendatitel) .pmenu-list{z-index:7;top:calc(env(safe-area-inset-top) + 58px)}
+/* niet zoomen, niet selecteren of kopiëren; invoervelden blijven bruikbaar */
+html{touch-action:pan-x pan-y}
+body,.bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+/* hartslag-schakelaar onder de slaapverdeling */
+.hr-schakel{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:.9rem;color:var(--muted)}
+.hr-schakel input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:51px;height:31px;min-height:0;margin:0;padding:0;border:0;border-radius:999px;background:var(--field)}
+.hr-schakel input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff}
+.hr-schakel input:checked{background:var(--accent)}.hr-schakel input:checked::after{left:22px}
+/* vinger op een grafiek: de pagina staat stil */
+.graf[data-graf]{touch-action:none}
+/* live hartslag in de timerkaart: grafiek links, getal rechts */
+.sessiekaart #live{display:flex;align-items:center;gap:12px;background:none;border:0;padding:4px 0}
+.sessiekaart #live[hidden]{display:none}
+#live-graf{flex:1;min-width:0}
+.sessiekaart .live-bpm{flex:none;min-width:84px;margin:0;text-align:right}.live-bpm b{display:block;font-size:2.6rem;line-height:1.1}
+/* terug naar vandaag: zelfde vierkant en hoogte als de logknop, maar links boven Vandaag */
+#to-today,html.native #to-today{left:calc((100% - min(420px,100% - 24px))/2 + 5px + (min(420px,100% - 24px) - 10px)/6 - 28px);transform:none;width:56px;height:56px;min-height:0;padding:0;border-radius:8px;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;border:1px solid var(--edge)}
+#to-today[hidden]{display:none}
+#to-today:active{transform:scale(.94)}
+#to-today svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* in de app: gespiegeld aan DataKnop.swift (21 pt capsulerand op iOS 26, 88 pt boven de onderrand) */
+html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px + env(safe-area-inset-bottom))}
+/* eigen periode op Gezondheid */
+.datums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.datums label{font-size:.8rem;color:var(--muted)}
+.datums input{width:100%;min-width:0}.datums button{grid-column:1/-1}

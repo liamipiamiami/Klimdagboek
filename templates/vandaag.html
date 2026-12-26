@@ -14,11 +14,11 @@
   {% if gereed %}
   <details class="kaartje herstelkaart niveau-{{ gereed.kleur }}">
     <summary>
-      <span class="herstel-rij"><span class="kopje">Herstelscore</span><span><b>{{ gereed.score }}</b> {{ gereed.niveau }}</span></span>
+      <span class="herstel-rij"><span class="kopje">Herstelscore</span><span><b>{{ gereed.score }}</b> {{ gereed.niveau }}{% if gereed.kalibratie %} (voorlopig){% endif %}</span></span>
       <svg class="herstel-balk" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ gereed.score }}" height="4"/></svg>
     </summary>
     {% for d in gereed.delen %}<p class="regel"><span>{{ d.naam }}</span><b>{{ d.uitleg }}</b></p>{% endfor %}
-    {% if gereed.kalibratie %}<p class="muted klein">HRV wordt gekalibreerd: {{ gereed.kalibratie }} nachten.</p>{% endif %}
+    {% if gereed.kalibratie %}<p class="muted klein">Voorlopig, kalibreren: {{ gereed.kalibratie }}.</p>{% endif %}
   </details>
   {% else %}
   <section class="kaartje herstelkaart">
@@ -35,8 +35,8 @@
       <p id="sessie-tijd" class="grote-tijd">00:00</p>
     </div>
     <div id="live" hidden>
+      <svg id="live-graf" class="graf" viewBox="0 0 220 70" role="img" aria-label="Live hartslag"></svg>
       <p class="live-bpm"><b id="live-bpm">–</b> bpm</p>
-      <svg id="live-graf" class="graf" viewBox="0 0 320 130" role="img" aria-label="Live hartslag en onderdelen"></svg>
     </div>
     <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"><span>Start sessie</span></button>
     <div class="knoppen-rij">
@@ -59,15 +59,14 @@
   </div>
   <div class="kaartje">
     <p class="kopje">Slaapverdeling</p>
-    {% if slaap and 'class="hr"' in slaap %}<label class="hr-keuze"><input type="checkbox" data-hr="slaap" checked> Hartslag</label>{% endif %}
     {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor {{ 'vannacht' if vandaag else 'die nacht' }}.</p>{% endif %}
+    {% if slaap and 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
   </div>
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
 
   {% if verloop %}
   <div id="verloop" data-max="{{ max_hr }}">
     <h2 class="sectie">Sessieverloop</h2>
-    {% if 'class="hr"' in verloop.svg %}<label class="hr-keuze"><input type="checkbox" data-hr="sessie" checked> Hartslag</label>{% endif %}
     {% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}
   </div>
   {% elif not vandaag %}

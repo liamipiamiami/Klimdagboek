@@ -37,7 +37,7 @@ class GezondheidTests(unittest.TestCase):
         with client.session_transaction() as s:
             s["uid"], s["v"] = 1, web.fingerprint("hash")
         self.assertEqual(client.get("/").headers["Location"], "/vandaag")
-        for url in ("/vandaag", "/gezondheid", "/gezondheid?dagen=7", "/gezondheid/koppelen",
+        for url in ("/vandaag", "/gezondheid", "/gezondheid?dagen=7", "/gezondheid?van=2026-03-10&tot=2026-03-01", "/gezondheid?van=x&tot=", "/gezondheid/koppelen",
                     "/?dicht=1", f"/?dag={today}", "/account"):
             self.assertEqual(client.get(url).status_code, 200, url)
         page = client.get("/gezondheid").get_data(as_text=True)

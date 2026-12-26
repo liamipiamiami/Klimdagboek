@@ -15,7 +15,7 @@
   window.kdMetingen = run => (data.punten || []).flatMap((p, i, all) =>
     p ? [`${Math.round(run.start + (i + .5) / all.length * (Date.now() - run.start))}:${Math.round((p[0] + p[1]) / 2)}`] : []).join(',');
 
-  // live hartslag zoals in de Live Activity, met daaronder de balk met onderdelen
+  // live hartslag: eenvoudige lijn links, het getal rechts
   const live = run => {
     const vak = $('#live');
     vak.hidden = !run;
@@ -26,23 +26,11 @@
     let d = '', gat = true;
     punten.forEach((p, i) => {
       if (!p) { gat = true; return; }
-      d += `${gat ? 'M' : 'L'}${((i + .5) / punten.length * 292).toFixed(1)},${(6 + (hoog - (p[0] + p[1]) / 2) / (hoog - laag) * 84).toFixed(1)}`;
+      d += `${gat ? 'M' : 'L'}${((i + .5) / punten.length * 220).toFixed(1)},${(4 + (hoog - (p[0] + p[1]) / 2) / (hoog - laag) * 62).toFixed(1)}`;
       gat = false;
     });
-    const nu = Date.now(), duur = Math.max(nu - run.start, 60000), x = t => (t - run.start) / duur * 320;
-    let vorige = run.start;
-    const delen = (run.marks || []).map(([key, t], i) => {
-      const a = vorige, w = x(t) - x(a);
-      vorige = t;
-      const naam = document.querySelector(`#paneel-lijst [data-key="${CSS.escape(key)}"] span`)?.textContent || key;
-      return `<rect class="b${i % 6}" x="${x(a)}" y="100" width="${Math.max(1, w - 2)}" height="22" rx="5"/>`
-        + `<text class="fasenaam" x="${x(a) + w / 2}" y="115" text-anchor="middle">${w > naam.length * 6 ? naam.replace(/[<&]/g, '') : i + 1}</text>`;
-    }).join('');
-    const rest = 320 - x(vorige);
-    $('#live-graf').innerHTML = (d ? `<path class="hr-lijn" d="${d}"/><text x="320" y="12" text-anchor="end">${Math.round(hoog)}</text><text x="320" y="90" text-anchor="end">${Math.round(laag)}</text>`
-      : `<text x="160" y="52" text-anchor="middle">${bridge ? 'Wachten op de hartslagband…' : 'Live hartslag werkt in de iPhone-app'}</text>`)
-      + delen + `<rect class="fase-nu" x="${x(vorige)}" y="100" width="${Math.max(0, rest)}" height="22" rx="5"/>`
-      + (rest > 30 ? `<text x="${x(vorige) + rest / 2}" y="115" text-anchor="middle">nu</text>` : '');
+    $('#live-graf').innerHTML = d ? `<path class="hr-lijn" d="${d}"/>`
+      : `<text x="110" y="38" text-anchor="middle">${bridge ? 'Wachten op de hartslagband…' : 'Alleen in de iPhone-app'}</text>`;
   };
 
   const draw = () => {

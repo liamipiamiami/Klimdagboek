@@ -522,7 +522,7 @@ def day_page(day):
 
 def readiness(day):
     entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ?",
-                           (uid(), (day - timedelta(days=27)).isoformat(), day.isoformat())).fetchall()
+                           (uid(), (day - timedelta(days=scores_mod.VENSTER + scores_mod.KALIBRATIE)).isoformat(), day.isoformat())).fetchall()
     return scores_mod.herstel(day, all_nights(), entries, voorkeur()["max_hr"] or 190)
 
 
@@ -725,12 +725,17 @@ def health_page():
     days = request.args.get("dagen", 30, type=int)
     days = days if days in (7, 30, 90) else 30
     today = datetime.now(TZ).date()
-    first = today - timedelta(days=days - 1)
-    span_ = (uid(), first.isoformat(), today.isoformat())
+    first, last = today - timedelta(days=days - 1), today
+    van, tot = parse_date(request.args.get("van")), parse_date(request.args.get("tot"))
+    if van and tot:  # eigen periode: volgorde maakt niet uit, niet in de toekomst, hooguit een jaar
+        last = min(max(van, tot), today)
+        first = max(min(van, tot, last), last - timedelta(days=365))
+        days = (last - first).days + 1
+    span_ = (uid(), first.isoformat(), last.isoformat())
     google_health.sync_in_background(DB_PATH, uid())
     nights = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag BETWEEN ? AND ?", span_).fetchall()
     entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ?", span_).fetchall()
-    climbs = [c for day in ticks_between(first, today).values() for c in day]
+    climbs = [c for day in ticks_between(first, last).values() for c in day]
     counts = {}
     for b in boulder_rows(climbs, own_boulders(entries)):
         grade = (b["graad"] or "").strip().upper()
@@ -739,12 +744,13 @@ def health_page():
     top = max(counts.values(), default=1)
     state = db().execute("SELECT tijd, fout FROM gezondheid_sync WHERE gebruiker=?", (uid(),)).fetchone()
     night = night_of(today)
-    vandaag = [e for e in entries if e["datum"] == today.isoformat()]
+    vandaag = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=?", (uid(), today.isoformat())).fetchall()
     return render_template(
         "gezondheid.html", dagen=days, trends=trends(nights, entries, first, days), nacht=night, slaap=sleep_chart(night),
         nacht_slaap=hours(night["slaap_min"]) if night.get("slaap_min") else None,
         vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
-        bereik=f"{first.day} {MAANDEN[first.month - 1][:3]} – {today.day} {MAANDEN[today.month - 1][:3]}",
+        eigen=bool(van and tot), van=first.isoformat(), tot=last.isoformat(), vandaag_iso=today.isoformat(),
+        bereik=" – ".join(f"{d.day} {MAANDEN[d.month - 1][:3]}" + ("" if d.year == today.year else f" {d.year}") for d in (first, last)),
         herstel=recovery(nights, all_nights()), belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,

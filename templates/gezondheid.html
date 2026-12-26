@@ -5,13 +5,38 @@
 {% include "menu.html" %}
 <div class="tabpagina">
   <h1 class="titel">Gezondheid</h1>
-  <h2 class="sectie">Gemiddeld</h2>
+  <h2 class="sectie">Vandaag</h2>
+  <div class="tegels">
+    <div class="kaartje"><b>{{ nacht_slaap or '–' }}</b><small>Slaap</small></div>
+    <div class="kaartje"><b>{{ nacht.rust_hr or '–' }}</b><small>Rusthartslag</small></div>
+    <div class="kaartje"><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small>HRV</small></div>
+  </div>
+  {% if slaap %}<div class="kaartje">{{ slaap }}</div>{% endif %}
+  {% for item in vandaag %}{% set e = item.e %}
+  <div class="kaartje">
+    <p class="kopje">{{ e.type }} {% if e.start_tijd %}{{ e.start_tijd }}–{{ e.eind_tijd or '' }}{% endif %}</p>
+    {% for naam, label in [('duur_min', 'Duur (min)'), ('gevoel', 'Sterkte'), ('plezier', 'Plezier'), ('slaap_uren', 'Slaap (uur)'), ('cafeine', 'Cafeïne'), ('eten_voor', 'Gegeten ervoor'), ('eten_na', 'Gegeten erna'), ('supplementen', 'Supplementen'), ('pijn', 'Pijn'), ('gewicht', 'Gewicht (kg)'), ('notities', 'Notities')] %}
+    {% if e[naam] %}<p class="fase-regel"><span>{{ label }}</span><b>{{ e[naam] }}</b></p>{% endif %}{% endfor %}
+    {% for titel, tekst in e.oefeningen|workoutlijst %}{% if tekst %}<details class="wk"><summary><span>{{ titel }}</span></summary><div>{{ tekst }}</div></details>{% else %}<p class="fase-regel"><span>Workout</span><b>{{ titel }}</b></p>{% endif %}{% endfor %}
+    {% for naam, min, info in item.blokken %}<p class="fase-regel"><span>{{ naam }}{% if info %}: {{ info }}{% endif %}</span><b>{{ min or '–' }} min</b></p>{% endfor %}
+    {% for b in e.boulders|lijst %}<p class="fase-regel"><span>Boulder {{ b.graad }} {{ b.naam }}</span><b>{{ b.status }}</b></p>{% endfor %}
+    {% for w in e.sets|lijst %}<p class="fase-regel"><span>{{ w.naam }}</span><b>{{ w.sets or '' }} × {{ w.sec ~ ' s' if w.sec else (w.reps or '') }}</b></p>{% endfor %}
+  </div>
+  {% if item.verloop %}{% with v = item.verloop %}{% include "sessiegrafiek.html" %}{% endwith %}{% endif %}
+  {% else %}<p class="muted klein">Vandaag nog niets gelogd.</p>{% endfor %}
+
+  <h2 class="sectie" id="gemiddeld">Gemiddeld</h2>
   <div class="periode">
     <nav aria-label="Periode">
-      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}" {% if n == dagen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
+      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}#gemiddeld" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
     </nav>
     <small>{{ bereik }}</small>
   </div>
+  <form class="datums" method="get" action="{{ url_for('health_page') }}#gemiddeld">
+    <label>Van <input type="date" name="van" value="{{ van }}" max="{{ vandaag_iso }}" required></label>
+    <label>Tot en met <input type="date" name="tot" value="{{ tot }}" max="{{ vandaag_iso }}" required></label>
+    <button class="wide">Toon gemiddelde</button>
+  </form>
 
   <h2 class="sectie">Herstel <small>Gemiddelden</small></h2>
   <div class="tegels">
@@ -60,25 +85,6 @@
   <h2 class="sectie">Verloop per dag</h2>
   {% for t in trends %}<div class="kaartje"><p class="fase-regel"><span>{{ t.naam }}</span><b>{% if t.gem %}gem. {{ t.gem }}{% else %}–{% endif %}</b></p>{{ t.svg }}</div>{% endfor %}
 
-  <h2 class="sectie">Vandaag</h2>
-  <div class="tegels">
-    <div class="kaartje"><b>{{ nacht_slaap or '–' }}</b><small>Slaap</small></div>
-    <div class="kaartje"><b>{{ nacht.rust_hr or '–' }}</b><small>Rusthartslag</small></div>
-    <div class="kaartje"><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small>HRV</small></div>
-  </div>
-  {% if slaap %}<div class="kaartje">{{ slaap }}</div>{% endif %}
-  {% for item in vandaag %}{% set e = item.e %}
-  <div class="kaartje">
-    <p class="kopje">{{ e.type }} {% if e.start_tijd %}{{ e.start_tijd }}–{{ e.eind_tijd or '' }}{% endif %}</p>
-    {% for naam, label in [('duur_min', 'Duur (min)'), ('gevoel', 'Sterkte'), ('plezier', 'Plezier'), ('slaap_uren', 'Slaap (uur)'), ('cafeine', 'Cafeïne'), ('eten_voor', 'Gegeten ervoor'), ('eten_na', 'Gegeten erna'), ('supplementen', 'Supplementen'), ('pijn', 'Pijn'), ('gewicht', 'Gewicht (kg)'), ('notities', 'Notities')] %}
-    {% if e[naam] %}<p class="fase-regel"><span>{{ label }}</span><b>{{ e[naam] }}</b></p>{% endif %}{% endfor %}
-    {% for titel, tekst in e.oefeningen|workoutlijst %}{% if tekst %}<details class="wk"><summary><span>{{ titel }}</span></summary><div>{{ tekst }}</div></details>{% else %}<p class="fase-regel"><span>Workout</span><b>{{ titel }}</b></p>{% endif %}{% endfor %}
-    {% for naam, min, info in item.blokken %}<p class="fase-regel"><span>{{ naam }}{% if info %}: {{ info }}{% endif %}</span><b>{{ min or '–' }} min</b></p>{% endfor %}
-    {% for b in e.boulders|lijst %}<p class="fase-regel"><span>Boulder {{ b.graad }} {{ b.naam }}</span><b>{{ b.status }}</b></p>{% endfor %}
-    {% for w in e.sets|lijst %}<p class="fase-regel"><span>{{ w.naam }}</span><b>{{ w.sets or '' }} × {{ w.sec ~ ' s' if w.sec else (w.reps or '') }}</b></p>{% endfor %}
-  </div>
-  {% if item.verloop %}{% with v = item.verloop %}{% include "sessiegrafiek.html" %}{% endwith %}{% endif %}
-  {% else %}<p class="muted klein">Vandaag nog niets gelogd.</p>{% endfor %}
 </div>
 {% set tab = 'gezondheid' %}{% include "nav.html" %}
 {% endblock %}

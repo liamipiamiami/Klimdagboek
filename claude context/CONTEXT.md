@@ -275,3 +275,12 @@ Wens eigenaar: de knop alleen op de AI-pagina; breedte gelijk aan de menubalk; t
 - Browserweergave gebruikt dezelfde brede knop boven de menubalk; het verborgen invoerveld neemt geen breedte in als de knop dicht is. Tik opent het invoerveld, Enter of de knop verstuurt naar dezelfde AI-chat. De oude AI-composer is verwijderd.
 - De bestaande chatfunctie accepteert nu ook tekst rechtstreeks vanuit het native invoerveld; de verborgen verzendknop blokkeert die route niet.
 - De push van `ios/App/**` triggert `.github/workflows/iphone-app.yml`; die bouwt de IPA en vervangt het bestand in release `iphone-fitbit`. Buildresultaat moet nog worden gecontroleerd; geen Xcode-build lokaal beschikbaar.
+
+
+## Log Data-knop terug op Vandaag, agenda en Gezondheid; AI-laadstatus hersteld (2026-12-26, branch fitbit_support)
+Wens eigenaar: AI voorlopig niet gebruiken; Log Data-knop alleen op Vandaag, agenda en Gezondheid terugzetten. Ook de oneindige melding "Verwerken…" bij AI-vragen oplossen.
+- `templates/base.html`: knop wordt gerenderd voor `today_page`, `health_page` en de agendaweergave `index` zonder dagdetailparameter. Geen knop op AI of andere pagina's; geen AI-provider vereist.
+- `static/native.js`: native knop wordt zichtbaar zodra de pagina een `.data-knop` bevat; geen AI-only selector meer. Live workout, modaal en profielmenu blijven de bestaande uitzonderingen.
+- `ios/App/DataKnop.swift`: de native melding "Verwerken…" verschijnt alleen voor de gewone Log Data-actie, niet voor AI-chat. De AI-chat gebruikt zijn eigen laadstatus in het chatvenster; de oude native melding kon blijven staan omdat er geen native data-callback na de AI-response wordt verstuurd.
+- `static/app.js`: laadklasse en verzendknop worden nu in `finally` opgeruimd, zodat de AI-chat ook na fouten opnieuw gebruikt kan worden.
+- IPA-build wordt door de bestaande workflow gestart omdat `ios/App/**` is aangepast; buildresultaat nog controleren.

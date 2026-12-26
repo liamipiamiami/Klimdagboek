@@ -138,7 +138,9 @@ struct DataKnop: View {
         guard !bericht.isEmpty else { return }
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         tekst = ""
-        stand.melding = "Verwerken…"
+        // Alleen de Log Data-aanvraag gebruikt de native voortgangsmelding.
+        // De AI-chat toont zijn eigen laadstatus in het gesprek en stuurt geen native data-callback.
+        if !stand.ai && !stand.coach { stand.melding = "Verwerken…" }
         stand.verstuur(bericht)
     }
 }

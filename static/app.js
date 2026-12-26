@@ -580,11 +580,12 @@ if ($('#coach') && $('#weeks')) {
       reply.textContent = 'Geen verbinding of het duurde te lang. Probeer opnieuw.';
     } finally {
       clearTimeout(timer);
+      // Ook bij een netwerk-/parsefout de laadstatus altijd opruimen en opnieuw verzenden toelaten.
+      reply.classList.remove('wait');
+      send.disabled = false;
     }
-    reply.classList.remove('wait');
     if (answer) history_.push({ role: 'user', content: text }, { role: 'assistant', content: answer });
     else question.value = text;
-    send.disabled = false;
     reply.scrollIntoView({ block: 'start' });
   };
   send.addEventListener('click', ask);

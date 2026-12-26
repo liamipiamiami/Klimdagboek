@@ -85,6 +85,10 @@ struct WebView: UIViewRepresentable {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
+            if body["kind"] as? String == "haptic" {
+                Haptiek.tril(body["soort"] as? String ?? "licht")
+                return
+            }
             if body["kind"] as? String == "popup" {
                 NativeBalk.shared.zetPopup(body["popup"] as? [String: Any])
                 return
@@ -206,6 +210,19 @@ struct WebView: UIViewRepresentable {
                 controller = volgende
             }
             return controller
+        }
+    }
+}
+
+/// Trillingen op verzoek van de website.
+enum Haptiek {
+    static func tril(_ soort: String) {
+        switch soort {
+        case "keuze": UISelectionFeedbackGenerator().selectionChanged()
+        case "succes": UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case "waarschuwing": UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case "zwaar": UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
     }
 }

@@ -164,3 +164,17 @@ hoger; slaap- en sessieverdeling groter met een slider. Dit bestand bij elke wij
 - `grafieken.py` zet `data-graf` op de SVG; `vandaag.js` maakt de schuif (tijd, fase/onderdeel, hartslag).
 - Live Activity alleen lezen (ongeveer 160 pt, het maximum). `LogOnderdeelIntent` en de wachtrij staan er nog, ongebruikt.
 - iOS-code niet gebouwd; nieuwe app-build en bijgewerkte server nodig.
+
+## Herstelscore, strengere slaapscore, live grafiek, haptics (2026-12-26, branch fitbit_support)
+Wensen eigenaar: slaapscore strenger (als Garmin; 100 pas met gekalibreerde goede HRV, minimaal 8 u, 4,5 u diep+REM samen
+en meer factoren); "Klaar om te starten" en "Bouldersessie" weg; herstelscore boven de timer (slaap, zware training, HRV
+van de laatste dagen, op basis van Garmin); live hartslaggrafiek in de timerkaart; schuifbalken zonder kleurvulling;
+fasenbalk onder de hartslag; meer haptics; IPA als het kan. Dit bestand bij elke wijziging bijwerken.
+- `scores.py` (nieuw) vervangt `sleep_score`. Kalibratie: 19 nachten met HRV binnen 60 dagen, tot dan hooguit 90.
+  Slaap: duur 35, diep+REM 30, HRV 15, efficiëntie 10, rusthartslag 5, vaste bedtijd 5.
+- Herstelscore (alleen Vandaag): slaap vannacht 25, 3 nachten 15, HRV 7 dagen 20, rusthartslag 10, trainingsbelasting 30.
+  Eigen schatting naar Garmins trainingsgereedheid, niet hun formule.
+- `vandaag.js`: live grafiek uit `window.kdHartslag`; `grafieken.py`: hogere fasenbalk die meeloopt met de schuif.
+- Haptics: `native.js` (`window.kdHaptic`, `kind: 'haptic'`) en `Haptiek` in `WebView.swift` (nieuwe app-build nodig).
+- IPA kan niet op Linux gebouwd worden: de workflow zet hem in release `iphone-fitbit`.
+- Tests: `tests/test_scores.py`. Niet op een iPhone getest.

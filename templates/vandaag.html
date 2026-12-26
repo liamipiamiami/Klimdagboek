@@ -10,12 +10,27 @@
   <h1 class="titel">{{ 'Vandaag' if vandaag else datum }}</h1>
   {% if vandaag %}<p class="datum">{{ datum }}</p>{% endif %}
 
+  {% if vandaag %}
+  <section class="kaartje herstelkaart">
+    <p class="kopje">Herstelscore</p>
+    {% if gereed %}
+    <p class="herstel-kop {{ gereed.kleur }}"><b>{{ gereed.score }}</b><span>{{ gereed.niveau }}</span></p>
+    <svg class="herstel-balk {{ gereed.kleur }}" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ gereed.score }}" height="4"/></svg>
+    {% for d in gereed.delen %}<p class="regel"><span>{{ d.naam }}</span><b>{{ d.uitleg }}</b></p>{% endfor %}
+    {% if gereed.kalibratie %}<p class="muted klein">HRV wordt gekalibreerd: {{ gereed.kalibratie }} nachten.</p>{% endif %}
+    {% else %}<p class="muted klein">Nog geen slaap- of HRV-metingen voor een score.</p>{% endif %}
+  </section>
+  {% endif %}
+
   {% if vandaag and klaar %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}
   {% if vandaag and not klaar %}
   <section class="kaartje sessiekaart">
-    <div class="kop"><p class="kopje">Bouldersessie</p><span id="sessie-status" class="chip-status">Klaar om te starten</span></div>
     <div class="tijdrij">
       <p id="sessie-tijd" class="grote-tijd">00:00</p>
+    </div>
+    <div id="live" hidden>
+      <p class="live-bpm"><b id="live-bpm">–</b> bpm</p>
+      <svg id="live-graf" class="graf" viewBox="0 0 320 130" role="img" aria-label="Live hartslag en onderdelen"></svg>
     </div>
     <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"><span>Start sessie</span></button>
     <div class="knoppen-rij">

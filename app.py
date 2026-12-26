@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import grafieken, invoer
+import scores as scores_mod
 import ai, bibliotheek, boardsesh, database, fases, google_health, klimmen, oefeningen, onderzoek, routines, workoutnotities, workouts
 
 DB_PATH = os.environ.get("KD_DB", "klimdagboek.db")
@@ -512,17 +513,24 @@ def day_page(day):
     return render_template(
         "vandaag.html", vandaag=day == today, day=day, today=today,
         datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}" + ("" if day.year == today.year else f" {day.year}"),
+        gereed=readiness(day) if day == today else None,
         klaar=session_done(entry), blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night),
         verloop=session_chart(entry), types=TYPES, nacht=night, entry=entry, climbs=ticks_between(day, day).get(day.isoformat(), []),
         oefengroepen=oefeningen.groepen(DB_PATH),
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
 
 
+def readiness(day):
+    entries = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ?",
+                           (uid(), (day - timedelta(days=27)).isoformat(), day.isoformat())).fetchall()
+    return scores_mod.herstel(day, all_nights(), entries, voorkeur()["max_hr"] or 190)
+
+
 def night_of(day):
     row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), day.isoformat())).fetchone()
     night = dict(row) if row else {}
     if night:
-        night["score"] = sleep_score(night)
+        night["score"] = scores_mod.slaapscore(night, all_nights())
     return night
 
 
@@ -578,17 +586,11 @@ def session_finish(entry_id):
     return app.json.response(ok=True)
 
 
-def sleep_score(r):
-    """Eigen schatting 0-100: Google geeft de slaapscore van Fitbit niet door."""
-    if not all(r[k] for k in ("slaap_min", "bed_min", "diep", "rem")):
-        return None
-    duur = min(r["slaap_min"] / 480, 1)
-    fasen = min((r["diep"] + r["rem"]) / r["slaap_min"] / 0.45, 1)
-    rust = min(max((r["slaap_min"] / r["bed_min"] - 0.7) / 0.25, 0), 1)
-    return round(50 * duur + 25 * fasen + 25 * rust)
+def all_nights():
+    return db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=?", (uid(),)).fetchall()
 
 
-def recovery(rows):
+def recovery(rows, history):
     def mean(values):
         values = [v for v in values if v]
         return sum(values) / len(values) if values else None
@@ -596,7 +598,7 @@ def recovery(rows):
     with_bed = [r for r in rows if r["slaap_min"] and r["bed_min"]]
     stages = [(label, mean(r[key] for r in rows)) for key, label in (("diep", "Diep"), ("rem", "REM"), ("licht", "Licht"))]
     total = sum(v or 0 for _, v in stages)
-    scores = [s for s in map(sleep_score, rows) if s is not None]
+    scores = [s for s in (scores_mod.slaapscore(r, history) for r in rows) if s is not None]
     return {"hrv": mean(r["hrv"] for r in rows), "rust_hr": mean(r["rust_hr"] for r in rows),
             "slaap": hours(sleep) if sleep else None,
             "efficientie": round(100 * sum(r["slaap_min"] for r in with_bed) / sum(r["bed_min"] for r in with_bed))
@@ -639,11 +641,12 @@ def session_chart(entry):
 
 def trends(nights, entries, first, days):
     nacht = {r["dag"]: r for r in nights}
+    alle = all_nights()
     dagen = [first + timedelta(days=i) for i in range(days)]
     reeks = lambda f: [(f"{d.day}-{d.month}", f(d.isoformat())) for d in dagen]
     uit = lambda key, deel=1: reeks(lambda d: nacht[d][key] / deel if d in nacht and nacht[d][key] else None)
     return [grafieken.staven("Slaap", uit("slaap_min", 60), "u"),
-            grafieken.staven("Slaapscore (schatting)", reeks(lambda d: sleep_score(nacht[d]) if d in nacht else None), ""),
+            grafieken.staven("Slaapscore (schatting)", reeks(lambda d: scores_mod.slaapscore(nacht[d], alle) if d in nacht else None), ""),
             grafieken.staven("HRV", uit("hrv"), "ms"), grafieken.staven("Rusthartslag", uit("rust_hr"), "bpm"),
             grafieken.staven("Trainingstijd", reeks(lambda d: sum(e["duur_min"] or 0 for e in entries if e["datum"] == d and e["type"] != "Rust")), "min"),
             grafieken.staven("Gevoel", reeks(lambda d: max((e["gevoel"] or 0 for e in entries if e["datum"] == d), default=0)), "/ 5")]
@@ -731,7 +734,7 @@ def health_page():
         nacht_slaap=hours(night["slaap_min"]) if night.get("slaap_min") else None,
         vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
         bereik=f"{first.day} {MAANDEN[first.month - 1][:3]} – {today.day} {MAANDEN[today.month - 1][:3]}",
-        herstel=recovery(nights), belasting=training_load(entries), getopt=sum(counts.values()),
+        herstel=recovery(nights, all_nights()), belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,
         laatst=datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and nights else None)

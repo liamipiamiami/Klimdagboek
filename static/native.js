@@ -5,6 +5,22 @@
   const user = document.querySelector('meta[name=kd-user]')?.content;
   if (!bridge || !user) return;
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  // trillingen: de app maakt ze (kind 'haptic'); alleen bij echte tikken van de gebruiker
+  let laatsteTril = 0;
+  window.kdHaptic = soort => {
+    if (Date.now() - laatsteTril < 60) return;
+    laatsteTril = Date.now();
+    bridge.postMessage({ kind: 'haptic', soort });
+  };
+  document.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    const el = e.target.closest('button, a.button, a.naar-dag, summary, .day, input[type=checkbox], input[type=radio]');
+    if (!el || el.disabled) return;
+    window.kdHaptic(el.matches('#sessie') ? 'zwaar' : el.matches('#sessie-stop, #paneel-annuleer, .remove, .weg') ? 'waarschuwing'
+      : el.matches('.onderdeel') ? 'succes' : el.matches('input, summary, .day, .logtabs button') ? 'keuze' : 'licht');
+  }, true);
+  document.addEventListener('input', e => { if (e.isTrusted && e.target.matches('input[type=range]:not(.graf-schuif)')) window.kdHaptic('keuze'); }, true);
+  document.addEventListener('change', e => { if (e.isTrusted && e.target.matches('select')) window.kdHaptic('keuze'); }, true);
   document.documentElement.classList.add('native');  // de knoppen onderaan zijn dan native (zie ios/App/GlasBalk.swift)
 
   // Live Activity alleen voor de sessietimer: de klok telt zelf door, eronder staan de minuten per onderdeel

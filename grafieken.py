@@ -67,7 +67,7 @@ def sessie(tijdlijn, samples, namen, max_hr, tz):
         return None
     tijden = [t for _, a, b in tijdlijn for t in (a, b)] + [t for t, _ in samples]
     start, end = min(tijden), max(max(tijden), min(tijden) + 60)
-    parts, rijen, delen = [], [], []
+    parts, rijen, delen = ['<rect class="fase-leeg" x="0" y="178" width="276" height="22" rx="5"/>'], [], []
     waarden = [v for _, v in samples]
     laag = min([round(max_hr * .5) - 10] + [v - 5 for v in waarden])
     hoog = max([max_hr] + [v + 5 for v in waarden])
@@ -79,8 +79,8 @@ def sessie(tijdlijn, samples, namen, max_hr, tz):
     for nr, (key, a, b) in enumerate(tijdlijn):
         x, w = (a - start) / (end - start) * 276, (b - a) / (end - start) * 276
         naam = namen.get(key, key)
-        parts.append(f'<rect class="fase b{nr % 6}" x="{x:.1f}" y="184" width="{max(1, w - 2):.1f}" height="5" rx="2.5"/>')
-        parts.append(_text(x + w / 2, 201, naam if w > len(naam) * 5.2 else str(nr + 1), "middle"))
+        parts.append(f'<rect class="fase b{nr % 6}" x="{x:.1f}" y="178" width="{max(1, w - 2):.1f}" height="22" rx="5"/>')
+        parts.append(f'<text class="fasenaam" x="{x + w / 2:.0f}" y="193" text-anchor="middle">{escape(naam if w > len(naam) * 6 else str(nr + 1))}</text>')
         delen.append([a, b, naam])
         hr = [v for t, v in samples if a <= t <= b]
         gem = round(sum(hr) / len(hr)) if hr else None
@@ -92,11 +92,11 @@ def sessie(tijdlijn, samples, namen, max_hr, tz):
         vorige = t
     if d:
         parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/></g>')
-    parts += [_text(0, 218, _klok(start, tz)), _text(276, 218, _klok(end, tz), "end")]
+    parts += [_text(0, 216, _klok(start, tz)), _text(276, 216, _klok(end, tz), "end")]
     per = [sum(zone(v, max_hr) == z for _, v in samples) for z in range(6)]
     zones = [{"z": z, "pct": round(100 * n / len(samples))} for z, n in enumerate(per) if n] if samples else []
     return {"svg": _svg(224, "Onderdelen, hartslag en zones", parts,
-                       {"van": start, "tot": end, "x": 0, "w": 276, "h": 189, "hr": samples, "delen": delen}), "rijen": rijen, "zones": zones}
+                       {"van": start, "tot": end, "x": 0, "w": 276, "h": 200, "hr": samples, "delen": delen}), "rijen": rijen, "zones": zones}
 
 
 def staven(label, waarden, eenheid):

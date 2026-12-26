@@ -23,10 +23,15 @@
     const schuif = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1000, value: 0, className: 'graf-schuif' });
     schuif.setAttribute('aria-label', 'Tijd in de grafiek');
     const uit = Object.assign(document.createElement('p'), { className: 'graf-uit' });
+    const balken = svg.querySelectorAll('rect.fase');
+    let vorigDeel;
     const zet = () => {
       const t = g.van + (g.tot - g.van) * schuif.value / 1000, x = g.x + g.w * schuif.value / 1000;
       lijn.setAttribute('x1', x); lijn.setAttribute('x2', x);
-      const deel = g.delen.find(([a, b]) => t >= a && t <= b);
+      const nr = g.delen.findIndex(([a, b]) => t >= a && t <= b), deel = g.delen[nr];
+      balken.forEach((r, i) => r.classList.toggle('uit', nr >= 0 && i !== nr));
+      if (vorigDeel !== undefined && vorigDeel !== nr) window.kdHaptic?.('keuze');
+      vorigDeel = nr;
       const dichtst = g.hr.reduce((m, p) => !m || Math.abs(p[0] - t) < Math.abs(m[0] - t) ? p : m, null);
       const hart = dichtst && Math.abs(dichtst[0] - t) <= 600 && !svg.closest('.zonder-hr') ? `${dichtst[1]} bpm` : '';
       uit.textContent = [klok(t), deel?.[2], hart].filter(Boolean).join(' · ');
@@ -45,11 +50,41 @@
   window.kdMetingen = run => (data.punten || []).flatMap((p, i, all) =>
     p ? [`${Math.round(run.start + (i + .5) / all.length * (Date.now() - run.start))}:${Math.round((p[0] + p[1]) / 2)}`] : []).join(',');
 
+  // live hartslag zoals in de Live Activity, met daaronder de balk met onderdelen
+  const live = run => {
+    const vak = $('#live');
+    vak.hidden = !run;
+    if (!run) return;
+    const punten = data.punten || [], waarden = punten.filter(Boolean).map(p => (p[0] + p[1]) / 2);
+    $('#live-bpm').textContent = data.bpm || '–';
+    const laag = Math.min(...waarden) - 5, hoog = Math.max(...waarden) + 5;
+    let d = '', gat = true;
+    punten.forEach((p, i) => {
+      if (!p) { gat = true; return; }
+      d += `${gat ? 'M' : 'L'}${((i + .5) / punten.length * 292).toFixed(1)},${(6 + (hoog - (p[0] + p[1]) / 2) / (hoog - laag) * 84).toFixed(1)}`;
+      gat = false;
+    });
+    const nu = Date.now(), duur = Math.max(nu - run.start, 60000), x = t => (t - run.start) / duur * 320;
+    let vorige = run.start;
+    const delen = (run.marks || []).map(([key, t], i) => {
+      const a = vorige, w = x(t) - x(a);
+      vorige = t;
+      const naam = document.querySelector(`#paneel-lijst [data-key="${CSS.escape(key)}"] span`)?.textContent || key;
+      return `<rect class="b${i % 6}" x="${x(a)}" y="100" width="${Math.max(1, w - 2)}" height="22" rx="5"/>`
+        + `<text class="fasenaam" x="${x(a) + w / 2}" y="115" text-anchor="middle">${w > naam.length * 6 ? naam.replace(/[<&]/g, '') : i + 1}</text>`;
+    }).join('');
+    const rest = 320 - x(vorige);
+    $('#live-graf').innerHTML = (d ? `<path class="hr-lijn" d="${d}"/><text x="320" y="12" text-anchor="end">${Math.round(hoog)}</text><text x="320" y="90" text-anchor="end">${Math.round(laag)}</text>`
+      : `<text x="160" y="52" text-anchor="middle">${bridge ? 'Wachten op de hartslagband…' : 'Live hartslag werkt in de iPhone-app'}</text>`)
+      + delen + `<rect class="fase-nu" x="${x(vorige)}" y="100" width="${Math.max(0, rest)}" height="22" rx="5"/>`
+      + (rest > 30 ? `<text x="${x(vorige) + rest / 2}" y="115" text-anchor="middle">nu</text>` : '');
+  };
+
   const draw = () => {
     if (!button) return;
     const run = read();
     if ($('#verloop')) $('#verloop').hidden = !!run;
-    $('#sessie-status').textContent = run ? 'Sessie bezig' : 'Klaar om te starten';
+    live(run);
   };
 
   const tabs = document.querySelectorAll('.logtabs button');

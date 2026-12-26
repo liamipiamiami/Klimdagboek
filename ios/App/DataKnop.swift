@@ -1,11 +1,13 @@
 import SwiftUI
 import UIKit
 
-/// Vierkante glazen knop rechtsonder. Een tik rekt hem uit tot een tekstvak met toetsenbord; Enter verstuurt.
+/// Vierkante glazen knop rechts in het midden, in de themakleur. Een tik rekt hem onderaan uit tot een tekstvak; Enter verstuurt.
 final class DataStand: ObservableObject {
     static let shared = DataStand()
     @Published var aan = false
     @Published var melding: String?
+    /// Themakleur van de website (Instellingen → Uiterlijk → Kleur); standaard paars.
+    @Published var kleur = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     var verstuur: (String) -> Void = { _ in }
 
     func klaar(ok: Bool, tekst: String) {
@@ -25,23 +27,28 @@ struct DataKnop: View {
     @FocusState private var focus: Bool
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack {
             if open {
                 Color.black.opacity(0.001).onTapGesture { sluit() }
             }
-            VStack(alignment: .trailing, spacing: 8) {
-                if let melding = stand.melding {
-                    Text(melding)
-                        .font(.footnote)
-                        .foregroundStyle(.white)
-                        .padding(12)
-                        .modifier(GlasKaart(radius: 16))
-                }
-                // verborgen als de site zelf het toetsenbord gebruikt
-                if stand.aan && (open || !toetsenbord) { knop }
+            // verborgen als de site zelf het toetsenbord gebruikt
+            if stand.aan && (open || !toetsenbord) {
+                knop
+                    .padding(.trailing, 14)
+                    .padding(.bottom, open ? 10 : 0)
+                    // dicht: rechts in het midden; open: onderaan, boven het toetsenbord
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: open ? .bottomTrailing : .trailing)
             }
-            .padding(.trailing, 14)
-            .padding(.bottom, open ? 10 : Maat.balkHoogte + Maat.balkOnder + 10)
+            if let melding = stand.melding {
+                Text(melding)
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+                    .padding(12)
+                    .modifier(GlasKaart(radius: 12))
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, Maat.balkHoogte + Maat.balkOnder + 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in toetsenbord = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in toetsenbord = false }
@@ -64,13 +71,14 @@ struct DataKnop: View {
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
+                    .background(stand.kleur.opacity(open ? 1 : 0), in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(open ? "Sluiten" : "Data invoeren")
         }
         .frame(maxWidth: open ? .infinity : 56)
         .frame(height: 56)
-        .modifier(GlasKaart(radius: 18))
+        .modifier(KleurGlas(kleur: open ? nil : stand.kleur))
         .padding(.leading, open ? 14 : 0)
     }
 
@@ -93,5 +101,37 @@ struct DataKnop: View {
         tekst = ""
         stand.melding = "Verwerken…"
         stand.verstuur(bericht)
+    }
+}
+
+/// Bijna vierkant glas; met een kleur krijgt de knop de themakleur.
+private struct KleurGlas: ViewModifier {
+    let kleur: Color?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let vorm = RoundedRectangle(cornerRadius: 8)
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            if let kleur {
+                content.glassEffect(.regular.tint(kleur), in: vorm)
+            } else {
+                content.glassEffect(.regular, in: vorm)
+            }
+        } else {
+            terugval(content, vorm)
+        }
+        #else
+        terugval(content, vorm)
+        #endif
+    }
+
+    @ViewBuilder
+    private func terugval(_ content: Content, _ vorm: RoundedRectangle) -> some View {
+        if let kleur {
+            content.background(kleur, in: vorm)
+        } else {
+            content.background(.ultraThinMaterial, in: vorm)
+        }
     }
 }

@@ -102,3 +102,10 @@ de Live Activity.
 - Live Activity: hartslag (hooguit elke 5 s) en logknoppen (`ios/Shared/LogOnderdeelIntent.swift`, iOS 17+). Tikken komen in
   een wachtrij (UserDefaults `merken`) en gaan via `window.kdMerken` (native.js) naar `kd-sessie-<id>`.
 - Niet op een iPhone getest.
+
+## AI-knop rechts in het midden (2026-12-26, branch fitbit_support)
+Wens eigenaar: AI-knop (Data-knop) netjes rechts in het midden, vierkanter, in de themakleur uit Instellingen.
+- Oorzaak van "midden op het scherm": de `ZStack` in `DataKnop.swift` vulde het scherm niet. Nu een frame over het hele scherm.
+- Dicht rechts midden; open onderaan als tekstvak. Hoekradius 8. Zelfde gedrag in de browser (`style.css`).
+- `native.js` stuurt `--accent` mee in het `ui`-bericht; `WebView.swift` zet `DataStand.kleur`.
+- Server moet bijgewerkt zijn én de nieuwe app-build geïnstalleerd.

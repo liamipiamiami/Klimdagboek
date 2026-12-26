@@ -125,10 +125,12 @@
     document.documentElement.classList.toggle('native-workout', !!live);
     const data = !live && !modaal && !/^\/(data|workouts)/.test(location.pathname)
       && !document.querySelector('.pmenu[open], #paneel:not([hidden])');
-    const sig = JSON.stringify([knoppen, data]);
+    // themakleur voor de native AI-knop
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const sig = JSON.stringify([knoppen, data, accent]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

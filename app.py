@@ -508,11 +508,12 @@ def day_page(day):
     boardsesh.sync_in_background(DB_PATH, uid())
     google_health.sync_in_background(DB_PATH, uid())
     night = night_of(day)
+    has_night = bool(night)
     night["slaap"] = hours(night["slaap_min"]) if night.get("slaap_min") else None
     entry = day_row(day.isoformat())
     history = all_nights()
     baseline = [r for r in history if (day - timedelta(days=30)).isoformat() <= r["dag"] < day.isoformat()]
-    nacht_delta = recovery([night] if night else [], history, baseline)["delta"]
+    nacht_delta = recovery([night] if has_night else [], history, baseline)["delta"]
     return render_template(
         "vandaag.html", vandaag=day == today, day=day, today=today,
         datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}" + ("" if day.year == today.year else f" {day.year}"),

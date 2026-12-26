@@ -284,3 +284,9 @@ Wens eigenaar: AI voorlopig niet gebruiken; Log Data-knop alleen op Vandaag, age
 - `ios/App/DataKnop.swift`: de native melding "Verwerken…" verschijnt alleen voor de gewone Log Data-actie, niet voor AI-chat. De AI-chat gebruikt zijn eigen laadstatus in het chatvenster; de oude native melding kon blijven staan omdat er geen native data-callback na de AI-response wordt verstuurd.
 - `static/app.js`: laadklasse en verzendknop worden nu in `finally` opgeruimd, zodat de AI-chat ook na fouten opnieuw gebruikt kan worden.
 - IPA-build wordt door de bestaande workflow gestart omdat `ios/App/**` is aangepast; buildresultaat nog controleren.
+
+
+## Fix Internal Server Error op Vandaag (2026-12-27, branch fitbit_support)
+Fout: KeyError `slaap_min` in `recovery` bij openen van `/vandaag` (en dagdetail) als er nog geen gezondheidsrij voor die dag bestaat.
+Oorzaak: `day_page` zette altijd `night["slaap"] = …` op het dict van `night_of`. Een lege `{}` werd daardoor truthy (`{"slaap": None}`), waarna `recovery([night] …)` `r["slaap_min"]` opvroeg terwijl die sleutel ontbrak.
+Fix in `app.py`: vóór de mutatie `has_night = bool(night)` vastleggen; `recovery` krijgt alleen een night-dict als er echt een DB-rij was. Lege nacht → lege lijst → streepjes in de tegels, geen 500.

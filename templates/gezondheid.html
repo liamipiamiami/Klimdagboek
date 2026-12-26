@@ -43,23 +43,24 @@
     <button class="wide">Toon gemiddelde</button>
   </form>
 
-  <h2 class="sectie">Herstel <small>Gemiddelden</small></h2>
+  <h2 class="sectie">Herstel gemiddeld</h2>
   <div class="tegels">
-    <div class="kaartje"><b>{{ '%.0f ms' % herstel.hrv if herstel.hrv else '–' }}</b><small>HRV</small></div>
-    <div class="kaartje"><b>{{ '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–' }}</b><small>Rusthartslag</small></div>
-    <div class="kaartje"><b>{{ herstel.slaap or '–' }}</b><small>Slaap</small></div>
+    <div class="kaartje slaap"><small>Slaap</small><b>{{ herstel.slaap or '–' }}</b></div>
+    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–' }}</b></div>
+    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % herstel.hrv if herstel.hrv else '–' }}</b></div>
   </div>
   <div class="kaartje">
-    <p class="slaapkop">
-      <span><small>Gemiddelde slaapscore</small><b>{{ herstel.score or '–' }}</b></span>
-    </p>
+    <p class="slaapkop"><span><small>Gemiddelde slaapscore</small><b>{{ herstel.score or '–' }}</b></span></p>
+  </div>
+  <div class="kaartje fase-lijst">
+    <p class="kopje">Gemiddelde slaapverdeling</p>
     {% if herstel.fasen %}
-    <svg class="fasebalk" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-      {% for f in herstel.fasen %}<rect class="f-{{ f.key }}" x="{{ f.x }}" width="{{ f.breed }}" height="8"/>{% endfor %}
-    </svg>
-    <div class="fase-lijst">
-      {% for f in herstel.fasen %}<p><span><i class="f-{{ f.key }}"></i>{{ f.naam }}</span><small>{{ f.pct }}%</small><b>{{ f.tijd }}</b></p>{% endfor %}
-    </div>
+      {% for f in herstel.fasen %}
+      <div class="fase-gemiddelde">
+        <p><span><i class="f-{{ f.key }}"></i>{{ f.naam }}</span><small>{{ f.pct }}%</small><b>{{ f.tijd }}</b></p>
+        <div class="fase-lijn"><span class="f-{{ f.key }}" style="width:{{ f.pct }}%"></span></div>
+      </div>
+      {% endfor %}
     {% else %}<p class="muted klein">Nog geen slaapfasen in deze periode.</p>{% endif %}
   </div>
   <p class="muted klein">

@@ -228,3 +228,12 @@ Wensen eigenaar: slaapscore direct onder slaapfasen/hartslagoverlay als balk met
 - Niet op iPhone getest; tests/build nog uitvoeren.
 
 - Nacontrole: Google Health-link blijft beschikbaar in Gezondheid, maar de automatische bijgewerkt-tijd is verwijderd. Zone-label f-string compatibel gemaakt met Python 3.10/3.11.
+
+ 
+## Sessieverloop zonekleuren en Gemiddeld-herstel (2026-12-26, branch fitbit_support)
+Wens eigenaar: hartslaglijn zelf volgt zonekleur (blauw onder 98 bpm, groen 98–119, geel 120–146, rood vanaf 147); losse meetpunten verwijderen; grafiek groter; zonelegenda verticaal onder de grafiek zonder uitlegzin. Bij Gezondheid → Gemiddeld dezelfde herstelopbouw als Herstel vannacht, maar gemiddelden voor de gekozen datums; slaapverdeling als losse horizontale lijnen in dezelfde vormtaal.
+- `grafieken.py`: sessiehartslag wordt per lijnsegment ingekleurd op basis van het gemiddelde van de twee metingen; geen losse stippen. Grafiekhoogte is vergroot.
+- `templates/sessiegrafiek.html`: vier zone-uitleggen onder elkaar, geen beschrijvende uitlegzin.
+- `templates/gezondheid.html`: Gemiddeld toont dezelfde drie tegels (slaap, rusthartslag, HRV) en gemiddelde slaapscore; slaapfasen per rij met gekleurde horizontale voortgangslijn. De waarden volgen de geselecteerde periode.
+- `static/style.css`: zonekleur per lijnsegment, grotere lijn, verticale legenda en fase-lijnen.
+- Niet op iPhone getest; tests/build nog uitvoeren.

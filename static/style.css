@@ -984,3 +984,22 @@ html.native #to-today{left:calc(21px + (100% - 42px)/6 - 28px);bottom:calc(88px 
 
 /* slaapscore direct onder slaapfasen en hartslagoverlay */
 .slaapscorekaart{margin-top:8px}.slaapscore-kop{display:flex;align-items:end;justify-content:space-between;gap:12px}.slaapscore-kop small{display:block;color:var(--muted)}.slaapscore-kop b{font-size:1.8rem;font-variant-numeric:tabular-nums}.slaapscore-label{font-size:.8rem;color:var(--muted)}.slaapscore-balk{height:9px;border-radius:99px;background:var(--field);overflow:hidden;margin:8px 0}.slaapscore-balk span{display:block;height:100%;border-radius:inherit;background:var(--accent)}.slaapscore-uitleg summary{cursor:pointer;color:var(--accent-text);font-size:.9rem}.slaapscore-uitleg p{font-size:.85rem;margin:7px 0;color:var(--muted)}
+
+/* Sessieverloop: zonekleur per lijnsegment, geen losse meetpunten; legenda verticaal */
+.graf .hr-lijn{stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.graf .hr-lijn.z0{stroke:var(--muted)}
+.graf .hr-lijn.z1{stroke:#2f7bff}
+.graf .hr-lijn.z2{stroke:#20a66a}
+.graf .hr-lijn.z3{stroke:#e6c229}
+.graf .hr-lijn.z4{stroke:#e34b4b}
+.zonelegenda{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:12px 2px 2px;font-size:.82rem;color:var(--muted)}
+.zonelegenda span{display:flex;align-items:center;gap:8px}
+.zonelegenda i{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%}
+.zonelegenda .z1{background:#2f7bff}.zonelegenda .z2{background:#20a66a}.zonelegenda .z3{background:#e6c229}.zonelegenda .z4{background:#e34b4b}
+.fase-gemiddelde{margin-top:12px}
+.fase-gemiddelde>p{display:flex;align-items:center;gap:10px;margin:0;font-size:.9rem}
+.fase-gemiddelde>p span{flex:1}
+.fase-gemiddelde>p small{color:var(--muted);min-width:36px;text-align:right}
+.fase-gemiddelde>p b{min-width:54px;text-align:right}
+.fase-lijn{height:6px;border-radius:99px;background:var(--field);overflow:hidden;margin:6px 0 0}
+.fase-lijn span{display:block;height:100%;border-radius:inherit}

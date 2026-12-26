@@ -112,15 +112,15 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
     end = max(max(tijden, default=0), start + max(60, sum(blokken.values()) * 60 if relatief else 0))
     fasen = _fasen(tijdlijn, blokken, start, end)
     waarden = [v for _, v in samples]
-    onder = 172 if samples else 0           # zonder hartslag alleen de balk
+    onder = 204 if samples else 0           # meer verticale ruimte voor de hartslaggrafiek
     top = onder + 12 if samples else 4
     parts = [f'<rect class="fase-leeg" x="0" y="{top}" width="276" height="22" rx="5"/>']
     schaal = None
     if samples:
         laag = min([round(max_hr * .5) - 10] + [v - 5 for v in waarden])
         hoog = max([max_hr] + [v + 5 for v in waarden])
-        schaal = [8, 164, laag, hoog]
-        y = lambda v: 8 + (hoog - v) / (hoog - laag) * 164
+        schaal = [8, 196, laag, hoog]
+        y = lambda v: 8 + (hoog - v) / (hoog - laag) * 196
         for z, bpm in enumerate(ZONES, 1):
             lijn = y(bpm)
             parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
@@ -144,18 +144,24 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
         minuten = blokken.get(key) or max(1, round(rij["sec"] / 60))
         regels.append({"nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
                        "zone": zone(gem, max_hr) if gem else None})
-    d, vorige = "", None
+    # Elke lijnverbinding krijgt de kleur van de gemiddelde hartslag tussen de twee metingen.
+    lijnen, vorige = [], None
     for t, v in samples:
-        d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{(t - start) / (end - start) * 276:.1f},{y(v):.1f}'
-        vorige = t
-    if d:
-        dots = []
-        for t, v in samples:
-            z = zone(v, max_hr)
-            radius = (3.2, 2.6, 2.0, 1.5, 1.1)[z]
-            x = (t - start) / (end - start) * 276
-            dots.append(f'<circle class="hr-dot z{z}" cx="{x:.1f}" cy="{y(v):.1f}" r="{radius}"/>')
-        parts.append(f'<g class="hr"><path class="hr-lijn" d="{d}"/>{"".join(dots)}</g>')
+        punt = ((t - start) / (end - start) * 276, y(v), t, v)
+        if vorige is not None:
+            x0, y0, t0, v0 = vorige
+            x1, y1, _, v1 = punt
+            if t - t0 > 600:
+                lijnen.append(f'<path class="hr-lijn z{zone(v0, max_hr)}" d="M{x0:.1f},{y0:.1f}"/>')
+            else:
+                z = zone((v0 + v1) / 2, max_hr)
+                lijnen.append(f'<path class="hr-lijn z{z}" d="M{x0:.1f},{y0:.1f} L{x1:.1f},{y1:.1f}"/>')
+        vorige = punt
+    if vorige is not None:
+        x, yy, _, vv = vorige
+        lijnen.append(f'<path class="hr-lijn z{zone(vv, max_hr)}" d="M{x:.1f},{yy:.1f}"/>')
+    if lijnen:
+        parts.append(f'<g class="hr">{"".join(lijnen)}</g>')
     uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
     if not relatief:
         parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]

@@ -1,3 +1,43 @@
+// sessieverloop: sleep een fase naar een andere plek (pointer-events, want HTML-drag werkt niet op de iPhone)
+document.querySelectorAll('[data-volgorde]').forEach(kaart => {
+  const regels = () => [...kaart.querySelectorAll('.fase-regel')];
+  const volgorde = () => regels().map(r => r.dataset.key).join(',');
+  regels().forEach(regel => regel.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    const voor = volgorde();
+    regel.classList.add('sleept');
+    window.kdHaptic?.('licht');
+    const sleep = m => {
+      const andere = regels().filter(r => r !== regel);
+      const onder = andere.find(r => { const v = r.getBoundingClientRect(); return m.clientY < v.top + v.height / 2; });
+      const volgende = onder || andere[andere.length - 1].nextElementSibling;
+      if (regel.nextElementSibling === volgende) return;
+      kaart.insertBefore(regel, volgende);
+      window.kdHaptic?.('keuze');
+    };
+    const los = async l => {
+      removeEventListener('pointermove', sleep);
+      removeEventListener('pointerup', los);
+      removeEventListener('pointercancel', los);
+      regel.classList.remove('sleept');
+      if (volgorde() === voor) return;
+      if (l.type === 'pointercancel') return location.reload();
+      const body = new FormData();
+      body.set('csrf', document.querySelector('meta[name=kd-csrf]').content);
+      body.set('volgorde', volgorde());
+      try {
+        const res = await fetch(kaart.dataset.volgorde, { method: 'POST', body });
+        if (!res.ok || res.redirected) throw 0;
+      } catch { alert('Volgorde opslaan lukte niet.'); }
+      location.reload();
+    };
+    addEventListener('pointermove', sleep);
+    addEventListener('pointerup', los);
+    addEventListener('pointercancel', los);
+  }));
+});
+
 // grafieken: houd je vinger erop en schuif, de waarden staan erboven
 (() => {
   // hartslaglijn aan of uit, per grafiek onthouden

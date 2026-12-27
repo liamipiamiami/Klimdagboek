@@ -458,8 +458,43 @@ def session_update():
         entry_id = db().execute(
             "INSERT INTO trainingen (datum, type, duur_min, start_tijd, eind_tijd, gebruiker, concept) VALUES (?,?,?,?,?,?,1)",
             (began.date().isoformat(), TYPES[0], minutes, began.strftime("%H:%M"), now.strftime("%H:%M"), uid())).lastrowid
+    db().execute("UPDATE trainingen SET timer=? WHERE id=?", (timer_stand(int(request.form["start"])), entry_id))
     db().commit()
     return app.json.response(id=entry_id)
+
+
+@app.post("/sessie/<int:entry_id>/volgorde")
+def session_order(entry_id):
+    """Sessieverloop: de fasen in de gesleepte volgorde. De gemeten tijdlijn zelf blijft ongewijzigd."""
+    row = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND concept IS NULL", (entry_id, uid())).fetchone()
+    if not row:
+        abort(404)
+    bekend = dict(blokken(row))
+    keys = [k for k in dict.fromkeys(request.form.get("volgorde", "").split(",")) if k in bekend]
+    if not keys:
+        abort(400, "Ongeldige volgorde.")
+    db().execute("UPDATE trainingen SET volgorde=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?", (json.dumps(keys), entry_id))
+    db().commit()
+    return app.json.response(ok=True)
+
+
+def timer_stand(start):
+    """De lopende timer zoals de telefoon hem bijhoudt, als reserve voor als de app die kwijt is."""
+    try:
+        marks = [[k if k is None else str(k)[:40], int(t)] for k, t in json.loads(request.form.get("marks") or "[]")][:200]
+    except (ValueError, TypeError):
+        abort(400, "Ongeldige onderdelen.")
+    return json.dumps({"start": start, "marks": marks, "v": request.form.get("v", 0, type=int)})
+
+
+def running_timer():
+    """De timer van een sessie die nog loopt (hooguit 24 uur oud), of None."""
+    for row in db().execute("SELECT id, timer FROM trainingen WHERE gebruiker=? AND concept=1 AND timer IS NOT NULL "
+                            "ORDER BY id DESC", (uid(),)):
+        stand = json.loads(row["timer"])
+        if 0 <= time.time() - stand["start"] / 1000 <= 24 * 3600:
+            return {**stand, "id": row["id"]}
+    return None
 
 
 @app.post("/sessie/<int:entry_id>/weg")
@@ -521,6 +556,7 @@ def day_page(day):
         klaar=session_done(entry), blokken=blokken(entry), keuzes=blokken(), max_hr=voorkeur()["max_hr"], slaap=sleep_chart(night),
         verloop=session_chart(entry), types=TYPES, nacht=night, nacht_delta=nacht_delta, entry=entry, climbs=ticks_between(day, day).get(day.isoformat(), []),
         oefengroepen=oefeningen.groepen(DB_PATH),
+        loopt=running_timer() if day == today else None,
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")))
 
 
@@ -666,7 +702,8 @@ def session_chart(entry):
                 eind += 24 * 3600
     minuten = {k: b["min"] for k, b in json.loads(entry["blokken"] or "{}").items() if b.get("min")}
     return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"), minuten,
-                            dict(blokken(entry)), voorkeur()["max_hr"], TZ, begin, eind)
+                            dict(blokken(entry)), voorkeur()["max_hr"], TZ, begin, eind,
+                            json.loads(entry["volgorde"] or "[]"))
 
 
 def trends(nights, entries, first, days):

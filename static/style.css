@@ -1025,3 +1025,11 @@ body:has(#coach) .data-knop span{max-width:100px;opacity:1;margin-left:8px}
 body:has(#coach) .data-knop.open{left:24px;right:24px;width:auto;max-width:420px}
 body:has(#coach) .data-knop.open button{flex:none;width:54px}
 body:has(#coach) .data-knop.open span{max-width:0;opacity:0;margin:0}
+
+/* fasen slepen en onderdeel onkiezen */
+[data-volgorde] .fase-regel{touch-action:none;cursor:grab;min-height:40px;align-items:center;-webkit-user-select:none;user-select:none}
+[data-volgorde] .fase-regel::after{content:"\2261";margin-left:10px;color:var(--muted);font-size:1.3rem}
+[data-volgorde] .fase-regel.sleept{background:var(--field);border-radius:10px}
+#onderdelen .onderdeel small{margin-left:auto}
+.onderdeel .wis{margin:0 -10px 0 8px;padding:10px 12px;font-style:normal;font-size:1.3rem;line-height:1;color:var(--muted)}
+.onderdeel .wis[hidden]{display:none}

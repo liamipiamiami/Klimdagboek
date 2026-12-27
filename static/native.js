@@ -39,7 +39,7 @@
     if (run?.start) {
       const totaal = {};
       let laatst = run.start;
-      (run.marks || []).forEach(([key, t]) => { totaal[key] = (totaal[key] || 0) + (t - laatst) / 60000; laatst = t; });
+      (run.marks || []).forEach(([key, t]) => { if (key) totaal[key] = (totaal[key] || 0) + (t - laatst) / 60000; laatst = t; });
       const regel = Object.entries(totaal).map(([k, m]) => `${namen[k] || k} ${Math.max(1, Math.round(m))} min`).join(' · ');
       body = { titel: 'Klimsessie', ondertitel: regel || 'Sessie loopt', fase: 'sessie', modus: 'op',
         start: run.start, einde: run.start, gepauzeerd: false, seconden: 0, sinds: laatst,

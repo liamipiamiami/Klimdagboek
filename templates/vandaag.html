@@ -38,14 +38,14 @@
       <svg id="live-graf" class="graf" viewBox="0 0 220 70" role="img" aria-label="Live hartslag"></svg>
       <p class="live-bpm"><b id="live-bpm">–</b> bpm</p>
     </div>
-    <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"><span>Start sessie</span></button>
+    <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"{% if loopt %} data-run="{{ loopt|tojson|forceescape }}"{% endif %}><span>Start sessie</span></button>
     <div class="knoppen-rij">
       <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
       <button type="button" id="sessie-stop" class="wide big stop" hidden>■ Stop sessie</button>
     </div>
     <div id="onderdelen" hidden>
       <p id="paneel-tijden" class="muted klein"></p>
-      <div id="paneel-lijst">{% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small></button>{% endfor %}</div>
+      <div id="paneel-lijst">{% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small><i class="wis" title="Onkiezen" aria-label="{{ naam }} onkiezen" hidden>×</i></button>{% endfor %}</div>
       <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
     </div>
   </section>

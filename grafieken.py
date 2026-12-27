@@ -79,7 +79,7 @@ def hypnogram(stages, samples, tz):
     return _svg(206, "Slaapfasen en hartslag", parts, data)
 
 
-def _fasen(tijdlijn, blokken, start, end):
+def _fasen(tijdlijn, blokken, start, end, eigen=()):
     """De fasen uit de urenverdeling: [(key, van, tot, gemeten)].
     Klopt de live gelogde tijdlijn nog met de urenverdeling, dan de echte tijden; anders achter elkaar."""
     gelogd = {}
@@ -87,8 +87,15 @@ def _fasen(tijdlijn, blokken, start, end):
         gelogd[key] = gelogd.get(key, 0) + (b - a) / 60
     if tijdlijn and (not blokken or (gelogd.keys() == blokken.keys()
                                      and all(abs(gelogd[k] - m) <= 2 for k, m in blokken.items()))):
-        return [(k, a, b, True) for k, a, b in tijdlijn]
-    volgorde = [k for k in dict.fromkeys(k for k, _, _ in tijdlijn) if k in blokken]
+        if not eigen:
+            return [(k, a, b, True) for k, a, b in tijdlijn]
+        # zelf gesleepte volgorde: dezelfde duur per stuk, opnieuw achter elkaar gelegd
+        uit, t = [], tijdlijn[0][1]
+        for key, a, b in sorted(tijdlijn, key=lambda d: eigen.index(d[0]) if d[0] in eigen else len(eigen)):
+            uit.append((key, t, t + b - a, True))
+            t += b - a
+        return uit
+    volgorde = [k for k in dict.fromkeys([*eigen, *(k for k, _, _ in tijdlijn)]) if k in blokken]
     volgorde += [k for k in blokken if k not in volgorde]
     som = sum(blokken.values()) * 60
     krimp = min(1, (end - start) / som) if som else 1
@@ -100,7 +107,7 @@ def _fasen(tijdlijn, blokken, start, end):
     return uit
 
 
-def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None):
+def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None, volgorde=()):
     """Grafiek met fasenbalk, plus per fase de minuten, gemiddelde hartslag en zone.
     blokken: {key: minuten} uit de urenverdeling; begin/eind: tijdstippen van de sessie, als die bekend zijn."""
     if not tijdlijn and not samples and not blokken:
@@ -110,7 +117,7 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
     relatief = not tijden                   # alleen minuten ingevuld, geen kloktijden
     start = min(tijden, default=0)
     end = max(max(tijden, default=0), start + max(60, sum(blokken.values()) * 60 if relatief else 0))
-    fasen = _fasen(tijdlijn, blokken, start, end)
+    fasen = _fasen(tijdlijn, blokken, start, end, list(volgorde))
     waarden = [v for _, v in samples]
     onder = 204 if samples else 0           # meer verticale ruimte voor de hartslaggrafiek
     top = onder + 12 if samples else 4
@@ -142,7 +149,7 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
     for key, rij in rijen.items():
         gem = round(sum(rij["hr"]) / len(rij["hr"])) if rij["hr"] else None
         minuten = blokken.get(key) or max(1, round(rij["sec"] / 60))
-        regels.append({"nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
+        regels.append({"key": key, "nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
                        "zone": zone(gem, max_hr) if gem else None})
     # Elke lijnverbinding krijgt de kleur van de gemiddelde hartslag tussen de twee metingen.
     lijnen, vorige = [], None
@@ -172,7 +179,7 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None)
             "relatief": relatief, "kop": [gem, "Gemiddeld" if waarden else "Sessie", uren], "delen": delen}
     geschat = any(not gemeten for *_, gemeten in fasen)
     return {"svg": _svg(top + (46 if not relatief else 26), "Fasen, hartslag en zones", parts, data),
-            "rijen": regels, "zones": zones, "geschat": geschat}
+            "rijen": regels, "zones": zones, "geschat": geschat and not volgorde}
 
 
 def staven(label, waarden, eenheid):

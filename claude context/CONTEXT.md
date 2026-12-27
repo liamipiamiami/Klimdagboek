@@ -290,3 +290,22 @@ Wens eigenaar: AI voorlopig niet gebruiken; Log Data-knop alleen op Vandaag, age
 Fout: KeyError `slaap_min` in `recovery` bij openen van `/vandaag` (en dagdetail) als er nog geen gezondheidsrij voor die dag bestaat.
 Oorzaak: `day_page` zette altijd `night["slaap"] = …` op het dict van `night_of`. Een lege `{}` werd daardoor truthy (`{"slaap": None}`), waarna `recovery([night] …)` `r["slaap_min"]` opvroeg terwijl die sleutel ontbrak.
 Fix in `app.py`: vóór de mutatie `has_night = bool(night)` vastleggen; `recovery` krijgt alleen een night-dict als er echt een DB-rij was. Lege nacht → lege lijst → streepjes in de tegels, geen 500.
+
+## Timer bewaren, fasen slepen, onderdeel onkiezen (2026-12-27, branch fitbit_support)
+Wensen eigenaar: app aan houden op de achtergrond, maar niets doen als dat niet zonder constant geluid kan; timer blijft
+aan na wegswipen en opnieuw openen; fasen in het sessieverloop verslepen; gekozen onderdeel bij de timer kunnen onkiezen.
+Dit bestand bij elke wijziging bijwerken.
+- Achtergrond: bewust niets veranderd. `bluetooth-central` staat al aan (wakker bij hartslagdata van de band); zonder
+  band pauzeert iOS de app. De timer rekent vanaf de starttijd en loopt dus wel goed door.
+- Timer: stand (start, marks, v) staat ook in `trainingen.timer`; `/vandaag` geeft hem mee als `data-run` en `app.js`
+  zet hem terug in localStorage als die kwijt is of achterloopt. Geannuleerd: `kd-sessie-weg-<id>`. De lopende timer
+  is daardoor ook op andere apparaten van hetzelfde account zichtbaar. Hartslagmetingen van vóór het wegswipen zijn
+  wel kwijt (staan alleen in het geheugen van de app).
+- Onkiezen: `×` achter een gekozen onderdeel. Mark krijgt sleutel `null` (tijd telt niet mee); was het de laatste, dan
+  wordt de tijd weer te verdelen. Code die `marks` leest moet `null` overslaan.
+- Slepen: fasenregels onder het sessieverloop (Vandaag en dagpagina, niet Gezondheid). `/sessie/<id>/volgorde` bewaart
+  `trainingen.volgorde`; `tijdlijn` blijft ongewijzigd. Hartslag per fase volgt de nieuwe plek. Een fase die meerdere
+  keren gelogd is komt na slepen als één blok achter elkaar.
+- Alleen website en server: bijwerken is genoeg, geen nieuwe app-build nodig.
+- Getest met unittests en Chromium (herstel, onkiezen, annuleren, slepen), niet op een iPhone.
+  `test_gezondheid.test_pages` faalde al vóór deze wijziging (verwacht oude tekst "Score <strong>").

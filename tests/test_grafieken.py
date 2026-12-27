@@ -42,6 +42,14 @@ class SessieTests(unittest.TestCase):
         self.assertTrue(data(v)["relatief"])
         self.assertEqual(data(v)["kop"][0], "15 min")
 
+    def test_eigen_volgorde(self):
+        tijdlijn = [["comp", T, T + 600], ["warmup", T + 600, T + 900]]
+        v = grafieken.sessie(tijdlijn, [[T + 100, 150]], {"comp": 10, "warmup": 5}, NAMEN, 190, TZ,
+                             volgorde=["warmup", "comp"])
+        self.assertEqual([d[:3] for d in data(v)["delen"]],
+                         [[T, T + 300, "Warm up"], [T + 300, T + 900, "Comp blocks"]])
+        self.assertEqual(v["rijen"][0]["gem"], 150)
+
     def test_niets(self):
         self.assertIsNone(self.maak([], [], {}))
 

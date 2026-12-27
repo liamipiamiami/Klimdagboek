@@ -320,16 +320,32 @@ const kdSession = (() => {
     Object.entries(body).forEach(([k, v]) => form.set(k, v));
     return fetch(url, { method: 'POST', body: form, keepalive: true });
   };
-  const discard = id => { if (id > 0) post(`/sessie/${id}/weg`).catch(() => {}); };
+  const WEG = 'kd-sessie-weg-' + user;  // geannuleerd: niet terughalen, ook niet als de server het nog niet weet
+  const discard = id => {
+    if (!(id > 0)) return;
+    try { localStorage.setItem(WEG, id); } catch {}
+    post(`/sessie/${id}/weg`).catch(() => {});
+  };
+  // app weggeswipet en de timer is kwijt (of loopt achter): terughalen van de server
+  try {
+    const server = JSON.parse(document.querySelector('#sessie')?.dataset.run || 'null');
+    if (server) {
+      const lokaal = read(), open = JSON.parse(localStorage.getItem('kd-sessie-open-' + user) || 'null');
+      if (+localStorage.getItem(WEG) === server.id) discard(server.id);
+      else if (open?.concept !== server.id &&
+        (!lokaal || (lokaal.start === server.start && server.v > (lokaal.v || 0)))) write(server);
+    }
+  } catch {}
   let busy = false;
   const tick = async () => {
     const run = read();
     if (!run || busy || run.id === -1) return;
     const minute = Math.floor((Date.now() - run.start) / 60000);
-    if (run.id && minute <= (run.sync ?? 0)) return;
+    const marks = JSON.stringify(run.marks || []);
+    if (run.id && minute <= (run.sync ?? 0) && marks === (run.gemeld || '[]')) return;
     busy = true;
     try {
-      const res = await post('/sessie/bijwerken', { start: run.start, id: run.id || '' });
+      const res = await post('/sessie/bijwerken', { start: run.start, id: run.id || '', marks, v: run.v || 0 });
       if (!res.ok || res.redirected) return;
       const d = await res.json();
       const now = read();
@@ -337,6 +353,7 @@ const kdSession = (() => {
       if (now.start !== run.start) return;
       now.id = d.id || -1;  // -1: de training is weggehaald, niet opnieuw aanmaken
       now.sync = minute;
+      now.gemeld = marks;
       write(now);
     } catch {} finally { busy = false; }
   };
@@ -360,7 +377,7 @@ if ($('#sessie')) {
   const totals = run => {
     const out = {};
     let last = run.start;
-    (run.marks || []).forEach(([key, t]) => { out[key] = (out[key] || 0) + (t - last) / 60000; last = t; });
+    (run.marks || []).forEach(([key, t]) => { if (key) out[key] = (out[key] || 0) + (t - last) / 60000; last = t; });
     return out;
   };
   const finish = async o => {
@@ -394,6 +411,7 @@ if ($('#sessie')) {
         const m = done[row.dataset.key];
         row.classList.toggle('klaar', !!m);
         row.querySelector('small').textContent = m ? `${Math.max(1, Math.round(m))} min` : '';
+        row.querySelector('.wis').hidden = !m;
       });
     }
   };
@@ -414,10 +432,18 @@ if ($('#sessie')) {
   $('#paneel-lijst').addEventListener('click', e => {
     const row = e.target.closest('.onderdeel'), run = read(KEY);
     if (!row || !run) return;
-    run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
+    if (e.target.closest('.wis')) {
+      // onkiezen: de tijd telt nergens meer mee; was het de laatste keuze, dan is hij weer te verdelen
+      run.marks = (run.marks || []).map(([k, t]) => [k === row.dataset.key ? null : k, t]);
+      while (run.marks.length && !run.marks[run.marks.length - 1][0]) run.marks.pop();
+    } else {
+      run.marks = [...(run.marks || []), [row.dataset.key, Date.now()]];
+      panel.hidden = true;
+    }
+    run.v = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(run)); } catch {}
-    panel.hidden = true;
     draw();
+    kdSession.tick();
   });
   const stop = async () => {
     await window.kdBewaar?.();
@@ -434,7 +460,7 @@ if ($('#sessie')) {
       return;
     }
     const blokken = Object.entries(totals(run)).map(([k, m]) => `${k}:${Math.max(1, Math.round(m))}`).join(',');
-    const tijdlijn = (run.marks || []).map(([k, t], i) => `${k}:${i ? run.marks[i - 1][1] : run.start}:${t}`).join(',');
+    const tijdlijn = (run.marks || []).map(([k, t], i) => k && `${k}:${i ? run.marks[i - 1][1] : run.start}:${t}`).filter(Boolean).join(',');
     const saved = { start: run.start, end, blokken, tijdlijn, hr: window.kdMetingen?.(run) || '', concept: run.id };
     try { localStorage.removeItem(KEY); if (run.id > 0) localStorage.setItem(OPEN, JSON.stringify(saved)); } catch {}
     if (run.id > 0) return finish(saved);

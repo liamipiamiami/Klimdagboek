@@ -1081,3 +1081,5 @@ section.herstelkaart .kopje{margin:0 0 4px}
 /* sessieverloop: geen HRV in de compacte kaart, streep boven de hartslagzones */
 .verloopkaart .graf .hrv{display:none}
 .zonelegenda{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+/* zonelegenda in twee kolommen: links Licht en Gemiddeld, rechts Energiek en Piek */
+.zonelegenda{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1fr 1fr;gap:6px 16px}

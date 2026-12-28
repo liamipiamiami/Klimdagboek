@@ -359,3 +359,8 @@ horizontale streep tussen de fasen en de hartslagzones. Dit bestand bij elke wij
 - `zonelegenda.html` en de lijnlabels in `grafieken.sessie` tonen alleen de zonenaam.
 - HRV-regel en HRV-lijn zijn uit de compacte kaart (`.verloopkaart`). De detailpagina `/sessie/<id>` houdt zijn
   HRV-blok en HRV-schakelaar.
+
+## Zonelegenda compacter (2026-12-28, branch fitbit_support)
+Wens eigenaar: Energiek en Piek rechts naast Licht en Gemiddeld, ook op de sessiepagina. Dit bestand bij elke wijziging bijwerken.
+- `.zonelegenda` is een raster van twee kolommen (onderaan `style.css`); vervangt de eerdere verticale lijst.
+  Geldt voor de sessieverloopkaart en `/sessie/<id>`.

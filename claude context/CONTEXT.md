@@ -405,3 +405,8 @@ herstelbalk. Dit bestand bij elke wijziging bijwerken.
 - `vandaag.html`: elke dag = sessie (timer of verloop), slaapkaart, logboek. `tabblad` (endpoint `today_page`) voegt de
   herstelbalk toe. De tegels "Herstel die nacht" en de kop Sessieverloop zijn weg; vervangt `kaal` van eerder.
 - De herstelmeter op Gezondheid blijft ook staan.
+
+## Slaappagina: tijd per fase onder de grafiek (2026-12-28, branch fitbit_support)
+Wens eigenaar: op `/slaap/<dag>` (alle dagen) staat "Tijd per fase" direct onder de grafiek. Dit bestand bij elke
+wijziging bijwerken.
+- Volgorde: grafiek, tijd per fase, waarom deze score, metingen in je slaap.

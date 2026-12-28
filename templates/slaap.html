@@ -10,6 +10,17 @@
     {% if 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
     {% if 'class="hrv"' in slaap %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="slaap" checked></label>{% endif %}
   </div>{% endif %}
+  <h2 class="sectie">Tijd per fase</h2>
+  <div class="kaartje">
+    <p class="fase-regel"><span>Geslapen</span><b>{{ duur }}</b></p>
+    {% for f in fasen %}
+    <p class="fase-regel"><span>{{ f.naam }}</span><b>{{ f.tijd }} · {{ f.pct }}%</b></p>
+    <svg class="balk" viewBox="0 0 100 6" preserveAspectRatio="none"><rect class="s-{{ f.soort }}" width="{{ f.pct }}" height="6"/></svg>
+    {% endfor %}
+    {% if nacht.onrust %}<p class="fase-regel"><span>Rusteloosheid · {{ nacht.onrust.keer }}× wakker, {{ nacht.onrust.pct }}%</span><b>{{ nacht.onrust.niveau }}</b></p>{% endif %}
+    <p class="fase-regel"><span>Rusthartslag</span><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></p>
+    <p class="fase-regel"><span>HRV</span><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></p>
+  </div>
   {% if nacht.score is not none %}
   <h2 class="sectie">Waarom deze score?</h2>
   <div class="kaartje">
@@ -22,16 +33,5 @@
   <h2 class="sectie">Metingen in je slaap</h2>
   <div class="kaartje">{% for naam, waarde in metingen %}<p class="fase-regel"><span>{{ naam }}</span><b>{{ waarde }}</b></p>{% endfor %}</div>
   {% endif %}
-  <h2 class="sectie">Tijd per fase</h2>
-  <div class="kaartje">
-    <p class="fase-regel"><span>Geslapen</span><b>{{ duur }}</b></p>
-    {% for f in fasen %}
-    <p class="fase-regel"><span>{{ f.naam }}</span><b>{{ f.tijd }} · {{ f.pct }}%</b></p>
-    <svg class="balk" viewBox="0 0 100 6" preserveAspectRatio="none"><rect class="s-{{ f.soort }}" width="{{ f.pct }}" height="6"/></svg>
-    {% endfor %}
-    {% if nacht.onrust %}<p class="fase-regel"><span>Rusteloosheid · {{ nacht.onrust.keer }}× wakker, {{ nacht.onrust.pct }}%</span><b>{{ nacht.onrust.niveau }}</b></p>{% endif %}
-    <p class="fase-regel"><span>Rusthartslag</span><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></p>
-    <p class="fase-regel"><span>HRV</span><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></p>
-  </div>
 </div>
 {% endblock %}

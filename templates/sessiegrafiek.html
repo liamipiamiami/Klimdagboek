@@ -1,7 +1,5 @@
-<a class="kaartje kaartlink" href="{{ url_for('session_page', entry_id=v.id) }}" aria-label="Sessie bekijken">
+<a class="kaartje kaartlink verloopkaart" href="{{ url_for('session_page', entry_id=v.id) }}" aria-label="Sessie bekijken">
   {{ v.svg }}
   <div class="fasesleutel">{% for r in v.rijen %}<span><i class="b{{ r.nr }}"></i>{{ r.naam }}</span>{% endfor %}</div>
-  {% if v.hrv %}<p class="fase-regel"><span>HRV tijdens sessie</span><b>{{ v.hrv.gem }} ms</b></p>
-  {% elif v.hrv_nacht %}<p class="fase-regel"><span>HRV nacht ervoor</span><b>{{ '%.0f ms' % v.hrv_nacht }}</b></p>{% endif %}
   {% if v.zones %}{% include "zonelegenda.html" %}{% endif %}
 </a>

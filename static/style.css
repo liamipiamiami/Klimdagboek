@@ -1078,3 +1078,6 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .tabpagina .tegels b{font-size:1.45rem;letter-spacing:-.02em}
 .kaartlink .fase-regel{margin-bottom:0}
 .graf-uit .graf-hrv{display:block;min-height:1.4em;color:#4fd1c5;font-size:1rem;font-variant-numeric:tabular-nums}
+/* sessieverloop: geen HRV in de compacte kaart, streep boven de hartslagzones */
+.verloopkaart .graf .hrv{display:none}
+.zonelegenda{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}

@@ -352,3 +352,10 @@ Wens eigenaar: bij ingedrukt houden van de slaapgrafiek de HRV tonen, boven de B
 - `grafieken.hypnogram` geeft de HRV-reeks mee in `data-graf`; `grafiek.js` toont hem in `.graf-hrv`. Geen meting binnen
   10 min = "–"; HRV-schakelaar uit = niets. Alleen op `/slaap/<dag>` (de compacte kaart is niet aanraakbaar).
 - HRV-reeksen zijn er alleen voor nachten die in de laatste 7 dagen zijn opgehaald.
+
+## Sessieverloop opgeschoond (2026-12-28, branch fitbit_support)
+Wensen eigenaar: bij sessieverloop geen tekst na Licht, Gemiddeld, Energiek, Piek; geen HRV-informatie daar; een
+horizontale streep tussen de fasen en de hartslagzones. Dit bestand bij elke wijziging bijwerken.
+- `zonelegenda.html` en de lijnlabels in `grafieken.sessie` tonen alleen de zonenaam.
+- HRV-regel en HRV-lijn zijn uit de compacte kaart (`.verloopkaart`). De detailpagina `/sessie/<id>` houdt zijn
+  HRV-blok en HRV-schakelaar.

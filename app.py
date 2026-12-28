@@ -747,8 +747,6 @@ def session_chart(entry):
                             json.loads(entry["volgorde"] or "[]"), json.loads(entry["hrv_reeks"] or "[]"))
     if verloop:
         verloop["id"] = entry["id"]
-        nacht = night_of(date.fromisoformat(entry["datum"]))
-        verloop["hrv"], verloop["hrv_nacht"] = hrv_cijfers(entry["hrv_reeks"]), nacht.get("hrv")
     return verloop
 
 

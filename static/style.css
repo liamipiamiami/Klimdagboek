@@ -1103,3 +1103,7 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .bento b{font-size:1.7rem;line-height:1.15;white-space:nowrap}
 .bento small{color:var(--muted)}
 .bento .trend{font-weight:700}.bento .trend.goed{color:#20c878}.bento .trend.slecht{color:#ff626b}
+/* geen style="" in templates: de CSP blokkeert dat */
+.bento .c-slaap{--c:#a99bff}.bento .c-hart{--c:#ff6b81}.bento .c-hrv{--c:#4fd1c5}.bento .c-train{--c:#f0a04b}.bento .c-score{--c:#3b9dff}
+.fase-lijn svg{display:block;width:100%;height:6px}
+.slaapkop span:only-child{text-align:left}

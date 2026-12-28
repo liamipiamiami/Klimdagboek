@@ -2,7 +2,7 @@
 {% block slot %}2{% endblock %}
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script>{% endblock %}
 {% macro tegel(label, waarde, kleur, punten, delta=none, onder='') %}
-<div class="kaartje" style="--c:{{ kleur }}"><small>{{ label }}</small>
+<div class="kaartje {{ kleur }}"><small>{{ label }}</small>
   <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">{% if punten %}<polyline points="{{ punten }}"/>{% endif %}</svg>
   <b>{{ waarde }}</b>
   {% if delta %}<small class="trend {{ 'goed' if delta.goed else 'slecht' }}">{{ '%+d%%' % delta.pct }}</small>{% else %}<small>{{ onder or '–' }}</small>{% endif %}
@@ -28,10 +28,10 @@
   </details>
   {% endif %}
   <div class="bento">
-    {{ tegel('Slaap', nacht_slaap or '–', '#a99bff', lijnen.slaap_min, nacht_delta.slaap) }}
-    {{ tegel('Rusthartslag', nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–', '#ff6b81', lijnen.rust_hr, nacht_delta.rust_hr) }}
-    {{ tegel('HRV', '%.0f ms' % nacht.hrv if nacht.hrv else '–', '#4fd1c5', lijnen.hrv, nacht_delta.hrv) }}
-    {{ tegel('Getraind', week, '#f0a04b', lijnen.training, onder='laatste 7 dagen') }}
+    {{ tegel('Slaap', nacht_slaap or '–', 'c-slaap', lijnen.slaap_min, nacht_delta.slaap) }}
+    {{ tegel('Rusthartslag', nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–', 'c-hart', lijnen.rust_hr, nacht_delta.rust_hr) }}
+    {{ tegel('HRV', '%.0f ms' % nacht.hrv if nacht.hrv else '–', 'c-hrv', lijnen.hrv, nacht_delta.hrv) }}
+    {{ tegel('Getraind', week, 'c-train', lijnen.training, onder='laatste 7 dagen') }}
   </div>
   {% with terug = 'gezondheid' %}{% include "slaapkaart.html" %}{% endwith %}
   {% for item in vandaag %}{% set e = item.e %}
@@ -62,10 +62,10 @@
   </form>
 
   <div class="bento">
-    {{ tegel('Slaap', herstel.slaap or '–', '#a99bff', lijnen.slaap_min, herstel.delta.slaap) }}
-    {{ tegel('Rusthartslag', '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–', '#ff6b81', lijnen.rust_hr, herstel.delta.rust_hr) }}
-    {{ tegel('HRV', '%.0f ms' % herstel.hrv if herstel.hrv else '–', '#4fd1c5', lijnen.hrv, herstel.delta.hrv) }}
-    {{ tegel('Slaapscore', herstel.score or '–', '#3b9dff', lijnen.score, onder='gemiddeld') }}
+    {{ tegel('Slaap', herstel.slaap or '–', 'c-slaap', lijnen.slaap_min, herstel.delta.slaap) }}
+    {{ tegel('Rusthartslag', '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–', 'c-hart', lijnen.rust_hr, herstel.delta.rust_hr) }}
+    {{ tegel('HRV', '%.0f ms' % herstel.hrv if herstel.hrv else '–', 'c-hrv', lijnen.hrv, herstel.delta.hrv) }}
+    {{ tegel('Slaapscore', herstel.score or '–', 'c-score', lijnen.score, onder='gemiddeld') }}
   </div>
   <div class="kaartje fase-lijst">
     <p class="kopje">Gemiddelde slaapverdeling</p>
@@ -73,7 +73,7 @@
       {% for f in herstel.fasen %}
       <div class="fase-gemiddelde">
         <p><span><i class="f-{{ f.key }}"></i>{{ f.naam }}</span><small>{{ f.pct }}%</small><b>{{ f.tijd }}</b></p>
-        <div class="fase-lijn"><span class="f-{{ f.key }}" style="width:{{ f.pct }}%"></span></div>
+        <div class="fase-lijn"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="f-{{ f.key }}" width="{{ f.pct }}" height="6"/></svg></div>
       </div>
       {% endfor %}
     {% else %}<p class="muted klein">Nog geen slaapfasen in deze periode.</p>{% endif %}

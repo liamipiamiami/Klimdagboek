@@ -385,3 +385,10 @@ zonder titel en profielknop. Dit bestand bij elke wijziging bijwerken.
 
 ## Logboek terug op Vandaag (2026-12-28, branch fitbit_support)
 Wens eigenaar: Vandaag toont sessiekaart, slaapkaart en daaronder toch het logboek. Dit bestand bij elke wijziging bijwerken.
+
+## Sessiepagina: volgorde en sessieduur (2026-12-28, branch fitbit_support)
+Wensen eigenaar: op `/sessie/<id>` tijdverdeling en tijd per hartslagzone direct onder de grafiek; sessieduur boven de grafiek.
+Dit bestand bij elke wijziging bijwerken.
+- Volgorde: sessieduur + grafiek, tijdverdeling, zones, Gegevens (energie, hartslag), HRV.
+- Fix: de CSP (`default-src 'self'`) blokkeert `style=""`. Daardoor waren de tegelkleuren en lijntjes op Gezondheid en de
+  balken van de gemiddelde slaapverdeling onzichtbaar. Gebruik klassen of SVG-attributen, geen inline stijlen.

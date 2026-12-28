@@ -30,23 +30,10 @@
     <button class="wide big">Bewaren</button>
   </form>
   {% else %}
-  {% if verloop %}<div class="kaartje">{{ verloop.svg }}{% if verloop.zones %}{% include "zonelegenda.html" %}{% endif %}
-    {% if 'class="hrv"' in verloop.svg %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="sessie" checked></label>{% endif %}</div>{% endif %}
   <div class="kaartje">
-    <p class="fase-regel"><span>Sessieduur</span><b>{{ duur ~ ' min' if duur else '–' }}</b></p>
-    <p class="fase-regel"><span>Actieve energie</span><b>{{ entry.kcal ~ ' kcal' if entry.kcal else '–' }}</b></p>
-    <p class="fase-regel"><span>Hartslag gemiddeld</span><b>{{ gem ~ ' bpm' if gem else '–' }}</b></p>
-    <p class="fase-regel"><span>Hartslag max</span><b>{{ hoogste ~ ' bpm' if hoogste else '–' }}</b></p>
-    {% for naam, waarde in metingen %}<p class="fase-regel"><span>{{ naam }}</span><b>{{ waarde }}</b></p>{% endfor %}
-    {% if not entry.kcal %}<p class="muted klein">Geen energie? <a href="{{ url_for('health_link') }}">Verbind Google Health opnieuw</a> en geef toegang tot activiteit.</p>{% endif %}
-  </div>
-  <h2 class="sectie">HRV</h2>
-  <div class="kaartje">
-    {% if hrv %}<p class="fase-regel"><span>Tijdens de sessie, gemiddeld</span><b>{{ hrv.gem }} ms</b></p>
-    <p class="fase-regel"><span>Laagste en hoogste</span><b>{{ hrv.min }} – {{ hrv.max }} ms</b></p>{% endif %}
-    <p class="fase-regel"><span>Nacht voor de sessie</span><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></p>
-    <p class="fase-regel"><span>Rusthartslag die dag</span><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></p>
-    {% if not hrv %}<p class="muted klein">Geen HRV gemeten tijdens de sessie. Fitbit meet HRV vooral in je slaap.</p>{% endif %}
+    <p class="slaapkop"><span><small>Sessieduur</small><b>{{ '%d u %02d' % (duur // 60, duur % 60) if duur else '–' }}</b></span></p>
+    {% if verloop %}{{ verloop.svg }}{% if verloop.zones %}{% include "zonelegenda.html" %}{% endif %}
+    {% if 'class="hrv"' in verloop.svg %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="sessie" checked></label>{% endif %}{% endif %}
   </div>
   {% if verloop %}
   <h2 class="sectie">Tijdverdeling</h2>
@@ -63,6 +50,22 @@
     <p class="fase-regel"><span>{{ z.naam }}</span><b>{{ z.min }} min · {{ z.pct }}%</b></p>
     <svg class="balk" viewBox="0 0 100 6" preserveAspectRatio="none"><rect class="z{{ z.nr }}" width="{{ z.pct }}" height="6"/></svg>
     {% endfor %}{% else %}<p class="muted klein">Geen hartslag gemeten.</p>{% endif %}
+  </div>
+  <h2 class="sectie">Gegevens</h2>
+  <div class="kaartje">
+    <p class="fase-regel"><span>Actieve energie</span><b>{{ entry.kcal ~ ' kcal' if entry.kcal else '–' }}</b></p>
+    <p class="fase-regel"><span>Hartslag gemiddeld</span><b>{{ gem ~ ' bpm' if gem else '–' }}</b></p>
+    <p class="fase-regel"><span>Hartslag max</span><b>{{ hoogste ~ ' bpm' if hoogste else '–' }}</b></p>
+    {% for naam, waarde in metingen %}<p class="fase-regel"><span>{{ naam }}</span><b>{{ waarde }}</b></p>{% endfor %}
+    {% if not entry.kcal %}<p class="muted klein">Geen energie? <a href="{{ url_for('health_link') }}">Verbind Google Health opnieuw</a> en geef toegang tot activiteit.</p>{% endif %}
+  </div>
+  <h2 class="sectie">HRV</h2>
+  <div class="kaartje">
+    {% if hrv %}<p class="fase-regel"><span>Tijdens de sessie, gemiddeld</span><b>{{ hrv.gem }} ms</b></p>
+    <p class="fase-regel"><span>Laagste en hoogste</span><b>{{ hrv.min }} – {{ hrv.max }} ms</b></p>{% endif %}
+    <p class="fase-regel"><span>Nacht voor de sessie</span><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></p>
+    <p class="fase-regel"><span>Rusthartslag die dag</span><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b></p>
+    {% if not hrv %}<p class="muted klein">Geen HRV gemeten tijdens de sessie. Fitbit meet HRV vooral in je slaap.</p>{% endif %}
   </div>
   {% endif %}
 </div>

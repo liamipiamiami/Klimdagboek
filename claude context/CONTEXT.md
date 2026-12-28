@@ -410,3 +410,8 @@ herstelbalk. Dit bestand bij elke wijziging bijwerken.
 Wens eigenaar: op `/slaap/<dag>` (alle dagen) staat "Tijd per fase" direct onder de grafiek. Dit bestand bij elke
 wijziging bijwerken.
 - Volgorde: grafiek, tijd per fase, waarom deze score, metingen in je slaap.
+
+## HRV-schakelaar terug op de slaapkaart (2026-12-28, branch fitbit_support)
+Wens eigenaar: overal waar de slaapkaart staat weer een HRV-schakelaar. Dit bestand bij elke wijziging bijwerken.
+- `slaapkaart.html`: schakelaar en HRV-lijn terug; de HRV-regel en rusteloosheid blijven weg.
+- Alleen zichtbaar bij nachten met een HRV-reeks (opgehaald in de laatste 7 dagen).

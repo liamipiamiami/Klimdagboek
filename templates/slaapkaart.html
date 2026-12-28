@@ -5,6 +5,7 @@
     {{ slaap }}
   </a>
   {% if 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
+  {% if 'class="hrv"' in slaap %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="slaap" checked></label>{% endif %}
   {% else %}
   <p class="kopje">Slaap</p>
   <p class="muted klein">Nog geen slaapgegevens.</p>

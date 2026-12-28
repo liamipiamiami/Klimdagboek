@@ -1079,7 +1079,6 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .zonelegenda{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
 /* zonelegenda in twee kolommen: links Licht en Gemiddeld, rechts Energiek en Piek */
 .zonelegenda{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1fr 1fr;gap:6px 16px}
-.slaapkaart .graf .hrv{display:none}
 
 #agenda{padding-top:10px}
 /* Gezondheid als dashboard: pil-tabs, meter en gekleurde tegels (vlak, zonder verlopen) */

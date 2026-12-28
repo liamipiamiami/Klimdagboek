@@ -31,7 +31,7 @@
   </form>
   {% else %}
   <div class="kaartje">
-    <p class="slaapkop"><span><small>Sessieduur</small><b>{{ '%d u %02d' % (duur // 60, duur % 60) if duur else '–' }}</b></span></p>
+    <p class="slaapkop"><span><small>Sessieduur</small><b>{{ '%d u %02d' % (duur // 60, duur % 60) if duur else '–' }}</b></span>{% if gem %}<span><small>Gem. hartslag</small><b>{{ gem }} bpm</b></span>{% endif %}</p>
     {% if verloop %}{{ verloop.svg }}{% if verloop.zones %}{% include "zonelegenda.html" %}{% endif %}
     {% if 'class="hrv"' in verloop.svg %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="sessie" checked></label>{% endif %}{% endif %}
   </div>
@@ -54,7 +54,6 @@
   <h2 class="sectie">Gegevens</h2>
   <div class="kaartje">
     <p class="fase-regel"><span>Actieve energie</span><b>{{ entry.kcal ~ ' kcal' if entry.kcal else '–' }}</b></p>
-    <p class="fase-regel"><span>Hartslag gemiddeld</span><b>{{ gem ~ ' bpm' if gem else '–' }}</b></p>
     <p class="fase-regel"><span>Hartslag max</span><b>{{ hoogste ~ ' bpm' if hoogste else '–' }}</b></p>
     {% for naam, waarde in metingen %}<p class="fase-regel"><span>{{ naam }}</span><b>{{ waarde }}</b></p>{% endfor %}
     {% if not entry.kcal %}<p class="muted klein">Geen energie? <a href="{{ url_for('health_link') }}">Verbind Google Health opnieuw</a> en geef toegang tot activiteit.</p>{% endif %}

@@ -750,6 +750,8 @@ def session_chart(entry):
         getraind = (span(entry["start_tijd"], entry["eind_tijd"]) or entry["duur_min"]
                     or sum(r["min"] for r in verloop["rijen"]))
         verloop["getraind"] = hours(getraind) if getraind else None
+        hart = [v for _, v in json.loads(entry["hr"] or "[]")]
+        verloop["gem"] = round(sum(hart) / len(hart)) if hart else None
     return verloop
 
 

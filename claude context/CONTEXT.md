@@ -392,3 +392,9 @@ Dit bestand bij elke wijziging bijwerken.
 - Volgorde: sessieduur + grafiek, tijdverdeling, zones, Gegevens (energie, hartslag), HRV.
 - Fix: de CSP (`default-src 'self'`) blokkeert `style=""`. Daardoor waren de tegelkleuren en lijntjes op Gezondheid en de
   balken van de gemiddelde slaapverdeling onzichtbaar. Gebruik klassen of SVG-attributen, geen inline stijlen.
+
+## Slaapkaart zonder HRV/rusteloosheid, gemiddelde hartslag bij de sessie (2026-12-28, branch fitbit_support)
+Wensen eigenaar: HRV en rusteloosheid uit de slaapkaart; gemiddelde BPM rechtsboven bij de sessie. Dit bestand bij elke
+wijziging bijwerken.
+- `slaapkaart.html`: geen HRV-regel, HRV-lijn, HRV-schakelaar of rusteloosheid meer (`/slaap/<dag>` houdt alles).
+- `session_chart` geeft `gem`; staat rechtsboven op de sessiekaart en op `/sessie/<id>`. Zonder meting blijft het weg.

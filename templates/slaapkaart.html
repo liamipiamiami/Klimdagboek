@@ -1,13 +1,10 @@
-<div class="kaartje">
+<div class="kaartje slaapkaart">
   {% if nacht.slaap_min %}
   <a class="kaartlink" href="{{ url_for('sleep_page', dag=nacht.dag) }}">
     <p class="slaapkop"><span><small>Geslapen</small><b>{{ nacht.slaap or '–' }}</b></span>{% if nacht.score is not none %}<span><small>Score</small><b>{{ nacht.score }}</b></span>{% endif %}</p>
     {{ slaap }}
-    <p class="fase-regel"><span>HRV vannacht</span><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b></p>
-    {% if nacht.onrust %}<p class="fase-regel"><span>Rusteloosheid · {{ nacht.onrust.keer }}× wakker, {{ nacht.onrust.min }} min</span><b>{{ nacht.onrust.niveau }}</b></p>{% endif %}
   </a>
   {% if 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
-  {% if 'class="hrv"' in slaap %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="slaap" checked></label>{% endif %}
   {% else %}
   <p class="kopje">Slaap</p>
   <p class="muted klein">Nog geen slaapgegevens.</p>

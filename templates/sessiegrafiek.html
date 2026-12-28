@@ -1,5 +1,5 @@
 <a class="kaartje kaartlink verloopkaart" href="{{ url_for('session_page', entry_id=v.id) }}" aria-label="Sessie bekijken">
-  {% if v.getraind %}<p class="slaapkop"><span><small>Getraind</small><b>{{ v.getraind }}</b></span></p>{% endif %}
+  {% if v.getraind or v.gem %}<p class="slaapkop"><span><small>Getraind</small><b>{{ v.getraind or '–' }}</b></span>{% if v.gem %}<span><small>Gem. hartslag</small><b>{{ v.gem }} bpm</b></span>{% endif %}</p>{% endif %}
   {{ v.svg }}
   <div class="fasesleutel">{% for r in v.rijen %}<span><i class="b{{ r.nr }}"></i>{{ r.naam }}</span>{% endfor %}</div>
   {% if v.zones %}{% include "zonelegenda.html" %}{% endif %}

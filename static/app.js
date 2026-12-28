@@ -159,6 +159,7 @@ if (form) {
     $('#training-calc').textContent = total ? `${used}/${total} minuten` : used ? `${used} minuten` : '';
     $('#training-calc').classList.toggle('error', !!total && used > total);
     form.querySelectorAll('.slider').forEach(s => {
+      s.max = Math.max(total || 480, +s.value);   // limiet = minuten van de sessie
       s.style.setProperty('--fill', (100 * s.value / s.max) + '%');
       s.parentElement.querySelector('.min-out').textContent = +s.value ? `${s.value} min` : '–';
     });
@@ -676,3 +677,15 @@ if (photo) {
     vorm.style.transform = toetsen > 100 ? `translateY(${-toetsen + 60}px)` : '';
   });
 })();
+
+// kop zoals bij Google: titel weg bij omlaag scrollen, terug bij omhoog (zonder animatie)
+if ($('.webbalk') && $('.titel')) {
+  let vorige = scrollY, zelf = false;   // automatisch scrollen (agenda) telt niet
+  ['touchstart', 'wheel', 'pointerdown', 'keydown'].forEach(soort => addEventListener(soort, () => { zelf = true; }, { passive: true }));
+  addEventListener('scroll', () => {
+    const y = Math.max(0, scrollY);
+    if (Math.abs(y - vorige) < 6) return;
+    document.documentElement.classList.toggle('kop-weg', zelf && y > vorige && y > 60);
+    vorige = y;
+  }, { passive: true });
+}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "iconen.html" import icon %}
+{% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script><script src="{{ asset('sessie.js') }}" defer></script>{% endblock %}
+{% block body %}
+<div class="tabpagina">
+  <div class="glasbalk">
+    <a class="glasknop" href="{{ url_for('session_page', entry_id=entry.id) if bewerk else terug }}" aria-label="Terug"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="glasgroep">
+      <a class="glasknop" href="{{ url_for('session_page', entry_id=entry.id, bewerk=1) }}" aria-label="Bewerken"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16z"/></svg></a>
+      <form method="post" action="{{ url_for('delete', entry_id=entry.id) }}" data-confirm="Sessie van {{ datum }} verwijderen? De fasen, hartslag, boulders en het logboek van deze sessie zijn dan definitief weg.">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="dag" value="{{ entry.datum }}"><input type="hidden" name="zeker" value="ja">
+        <button class="glasknop" aria-label="Verwijderen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>
+      </form>
+    </div>
+  </div>
+  <h1 class="titel">{{ 'Fasen bewerken' if bewerk else 'Sessie' }}</h1>
+  <p class="datum">{{ datum }}{% if entry.start_tijd %} · {{ entry.start_tijd }}–{{ entry.eind_tijd or '' }}{% endif %}</p>
+  {% if bewerk %}
+  <form id="fasen-form" class="kaartje" method="post" action="{{ url_for('session_phases', entry_id=entry.id) }}" data-totaal="{{ totaal }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p id="verdeeld" class="muted klein"></p>
+    {% for key, naam, nr, min in fasen %}
+    <div class="fase-bewerk">
+      <input type="hidden" name="key" value="{{ key }}">
+      <p><i class="b{{ nr }}"></i><span>{{ naam }}</span><output></output><button type="button" data-stap="-1" aria-label="{{ naam }} omhoog">↑</button><button type="button" data-stap="1" aria-label="{{ naam }} omlaag">↓</button></p>
+      <input type="range" name="min_{{ key }}" min="0" max="{{ totaal }}" step="1" value="{{ min }}" aria-label="Minuten {{ naam }}">
+    </div>
+    {% endfor %}
+    <button class="wide big">Bewaren</button>
+  </form>
+  {% else %}
+  {% if verloop %}<div class="kaartje">{{ verloop.svg }}{% if verloop.zones %}{% include "zonelegenda.html" %}{% endif %}</div>{% endif %}
+  <div class="kaartje">
+    <p class="fase-regel"><span>Sessieduur</span><b>{{ duur ~ ' min' if duur else '–' }}</b></p>
+    <p class="fase-regel"><span>Actieve energie</span><b>{{ entry.kcal ~ ' kcal' if entry.kcal else '–' }}</b></p>
+    <p class="fase-regel"><span>Hartslag gemiddeld</span><b>{{ gem ~ ' bpm' if gem else '–' }}</b></p>
+    <p class="fase-regel"><span>Hartslag max</span><b>{{ hoogste ~ ' bpm' if hoogste else '–' }}</b></p>
+    {% if not entry.kcal %}<p class="muted klein">Geen energie? <a href="{{ url_for('health_link') }}">Verbind Google Health opnieuw</a> en geef toegang tot activiteit.</p>{% endif %}
+  </div>
+  {% if verloop %}
+  <h2 class="sectie">Tijdverdeling</h2>
+  <div class="kaartje">
+    {% for r in verloop.rijen %}
+    <p class="fase-regel"><span>{{ r.naam }}</span><b>{{ r.min }} min · {{ (100 * r.min / som)|round|int }}%{% if r.gem %} · {{ r.gem }} bpm{% endif %}</b></p>
+    <svg class="balk" viewBox="0 0 100 6" preserveAspectRatio="none"><rect class="b{{ r.nr }}" width="{{ 100 * r.min / som }}" height="6"/></svg>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <h2 class="sectie">Tijd per hartslagzone</h2>
+  <div class="kaartje">
+    {% if gem %}{% for z in zones %}
+    <p class="fase-regel"><span>{{ z.naam }}</span><b>{{ z.min }} min · {{ z.pct }}%</b></p>
+    <svg class="balk" viewBox="0 0 100 6" preserveAspectRatio="none"><rect class="z{{ z.nr }}" width="{{ z.pct }}" height="6"/></svg>
+    {% endfor %}{% else %}<p class="muted klein">Geen hartslag gemeten.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

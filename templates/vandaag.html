@@ -57,12 +57,7 @@
     <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.rust_hr and nacht_delta.rust_hr.goed else 'slecht' if nacht_delta.rust_hr else '' }}">{{ '%+d%%' % nacht_delta.rust_hr.pct if nacht_delta.rust_hr else '–' }}</small></div>
     <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.hrv and nacht_delta.hrv.goed else 'slecht' if nacht_delta.hrv else '' }}">{{ '%+d%%' % nacht_delta.hrv.pct if nacht_delta.hrv else '–' }}</small></div>
   </div>
-  <div class="kaartje">
-    <p class="kopje">Slaapverdeling</p>
-    {% if slaap %}{{ slaap }}{% else %}<p class="muted klein">Nog geen slaapfasen voor {{ 'vannacht' if vandaag else 'die nacht' }}.</p>{% endif %}
-    {% if slaap and 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
-  </div>
-  {% include "slaapscore.html" %}
+  {% with terug = 'vandaag' if vandaag else day %}{% include "slaapkaart.html" %}{% endwith %}
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
 
   {% if verloop %}

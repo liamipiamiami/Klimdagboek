@@ -10,7 +10,7 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = os.environ.get("KD_GOOGLE_HEALTH_API", "https://health.googleapis.com/v4")
 SCOPE = " ".join(f"https://www.googleapis.com/auth/googlehealth.{s}.readonly"
-                 for s in ("health_metrics_and_measurements", "sleep"))
+                 for s in ("health_metrics_and_measurements", "sleep", "activity_and_fitness"))
 DAGEN = 89  # de API geeft hooguit 90 dagen per vraag
 LOCK = threading.Lock()
 
@@ -147,16 +147,43 @@ def _epoch(text):
     return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp())
 
 
-def _minutes(access, start, end):
-    """Hartslag als gemiddelde per minuut: [[epoch, bpm], ...]."""
-    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def _iso(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _series(access, kind, start, end, veld, waarde):
+    """Metingen als gemiddelde per minuut: [[epoch, waarde], ...]."""
+    tijd = kind.replace("-", "_") + ".sample_time.physical_time"
     vakken = {}
-    for p in _points(access, "heart-rate", f'heart_rate.sample_time.physical_time >= "{iso(start)}" AND '
-                                           f'heart_rate.sample_time.physical_time < "{iso(end)}"', 10000):
-        v = p.get("heartRate", {})
-        if v.get("beatsPerMinute") and v.get("sampleTime", {}).get("physicalTime"):
-            vakken.setdefault(_epoch(v["sampleTime"]["physicalTime"]) // 60 * 60, []).append(int(v["beatsPerMinute"]))
+    for p in _points(access, kind, f'{tijd} >= "{_iso(start)}" AND {tijd} < "{_iso(end)}"', 10000):
+        v = p.get(veld, {})
+        if v.get(waarde) and v.get("sampleTime", {}).get("physicalTime"):
+            vakken.setdefault(_epoch(v["sampleTime"]["physicalTime"]) // 60 * 60, []).append(float(v[waarde]))
     return [[t, round(sum(x) / len(x))] for t, x in sorted(vakken.items())]
+
+
+def _minutes(access, start, end):
+    return _series(access, "heart-rate", start, end, "heartRate", "beatsPerMinute")
+
+
+def _hrv(access, start, end):
+    return _series(access, "heart-rate-variability", start, end, "heartRateVariability",
+                   "rootMeanSquareOfSuccessiveDifferencesMilliseconds")
+
+
+def _kcal(access, start, end):
+    """Actief verbrande energie; vraagt de activiteitstoestemming."""
+    tijd = "active_energy_burned.interval.start_time"
+    punten = _points(access, "active-energy-burned", f'{tijd} >= "{_iso(start)}" AND {tijd} < "{_iso(end)}"', 10000)
+    return round(sum(float(p.get("activeEnergyBurned", {}).get("kcal", 0)) for p in punten)) or None
+
+
+def _extra(haal, *args):
+    """Extra gegevens: ontbreekt de toestemming of het gegeven, dan gaat de rest gewoon door."""
+    try:
+        return haal(*args)
+    except (HealthError, KeyError, TypeError, ValueError):
+        return None
 
 
 def _fill_heart(db_path, user, access):
@@ -170,11 +197,18 @@ def _fill_heart(db_path, user, access):
                 hr = _minutes(access, s[0][0], s[-1][1])
                 with conn:
                     conn.execute("UPDATE gezondheid_dag SET hr=? WHERE gebruiker=? AND dag=?", (json.dumps(hr), user, dag))
+                if hrv := _extra(_hrv, access, s[0][0], s[-1][1]):
+                    with conn:
+                        conn.execute("UPDATE gezondheid_dag SET hrv_reeks=? WHERE gebruiker=? AND dag=?", (json.dumps(hrv), user, dag))
         for entry, dag, van, tot in conn.execute("SELECT id, datum, start_tijd, eind_tijd FROM trainingen WHERE gebruiker=? AND datum>=? "
                                                  "AND start_tijd IS NOT NULL AND eind_tijd IS NOT NULL", (user, since)).fetchall():
             start = datetime.fromisoformat(f"{dag}T{van}").replace(tzinfo=TZ).timestamp()
             end = datetime.fromisoformat(f"{dag}T{tot}").replace(tzinfo=TZ).timestamp()
-            hr = _minutes(access, start, end if end > start else end + 86400)
+            end = end if end > start else end + 86400
+            if kcal := _extra(_kcal, access, start, end):
+                with conn:
+                    conn.execute("UPDATE trainingen SET kcal=? WHERE id=?", (kcal, entry))
+            hr = _minutes(access, start, end)
             if hr:
                 with conn:
                     conn.execute("UPDATE trainingen SET hr=? WHERE id=?", (json.dumps(hr), entry))

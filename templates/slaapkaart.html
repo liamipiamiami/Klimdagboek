@@ -1,0 +1,19 @@
+<div class="kaartje">
+  {% if nacht.slaap_min %}
+  <a class="kaartlink" href="{{ url_for('sleep_page', dag=nacht.dag) }}">
+    {% if nacht.score is not none %}<p class="slaapkop"><span><small>Slaapscore (schatting)</small><b>{{ nacht.score }}/100</b></span><span aria-hidden="true">›</span></p>{% endif %}
+    {{ slaap }}
+    {% if nacht.onrust %}<p class="fase-regel"><span>Rusteloosheid · {{ nacht.onrust.keer }}× wakker, {{ nacht.onrust.min }} min</span><b>{{ nacht.onrust.niveau }}</b></p>{% endif %}
+  </a>
+  {% if 'class="hr"' in slaap %}<label class="hr-schakel">Hartslag <input type="checkbox" role="switch" data-hr="slaap" checked></label>{% endif %}
+  {% if 'class="hrv"' in slaap %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="slaap" checked></label>{% endif %}
+  {% else %}
+  <p class="kopje">Slaap</p>
+  <p class="muted klein">Nog geen slaapgegevens.</p>
+  <form method="post" action="{{ url_for('health_refresh') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="terug" value="{{ terug }}">
+    <button class="ververs">Refresh data</button>
+  </form>
+  {% endif %}
+  {% set bericht = session.pop('ververs', none) %}{% if bericht %}<p class="muted klein" role="status">{{ bericht }}</p>{% endif %}
+</div>

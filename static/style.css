@@ -1033,3 +1033,26 @@ body:has(#coach) .data-knop.open span{max-width:0;opacity:0;margin:0}
 #onderdelen .onderdeel small{margin-left:auto}
 .onderdeel .wis{margin:0 -10px 0 8px;padding:10px 12px;font-style:normal;font-size:1.3rem;line-height:1;color:var(--muted)}
 .onderdeel .wis[hidden]{display:none}
+
+/* verdwijnende kop met dunne vervaagde bovenrand */
+body:has(.webbalk)::before{height:calc(env(safe-area-inset-top) + 10px);background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html.native body:has(.webbalk)::before{-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important}
+body:has(.webbalk) .titel{position:sticky;top:calc(env(safe-area-inset-top) + 10px);z-index:2;margin:0;padding:8px 64px 8px 4px;background:color-mix(in srgb,var(--bg) 90%,transparent)}
+html.kop-weg body:has(.webbalk) .titel,html.kop-weg .account{visibility:hidden}
+/* compacte kaarten, detailpagina's */
+.kaartlink{display:block;color:inherit;text-decoration:none}.kaartlink .graf[data-graf]{touch-action:auto;cursor:pointer}
+.fasesleutel{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:.82rem;color:var(--muted)}.fasesleutel span{display:flex;align-items:center;gap:6px}
+.fasesleutel i,.fase-bewerk i{width:9px;height:9px;border-radius:3px;flex:none}
+.graf .hrv-lijn{fill:none;stroke:#4fd1c5;stroke-width:1.8;stroke-linejoin:round}.graf .hr text{fill:#ff6b81}.graf .hrv text{fill:#4fd1c5}.zonder-hrv .graf .hrv{display:none}
+.ververs{background:none;border:0;padding:4px 0;min-height:0;width:auto;color:var(--muted);text-decoration:underline;font-size:.9rem}
+.balk{display:block;width:100%;height:6px;background:var(--field);border-radius:3px;margin:2px 0 8px}
+.balk .z1{fill:#2f7bff}.balk .z2{fill:#20a66a}.balk .z3{fill:#e6c229}.balk .z4{fill:#e34b4b}
+.glasbalk{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.glasgroep{display:flex;gap:2px;border-radius:999px}.glasgroep form{margin:0}
+.glasbalk>.glasknop,.glasgroep{background:color-mix(in srgb,var(--card) 55%,transparent);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8)}
+html.native .glasbalk>.glasknop,html.native .glasgroep{-webkit-backdrop-filter:blur(18px) saturate(1.8)!important;backdrop-filter:blur(18px) saturate(1.8)!important}
+.glasknop{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:0;padding:0;border:0;border-radius:50%;background:none}
+.glasknop svg{width:22px;height:22px;fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fase-bewerk{margin-bottom:12px}.fase-bewerk p{display:flex;align-items:center;gap:8px;margin:0}.fase-bewerk span{flex:1}
+.fase-bewerk button{width:36px;min-height:36px;padding:0}.fase-bewerk input[type=range]{width:100%}
+.b6{fill:#ec4899;background:#ec4899}

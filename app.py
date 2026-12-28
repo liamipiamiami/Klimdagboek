@@ -573,6 +573,7 @@ def night_of(day):
         history = all_nights()
         night["score"] = scores_mod.slaapscore(night, history)
         night["score_uitleg"] = scores_mod.slaapscore_uitleg(night, history)
+        night["onrust"] = restlessness(night)
     return night
 
 
@@ -684,7 +685,8 @@ def training_load(rows):
 
 
 def sleep_chart(night):
-    return grafieken.hypnogram(json.loads(night.get("stages") or "[]"), json.loads(night.get("hr") or "[]"), TZ)
+    return grafieken.hypnogram(json.loads(night.get("stages") or "[]"), json.loads(night.get("hr") or "[]"), TZ,
+                              json.loads(night.get("hrv_reeks") or "[]"))
 
 
 def session_chart(entry):
@@ -701,9 +703,110 @@ def session_chart(entry):
             if eind < begin:                # over middernacht
                 eind += 24 * 3600
     minuten = {k: b["min"] for k, b in json.loads(entry["blokken"] or "{}").items() if b.get("min")}
-    return grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"), minuten,
+    verloop = grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"), minuten,
                             dict(blokken(entry)), voorkeur()["max_hr"], TZ, begin, eind,
                             json.loads(entry["volgorde"] or "[]"))
+    if verloop:
+        verloop["id"] = entry["id"]
+    return verloop
+
+
+def restlessness(night):
+    """Rusteloosheid uit de slaapfasen (eigen indeling, geen officiële score)."""
+    stages = json.loads(night.get("stages") or "[]")
+    totaal = sum(b - a for a, b, _ in stages)
+    if not totaal:
+        return None
+    wakker = [b - a for a, b, soort in stages if soort == "AWAKE"]
+    pct = round(100 * sum(wakker) / totaal)
+    return {"keer": len(wakker), "min": round(sum(wakker) / 60), "pct": pct,
+            "niveau": "Rustig" if pct < 8 else "Matig" if pct < 15 else "Onrustig"}
+
+
+def finished_row(entry_id):
+    row = db().execute("SELECT * FROM trainingen WHERE id=? AND gebruiker=? AND concept IS NULL", (entry_id, uid())).fetchone()
+    if not row:
+        abort(404)
+    return row
+
+
+@app.get("/sessie/<int:entry_id>")
+def session_page(entry_id):
+    row = finished_row(entry_id)
+    verloop = session_chart(row)
+    rijen = verloop["rijen"] if verloop else []
+    duur = span(row["start_tijd"], row["eind_tijd"]) or row["duur_min"] or sum(r["min"] for r in rijen)
+    hart = [v for _, v in json.loads(row["hr"] or "[]")]
+    zones = []
+    for nr, naam in enumerate(("Licht", "Gemiddeld", "Energiek", "Piek"), 1):
+        deel = sum(max(1, grafieken.zone(v, 0)) == nr for v in hart) / len(hart) if hart else 0
+        zones.append({"nr": nr, "naam": naam, "min": round(duur * deel), "pct": round(100 * deel)})
+    per_fase = {r["key"]: r["min"] for r in rijen}
+    namen = dict(blokken(row))
+    keys = [*per_fase, *(k for k in namen if k not in per_fase)]
+    kleur = {k: i % 7 for i, k in enumerate(namen)}
+    datum = date.fromisoformat(row["datum"])
+    return render_template(
+        "sessie.html", entry=row, verloop=verloop, duur=duur, zones=zones,
+        gem=round(sum(hart) / len(hart)) if hart else None, hoogste=max(hart, default=None),
+        som=sum(per_fase.values()) or 1, bewerk=request.args.get("bewerk") == "1",
+        fasen=[(k, namen.get(k, k), kleur.get(k, 0), per_fase.get(k, 0)) for k in keys],
+        totaal=max(duur or 600, sum(per_fase.values())),
+        datum=f"{DAGEN[datum.weekday()].capitalize()} {datum.day} {MAANDEN[datum.month - 1]}",
+        terug=url_for("today_page") if datum == datetime.now(TZ).date() else url_for("index", dag=row["datum"]))
+
+
+@app.post("/sessie/<int:entry_id>/fasen")
+def session_phases(entry_id):
+    """Bewerken: minuten en volgorde van de fasen, samen niet langer dan de sessie."""
+    row = finished_row(entry_id)
+    bekend = dict(blokken(row))
+    keys = [k for k in dict.fromkeys(request.form.getlist("key")) if k in bekend]
+    minuten = {k: max(0, request.form.get("min_" + k, 0, type=int)) for k in keys}
+    verloop = session_chart(row)
+    oud = sum(r["min"] for r in verloop["rijen"]) if verloop else 0
+    duur = span(row["start_tijd"], row["eind_tijd"]) or row["duur_min"] or 600
+    if not keys or sum(minuten.values()) > max(duur, oud):
+        abort(400, "De fasen zijn samen langer dan de sessie.")
+    blocks = json.loads(row["blokken"] or "{}")
+    for key in keys:
+        info = blocks.get(key, {}).get("info")
+        if minuten[key] or info:
+            blocks[key] = {"min": minuten[key] or None, "info": info}
+        else:
+            blocks.pop(key, None)
+    db().execute("UPDATE trainingen SET blokken=?, volgorde=?, gewijzigd=CURRENT_TIMESTAMP WHERE id=?",
+                 (json.dumps(blocks) if blocks else None, json.dumps(keys), entry_id))
+    db().commit()
+    return redirect(url_for("session_page", entry_id=entry_id))
+
+
+@app.get("/slaap/<dag>")
+def sleep_page(dag):
+    day = parse_date(dag)
+    night = night_of(day) if day else {}
+    if not night.get("slaap_min"):
+        abort(404)
+    stages = json.loads(night.get("stages") or "[]")
+    totaal = sum(b - a for a, b, _ in stages) or 1
+    fasen = []
+    for soort, (_, naam) in grafieken.FASEN.items():
+        sec = sum(b - a for a, b, s in stages if s == soort)
+        if sec:
+            fasen.append({"soort": soort, "naam": naam, "tijd": hours(sec / 60), "pct": round(100 * sec / totaal)})
+    return render_template(
+        "slaap.html", nacht=night, slaap=sleep_chart(night), fasen=fasen, duur=hours(night["slaap_min"]),
+        datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}",
+        terug=url_for("today_page") if day == datetime.now(TZ).date() else url_for("index", dag=dag))
+
+
+@app.post("/gezondheid/verversen")
+def health_refresh():
+    session["ververs"] = google_health.sync(DB_PATH, uid())
+    terug = request.form.get("terug")
+    if terug == "gezondheid":
+        return redirect(url_for("health_page"))
+    return redirect(url_for("index", dag=terug) if parse_date(terug) else url_for("today_page"))
 
 
 def trends(nights, entries, first, days):

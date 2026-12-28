@@ -20,7 +20,7 @@ def _text(x, y, text, anchor="start"):
     return f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="{anchor}">{escape(text)}</text>'
 
 
-def _hr(samples, start, end, x0, width, top, height):
+def _hr(samples, start, end, x0, width, top, height, soort="hr", inzet=0):
     """Hartslaglijn met eigen schaal rechts; een gat van 10 minuten breekt de lijn."""
     punten = [(t, v) for t, v in samples if start <= t <= end]
     if not punten:
@@ -30,7 +30,8 @@ def _hr(samples, start, end, x0, width, top, height):
     for t, v in punten:
         d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{x0 + (t - start) / (end - start) * width:.1f},{top + (high - v) / (high - low) * height:.1f}'
         vorige = t
-    return [f'<g class="hr"><path class="hr-lijn" d="{d}"/>', _text(320, top + 8, str(high), "end"), _text(320, top + height, str(low), "end"), "</g>"]
+    return [f'<g class="{soort}"><path class="{soort}-lijn" d="{d}"/>', _text(320, top + 8 + inzet, str(high), "end"),
+            _text(320, top + height - inzet, str(low), "end"), "</g>"]
 
 
 def _klok(t, tz):
@@ -52,7 +53,7 @@ def _data_hr(samples, start, end):
     return [[t, v] for t, v in samples if start <= t <= end]
 
 
-def hypnogram(stages, samples, tz):
+def hypnogram(stages, samples, tz, hrv=()):
     """Slaapfasen zoals in Apple Gezondheid: per fase een rij, met de hartslag eroverheen."""
     if not stages:
         return ""
@@ -70,6 +71,7 @@ def hypnogram(stages, samples, tz):
         parts.append(f'<rect class="s-{soort}" x="{x:.1f}" y="{8 + row * 46}" width="{w:.1f}" height="26" rx="3"/>')
         vorige = row
     parts += _hr(samples, start, end, 44, 248, 8, 166)
+    parts += _hr(hrv, start, end, 44, 248, 8, 166, "hrv", 16)
     parts += [_text(44, 200, _klok(start, tz)), _text(292, 200, _klok(end, tz), "end")]
     punten = _data_hr(samples, start, end)
     geslapen = sum(b - a for a, b, s in stages if s in FASEN and s != "AWAKE")
@@ -132,7 +134,7 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
             lijn = y(bpm)
             parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
             parts.append(_text(320, lijn - 2, f"{('Licht', 'Gemiddeld', 'Energiek', 'Piek')[z-1]} {bpm}", "end"))
-    kleur = {k: i % 6 for i, k in enumerate(namen)}      # elke fase een vaste kleur
+    kleur = {k: i % 7 for i, k in enumerate(namen)}      # elke fase een vaste kleur
     rijen, delen = {}, []
     for key, a, b, gemeten in fasen:
         x, w = (a - start) / (end - start) * 276, (b - a) / (end - start) * 276

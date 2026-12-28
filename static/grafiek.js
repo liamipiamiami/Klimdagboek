@@ -1,49 +1,10 @@
-// sessieverloop: sleep een fase naar een andere plek (pointer-events, want HTML-drag werkt niet op de iPhone)
-document.querySelectorAll('[data-volgorde]').forEach(kaart => {
-  const regels = () => [...kaart.querySelectorAll('.fase-regel')];
-  const volgorde = () => regels().map(r => r.dataset.key).join(',');
-  regels().forEach(regel => regel.addEventListener('pointerdown', e => {
-    if (e.button) return;
-    e.preventDefault();
-    const voor = volgorde();
-    regel.classList.add('sleept');
-    window.kdHaptic?.('licht');
-    const sleep = m => {
-      const andere = regels().filter(r => r !== regel);
-      const onder = andere.find(r => { const v = r.getBoundingClientRect(); return m.clientY < v.top + v.height / 2; });
-      const volgende = onder || andere[andere.length - 1].nextElementSibling;
-      if (regel.nextElementSibling === volgende) return;
-      kaart.insertBefore(regel, volgende);
-      window.kdHaptic?.('keuze');
-    };
-    const los = async l => {
-      removeEventListener('pointermove', sleep);
-      removeEventListener('pointerup', los);
-      removeEventListener('pointercancel', los);
-      regel.classList.remove('sleept');
-      if (volgorde() === voor) return;
-      if (l.type === 'pointercancel') return location.reload();
-      const body = new FormData();
-      body.set('csrf', document.querySelector('meta[name=kd-csrf]').content);
-      body.set('volgorde', volgorde());
-      try {
-        const res = await fetch(kaart.dataset.volgorde, { method: 'POST', body });
-        if (!res.ok || res.redirected) throw 0;
-      } catch { alert('Volgorde opslaan lukte niet.'); }
-      location.reload();
-    };
-    addEventListener('pointermove', sleep);
-    addEventListener('pointerup', los);
-    addEventListener('pointercancel', los);
-  }));
-});
-
 // grafieken: houd je vinger erop en schuif, de waarden staan erboven
 (() => {
   // hartslaglijn aan of uit, per grafiek onthouden
-  document.querySelectorAll('[data-hr]').forEach(vink => {
-    const sleutel = 'kd-hr-' + vink.dataset.hr, vak = vink.closest('.kaartje, #verloop');
-    const zet = () => vak.classList.toggle('zonder-hr', !vink.checked);
+  document.querySelectorAll('[data-hr], [data-hrv]').forEach(vink => {
+    const soort = 'hrv' in vink.dataset ? 'hrv' : 'hr';
+    const sleutel = `kd-${soort}-${vink.dataset[soort]}`, vak = vink.closest('.kaartje, #verloop');
+    const zet = () => vak.classList.toggle('zonder-' + soort, !vink.checked);
     try { vink.checked = localStorage.getItem(sleutel) !== 'uit'; } catch {}
     vink.addEventListener('change', () => { zet(); try { localStorage.setItem(sleutel, vink.checked ? 'aan' : 'uit'); } catch {} });
     zet();
@@ -64,6 +25,7 @@ document.querySelectorAll('[data-volgorde]').forEach(kaart => {
   };
 
   document.querySelectorAll('svg[data-graf]').forEach(svg => {
+    if (svg.closest('a')) return;   // compacte kaart: tikken opent de pagina
     const g = JSON.parse(svg.dataset.graf);
     const lijn = maak('line', { class: 'cursor', y1: 0, y2: g.h }), punt = maak('circle', { class: 'punt', r: 4.5 });
     svg.append(lijn, punt);

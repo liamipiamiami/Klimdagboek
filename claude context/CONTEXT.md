@@ -309,3 +309,20 @@ Dit bestand bij elke wijziging bijwerken.
 - Alleen website en server: bijwerken is genoeg, geen nieuwe app-build nodig.
 - Getest met unittests en Chromium (herstel, onkiezen, annuleren, slepen), niet op een iPhone.
   `test_gezondheid.test_pages` faalde al vóór deze wijziging (verwacht oude tekst "Score <strong>").
+
+## Sessie- en slaapdetail, verdwijnende kop (2026-12-28, branch fitbit_support)
+Wensen eigenaar: compacte sessiekaart (hartslag, fasen, kleuruitleg; niet te slepen) die een detailpagina opent met
+tijdverdeling, duur, energie, gem./max hartslag en tijd per zone; knoppen in Liquid Glass-stijl (terug, potlood, verwijderen
+met waarschuwing); faselimiet volgt de sessieduur; grijze "Refresh data" zonder slaapgegevens; titel verdwijnt bij omlaag
+scrollen op Vandaag, Agenda en Gezondheid (menubalk en coachknop blijven); slaapkaart met score, fasen, hartslag- en
+HRV-overlay (beide uit te zetten) en rusteloosheid, tik = uitleg en tijd per fase. Dit vervangt voor deze knoppen en de
+bovenrand de eerdere afspraak "geen eigen glas/blur op de website". Nog steeds geen animaties.
+- Nieuw: `/sessie/<id>` (+ `?bewerk=1`, POST `/fasen`), `/slaap/<dag>`, POST `/gezondheid/verversen`; `sessie.html`,
+  `slaap.html`, `slaapkaart.html`, `zonelegenda.html`, `static/sessie.js`. `slaapscore.html` en slepen in de kaart zijn weg
+  (volgorde nu met pijlen in bewerkmodus).
+- Google Health: extra scope `activity_and_fitness` (energie) en HRV-metingen; kolommen `trainingen.kcal`,
+  `gezondheid_dag.hrv_reeks`. **Beheerder moet de scope in Google Cloud toevoegen; daarna opnieuw verbinden.** Alleen de
+  laatste 7 dagen worden aangevuld.
+- Rusteloosheid is een eigen indeling uit de wakkere fasen (<8% rustig, <15% matig).
+- De schermafbeelding van de knoppen is niet ontvangen; indeling is terug links, potlood en verwijderen rechts.
+- Niet op een iPhone of met een echt Google-account getest.

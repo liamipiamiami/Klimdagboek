@@ -3,7 +3,7 @@
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script><script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
 {% set edit = entry %}
-{# tabblad Vandaag: alleen sessie en slaap; via de agenda blijft de volledige dag (met logboek) #}
+{# tabblad Vandaag: sessie, slaap en logboek; via de agenda blijft de volledige dag #}
 {% set kaal = request.endpoint == 'today_page' %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
 {% include "menu.html" %}
@@ -78,6 +78,8 @@
   <h2 class="sectie">Sessieverloop</h2><div class="kaartje"><p class="muted klein">Geen sessieverloop op deze dag.</p></div>
   {% endif %}
 
+  {% endif %}
+
   <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
   <div class="logtabs" role="group" aria-label="Logboek">
     <button type="button" class="on" data-tab="1">Klimmen</button><button type="button" data-tab="2">Slaap &amp; eten</button><button type="button" data-tab="3">Gevoel</button>
@@ -95,7 +97,6 @@
     <input type="hidden" name="zeker" value="ja">
     <button class="group remove">Sessie verwijderen</button>
   </form>
-  {% endif %}
   {% endif %}
 </div>
 

@@ -1077,3 +1077,4 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .tegels .kaartje.hart>small:first-child::before{background:#ff6b81}.tegels .kaartje.hrv>small:first-child::before{background:#4fd1c5}
 .tabpagina .tegels b{font-size:1.45rem;letter-spacing:-.02em}
 .kaartlink .fase-regel{margin-bottom:0}
+.graf-uit .graf-hrv{display:block;min-height:1.4em;color:#4fd1c5;font-size:1rem;font-variant-numeric:tabular-nums}

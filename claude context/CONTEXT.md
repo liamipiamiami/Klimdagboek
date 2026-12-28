@@ -346,3 +346,9 @@ alleen tekst boven een balk (uitleg na tik); fasevolgorde bewerken door te swipe
   kaarten, drie cijfers in één strook). Schermafbeeldingen nodig om het ontwerp te volgen.
 - Alleen website en server, geen nieuwe app-build. Getest met unittests (`test_gezondheid.test_pages` faalde al eerder)
   en Chromium met voorbeelddata; niet op een iPhone of met een echt Google-account.
+
+## HRV in de uitlezing van de slaapgrafiek (2026-12-28, branch fitbit_support)
+Wens eigenaar: bij ingedrukt houden van de slaapgrafiek de HRV tonen, boven de BPM. Dit bestand bij elke wijziging bijwerken.
+- `grafieken.hypnogram` geeft de HRV-reeks mee in `data-graf`; `grafiek.js` toont hem in `.graf-hrv`. Geen meting binnen
+  10 min = "–"; HRV-schakelaar uit = niets. Alleen op `/slaap/<dag>` (de compacte kaart is niet aanraakbaar).
+- HRV-reeksen zijn er alleen voor nachten die in de laatste 7 dagen zijn opgehaald.

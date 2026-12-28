@@ -34,6 +34,9 @@
     uit.innerHTML = '<b></b><span><i></i><em></em></span><small></small>';
     svg.before(uit);
     const [groot, midden, onder] = uit.children, [stip, tekst] = midden.children;
+    // HRV boven de hartslag; houdt altijd zijn plek, zodat de grafiek niet verspringt onder je vinger
+    const boven = g.hrv?.length ? document.createElement('strong') : null;
+    if (boven) { boven.className = 'graf-hrv'; uit.prepend(boven); }
     const balken = svg.querySelectorAll('rect.fase');
     let vorig = null, vast = false;
 
@@ -43,6 +46,7 @@
       onder.textContent = tijd;
       stip.setAttribute('class', klasse || '');
       stip.hidden = !klasse;
+      if (boven) boven.textContent = '';
     };
     const los = () => {
       vast = false;
@@ -73,6 +77,10 @@
       const hart = bpm === null ? '' : `${Math.round(bpm)} bpm`, fase = deel?.[2] || '';
       const tijd = g.relatief ? `na ${Math.round((t - g.van) / 60)} min` : klok(t);
       toon(hart || fase || '–', hart ? fase : '', tijd, deel?.[3]);
+      if (boven && !svg.closest('.zonder-hrv')) {
+        const ms = meting(g.hrv, t);
+        boven.textContent = `HRV ${ms === null ? '–' : Math.round(ms) + ' ms'}`;
+      }
     };
 
     svg.addEventListener('pointerdown', e => {

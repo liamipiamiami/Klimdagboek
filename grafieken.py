@@ -75,7 +75,7 @@ def hypnogram(stages, samples, tz, hrv=()):
     parts += [_text(44, 200, _klok(start, tz)), _text(292, 200, _klok(end, tz), "end")]
     punten = _data_hr(samples, start, end)
     geslapen = sum(b - a for a, b, s in stages if s in FASEN and s != "AWAKE")
-    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": punten, "schaal": _schaal(punten, 8, 166),
+    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": punten, "hrv": _data_hr(hrv, start, end), "schaal": _schaal(punten, 8, 166),
             "kop": [_duur(geslapen), "Geslapen", f"{_klok(start, tz)} – {_klok(end, tz)}"],
             "delen": [[a, b, FASEN[s][1], "s-" + s] for a, b, s in stages if s in FASEN]}
     return _svg(206, "Slaapfasen en hartslag", parts, data)

@@ -1034,11 +1034,12 @@ body:has(#coach) .data-knop.open span{max-width:0;opacity:0;margin:0}
 .onderdeel .wis{margin:0 -10px 0 8px;padding:10px 12px;font-style:normal;font-size:1.3rem;line-height:1;color:var(--muted)}
 .onderdeel .wis[hidden]{display:none}
 
-/* verdwijnende kop met dunne vervaagde bovenrand */
+/* dunne vervaagde bovenrand */
 body:has(.webbalk)::before{height:calc(env(safe-area-inset-top) + 10px);background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 html.native body:has(.webbalk)::before{-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important}
-body:has(.webbalk) .titel{position:sticky;top:calc(env(safe-area-inset-top) + 10px);z-index:2;margin:0;padding:8px 64px 8px 4px;background:color-mix(in srgb,var(--bg) 90%,transparent)}
-html.kop-weg body:has(.webbalk) .titel,html.kop-weg .account{visibility:hidden}
+body:has(.webbalk) .titel{margin:0;padding:8px 64px 8px 4px}
+/* titel en profielfoto staan alleen bovenaan; op de agenda hoort de foto bij de vaste kalenderkop */
+body:not(:has(.agendatitel)) .account{position:absolute}
 /* compacte kaarten, detailpagina's */
 .kaartlink{display:block;color:inherit;text-decoration:none}.kaartlink .graf[data-graf]{touch-action:auto;cursor:pointer}
 .fasesleutel{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:.82rem;color:var(--muted)}.fasesleutel span{display:flex;align-items:center;gap:6px}
@@ -1056,3 +1057,23 @@ html.native .glasbalk>.glasknop,html.native .glasgroep{-webkit-backdrop-filter:b
 .fase-bewerk{margin-bottom:12px}.fase-bewerk p{display:flex;align-items:center;gap:8px;margin:0}.fase-bewerk span{flex:1}
 .fase-bewerk button{width:36px;min-height:36px;padding:0}.fase-bewerk input[type=range]{width:100%}
 .b6{fill:#ec4899;background:#ec4899}
+
+/* fasen bewerken: swipen op de naam */
+.fase-greep{touch-action:none;cursor:grab;min-height:44px;-webkit-user-select:none;user-select:none}
+.fase-greep em{font-style:normal;font-size:1.4rem;color:var(--muted)}
+.fase-bewerk{border-radius:12px;padding:0 8px}.fase-bewerk.sleept{background:var(--field)}
+/* herstel: alleen tekst boven een balk, uitleg na een tik */
+.herstelkaart{margin:14px 4px 18px}
+.herstelkaart .herstel-rij{color:var(--text)}.herstelkaart .herstel-rij>span:last-child{color:var(--h)}
+.herstelkaart .herstel-rij>span::after,.herstelkaart[open] .herstel-rij>span:last-child::after{content:none}
+.herstelkaart .herstel-balk{height:14px;border-radius:7px}
+section.herstelkaart .kopje{margin:0 0 4px}
+/* rustigere Vandaag en Gezondheid: randloze kaarten, cijfers samen in één strook */
+.tabpagina .kaartje{border-color:transparent;border-radius:24px}
+.tabpagina .tegels{gap:0;padding:6px 0;background:var(--card);border-radius:24px}
+.tabpagina .tegels .kaartje{background:none;border:0;border-left:1px solid var(--line);border-radius:0;padding:10px 12px}
+.tabpagina .tegels .kaartje:first-child{border-left:0}
+.tegels .kaartje>small:first-child::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#a99bff;vertical-align:1px}
+.tegels .kaartje.hart>small:first-child::before{background:#ff6b81}.tegels .kaartje.hrv>small:first-child::before{background:#4fd1c5}
+.tabpagina .tegels b{font-size:1.45rem;letter-spacing:-.02em}
+.kaartlink .fase-regel{margin-bottom:0}

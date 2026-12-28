@@ -18,6 +18,10 @@
     <p class="muted klein">Eigen schatting; geen officiële Fitbit- of Garmin-score.</p>
   </div>
   {% endif %}
+  {% if metingen %}
+  <h2 class="sectie">Metingen in je slaap</h2>
+  <div class="kaartje">{% for naam, waarde in metingen %}<p class="fase-regel"><span>{{ naam }}</span><b>{{ waarde }}</b></p>{% endfor %}</div>
+  {% endif %}
   <h2 class="sectie">Tijd per fase</h2>
   <div class="kaartje">
     <p class="fase-regel"><span>Geslapen</span><b>{{ duur }}</b></p>

@@ -178,6 +178,44 @@ def _kcal(access, start, end):
     return round(sum(float(p.get("activeEnergyBurned", {}).get("kcal", 0)) for p in punten)) or None
 
 
+def _som(access, kind, veld, waarde, start, end):
+    """Intervalmetingen binnen de sessie, opgeteld per soort hartslagzone ("" als die er niet is)."""
+    tijd = kind.replace("-", "_") + ".interval.start_time"
+    uit = {}
+    for p in _points(access, kind, f'{tijd} >= "{_iso(start)}" AND {tijd} < "{_iso(end)}"', 10000):
+        v = p.get(veld, {})
+        zone = v.get("heartRateZone", "")
+        uit[zone] = uit.get(zone, 0) + int(v.get(waarde) or 0)
+    return uit
+
+
+def _activiteit(access, dag, start, end):
+    """De training die Fitbit zelf herkende en die met de sessie overlapt."""
+    volgende = (datetime.fromisoformat(dag) + timedelta(days=1)).date().isoformat()
+    tijd = "exercise.interval.civil_start_time"
+    for p in _points(access, "exercise", f'{tijd} >= "{dag}" AND {tijd} < "{volgende}"', 25):
+        v = p.get("exercise", {})
+        i = v.get("interval", {})
+        if i.get("startTime") and i.get("endTime") and _epoch(i["startTime"]) < end and _epoch(i["endTime"]) > start:
+            m = v.get("metricsSummary", {})
+            hoogte = _getal(m.get("elevationGainMillimeters"))
+            return {"activiteit": v.get("displayName"), "act_kcal": _getal(m.get("caloriesKcal")),
+                    "act_hr": _getal(m.get("averageHeartRateBeatsPerMinute")),
+                    "hoogte": hoogte / 1000 if hoogte else None}
+    return {}
+
+
+def _sessie_extra(access, dag, start, end):
+    uit = {}
+    if stappen := _extra(_som, access, "steps", "steps", "count", start, end):
+        uit["stappen"] = sum(stappen.values())
+    if zones := _extra(_som, access, "active-zone-minutes", "activeZoneMinutes", "activeZoneMinutes", start, end):
+        uit["zone_min"] = sum(zones.values())
+        uit.update({f"zone_{nl}": zones[en] for nl, en in (("vet", "FAT_BURN"), ("cardio", "CARDIO"), ("piek", "PEAK")) if en in zones})
+    uit.update(_extra(_activiteit, access, dag, start, end) or {})
+    return {k: v for k, v in uit.items() if v is not None}
+
+
 def _extra(haal, *args):
     """Extra gegevens: ontbreekt de toestemming of het gegeven, dan gaat de rest gewoon door."""
     try:
@@ -212,6 +250,12 @@ def _fill_heart(db_path, user, access):
             if hr:
                 with conn:
                     conn.execute("UPDATE trainingen SET hr=? WHERE id=?", (json.dumps(hr), entry))
+            if hrv := _extra(_hrv, access, start, end):
+                with conn:
+                    conn.execute("UPDATE trainingen SET hrv_reeks=? WHERE id=?", (json.dumps(hrv), entry))
+            if meer := _sessie_extra(access, dag, start, end):
+                with conn:
+                    conn.execute("UPDATE trainingen SET extra=? WHERE id=?", (json.dumps(meer), entry))
     except (HealthError, KeyError, TypeError, ValueError):
         pass
     finally:
@@ -226,7 +270,11 @@ def fill_sleep(conn, user):
                  f"WHERE gebruiker=? AND EXISTS (SELECT 1 {match})", (user,))
 
 
-def parse(rest, hrv, sleep):
+def _getal(v):
+    return None if v is None else float(v)
+
+
+def parse(rest, hrv, sleep, adem=(), spo2=(), temp=(), adem_fasen=()):
     """Zet de antwoorden van de API om naar een regel per dag."""
     days = {}
     for p in rest:
@@ -237,6 +285,30 @@ def parse(rest, hrv, sleep):
         v = p.get("dailyHeartRateVariability", {})
         if v.get("date") and v.get("averageHeartRateVariabilityMilliseconds"):
             days.setdefault(_date(v["date"]), {})["hrv"] = float(v["averageHeartRateVariabilityMilliseconds"])
+    extra = {}  # dag -> alle overige metingen
+
+    def bewaar(dag, **velden):
+        extra.setdefault(dag, {}).update({k: n for k, v in velden.items() if (n := _getal(v)) is not None})
+
+    for punten, sleutel, velden in (
+            (hrv, "dailyHeartRateVariability", {"hrv_diep": "deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds",
+                                                "entropie": "entropy", "hr_nonrem": "nonRemHeartRateBeatsPerMinute"}),
+            (adem, "dailyRespiratoryRate", {"adem": "breathsPerMinute"}),
+            (spo2, "dailyOxygenSaturation", {"spo2": "averagePercentage", "spo2_min": "lowerBoundPercentage",
+                                             "spo2_max": "upperBoundPercentage"}),
+            (temp, "dailySleepTemperatureDerivations", {"temp": "nightlyTemperatureCelsius",
+                                                        "temp_basis": "baselineTemperatureCelsius"})):
+        for p in punten:
+            v = p.get(sleutel, {})
+            if v.get("date"):
+                bewaar(_date(v["date"]), **{naam: v.get(veld) for naam, veld in velden.items()})
+    for p in adem_fasen:
+        v = p.get("respiratoryRateSleepSummary", {})
+        t = v.get("sampleTime", {})
+        if t.get("physicalTime"):
+            dag = _wake_day({"endTime": t["physicalTime"], "endUtcOffset": t.get("utcOffset", "0s")})
+            bewaar(dag, **{f"adem_{nl}": v.get(f"{en}SleepStats", {}).get("breathsPerMinute")
+                           for nl, en in (("diep", "deep"), ("licht", "light"), ("rem", "rem"))})
     for p in sleep:
         v = p.get("sleep", {})
         summary = v.get("summary", {})
@@ -252,10 +324,19 @@ def parse(rest, hrv, sleep):
         blocks = sorted([_epoch(s["startTime"]), _epoch(s["endTime"]), s.get("type")]
                         for s in v.get("stages", []) if s.get("startTime") and s.get("endTime"))
         day["stages"] = json.dumps(blocks) if blocks else None
+        awake = next((s for s in summary.get("stagesSummary", []) if s.get("type") == "AWAKE"), {})
+        uit_bed = [_epoch(s["endTime"]) - _epoch(s["startTime"]) for s in v.get("outOfBedSegments", [])]
+        bewaar(_wake_day(v["interval"]), inslapen=summary.get("minutesToFallAsleep"), wakker=summary.get("minutesAwake"),
+               na_wakker=summary.get("minutesAfterWakeUp"), keer_wakker=awake.get("count"),
+               kort_wakker=len(v["shortAwakenings"]) if "shortAwakenings" in v else None,
+               uit_bed=round(sum(uit_bed) / 60) if uit_bed else None)
+    for dag, velden in extra.items():
+        if velden:
+            days.setdefault(dag, {})["extra"] = json.dumps(velden)
     return days
 
 
-COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem", "slaap_van", "slaap_tot", "stages")
+COLUMNS = ("rust_hr", "hrv", "slaap_min", "bed_min", "licht", "diep", "rem", "slaap_van", "slaap_tot", "stages", "extra")
 
 
 def _state(db_path, user, error):
@@ -271,20 +352,31 @@ def sync(db_path, user):
         try:
             access = _access(db_path, user)
             since = (datetime.now(timezone.utc) - timedelta(days=DAGEN)).date().isoformat()
+            def haal(kind, filter_, size=1000):
+                return _extra(lambda: list(_points(access, kind, filter_, size))) or []
+
             days = parse(
                 _points(access, "daily-resting-heart-rate", f'daily_resting_heart_rate.date >= "{since}"', 1000),
                 _points(access, "daily-heart-rate-variability", f'daily_heart_rate_variability.date >= "{since}"', 1000),
-                _points(access, "sleep", f'sleep.interval.end_time >= "{since}T00:00:00Z"', 25))
+                _points(access, "sleep", f'sleep.interval.end_time >= "{since}T00:00:00Z"', 25),
+                haal("daily-respiratory-rate", f'daily_respiratory_rate.date >= "{since}"'),
+                haal("daily-oxygen-saturation", f'daily_oxygen_saturation.date >= "{since}"'),
+                haal("daily-sleep-temperature-derivations", f'daily_sleep_temperature_derivations.date >= "{since}"'),
+                haal("respiratory-rate-sleep-summary",
+                     f'respiratory_rate_sleep_summary.sample_time.physical_time >= "{since}T00:00:00Z"'))
         except (HealthError, KeyError, TypeError, ValueError) as e:
             message = str(e) if isinstance(e, HealthError) else "Onverwacht antwoord van Google Health."
             _state(db_path, user, message)
             return message
         with sqlite3.connect(db_path, timeout=10) as conn:
+            oud = conn.execute("SELECT hr, hrv_reeks, dag FROM gezondheid_dag WHERE gebruiker=? AND dag>=?", (user, since)).fetchall()
             conn.execute("DELETE FROM gezondheid_dag WHERE gebruiker=? AND dag>=?", (user, since))
             conn.executemany(
                 f"INSERT OR REPLACE INTO gezondheid_dag (gebruiker, dag, {','.join(COLUMNS)}) "
                 f"VALUES (?,?,{','.join('?' * len(COLUMNS))})",
                 [(user, day, *(values.get(c) for c in COLUMNS)) for day, values in days.items()])
+            conn.executemany("UPDATE gezondheid_dag SET hr=?, hrv_reeks=? WHERE gebruiker=? AND dag=?",
+                             [(hr, reeks, user, dag) for hr, reeks, dag in oud])
             fill_sleep(conn, user)
         conn.close()
         _fill_heart(db_path, user, access)

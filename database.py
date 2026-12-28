@@ -105,7 +105,7 @@ def init(db_path):
             if column not in _columns(conn, "gezondheid_dag"):
                 conn.execute(f"ALTER TABLE gezondheid_dag ADD COLUMN {column} TEXT")
 
-        for table, columns in (("gezondheid_dag", ("stages", "hr", "hrv_reeks")), ("trainingen", ("tijdlijn", "hr", "kcal"))):
+        for table, columns in (("gezondheid_dag", ("stages", "hr", "hrv_reeks", "extra")), ("trainingen", ("tijdlijn", "hr", "kcal", "hrv_reeks", "extra"))):
             for column in columns:
                 if column not in _columns(conn, table):
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")

@@ -566,6 +566,45 @@ def readiness(day):
     return scores_mod.herstel(day, all_nights(), entries, voorkeur()["max_hr"] or 190)
 
 
+NACHT_VELDEN = (
+    ("inslapen", "Tijd om in slaap te vallen", "{:.0f} min"), ("wakker", "Wakker tijdens de nacht", "{:.0f} min"),
+    ("keer_wakker", "Keer wakker", "{:.0f}"), ("kort_wakker", "Korte ontwakingen", "{:.0f}"),
+    ("na_wakker", "In bed na wakker worden", "{:.0f} min"), ("uit_bed", "Uit bed", "{:.0f} min"),
+    ("hrv_diep", "HRV in diepe slaap", "{:.0f} ms"), ("entropie", "HRV-entropie", "{:.2f}"),
+    ("hr_nonrem", "Hartslag in non-REM", "{:.0f} bpm"), ("spo2", "Zuurstof (SpO2)", "{:.1f}%"),
+    ("spo2_min", "SpO2 ondergrens", "{:.1f}%"), ("spo2_max", "SpO2 bovengrens", "{:.1f}%"),
+    ("adem", "Ademhaling", "{:.1f} /min"), ("adem_diep", "Ademhaling diep", "{:.1f} /min"),
+    ("adem_licht", "Ademhaling kern", "{:.1f} /min"), ("adem_rem", "Ademhaling REM", "{:.1f} /min"),
+    ("temp", "Huidtemperatuur", "{:.1f} °C"))
+SESSIE_VELDEN = (
+    ("stappen", "Stappen", "{:.0f}"), ("zone_min", "Actieve zoneminuten", "{:.0f}"),
+    ("zone_vet", "Zoneminuten vetverbranding", "{:.0f}"), ("zone_cardio", "Zoneminuten cardio", "{:.0f}"),
+    ("zone_piek", "Zoneminuten piek", "{:.0f}"), ("activiteit", "Herkend door Fitbit", "{}"),
+    ("act_kcal", "Energie van die activiteit", "{:.0f} kcal"), ("act_hr", "Hartslag van die activiteit", "{:.0f} bpm"),
+    ("hoogte", "Hoogtewinst", "{:.1f} m"))
+
+
+def meetregels(ruw, velden):
+    """De extra metingen van Google Health als [(naam, tekst)]; wat niet gemeten is valt weg."""
+    data = json.loads(ruw or "{}")
+    return [(naam, vorm.format(data[key])) for key, naam, vorm in velden if data.get(key) is not None]
+
+
+def nacht_regels(night):
+    regels = meetregels(night.get("extra"), NACHT_VELDEN)
+    data = json.loads(night.get("extra") or "{}")
+    if data.get("temp") is not None and data.get("temp_basis") is not None:
+        regels.append(("Temperatuur t.o.v. je basis", f"{data['temp'] - data['temp_basis']:+.1f} °C"))
+    if night.get("slaap_min") and night.get("bed_min"):
+        regels.insert(0, ("Slaapefficiëntie", f"{round(100 * night['slaap_min'] / night['bed_min'])}%"))
+    return regels
+
+
+def hrv_cijfers(ruw):
+    waarden = [v for _, v in json.loads(ruw or "[]")]
+    return {"gem": round(sum(waarden) / len(waarden)), "min": min(waarden), "max": max(waarden)} if waarden else None
+
+
 def night_of(day):
     row = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag=?", (uid(), day.isoformat())).fetchone()
     night = dict(row) if row else {}
@@ -705,9 +744,11 @@ def session_chart(entry):
     minuten = {k: b["min"] for k, b in json.loads(entry["blokken"] or "{}").items() if b.get("min")}
     verloop = grafieken.sessie(json.loads(entry["tijdlijn"] or "[]"), json.loads(entry["hr"] or "[]"), minuten,
                             dict(blokken(entry)), voorkeur()["max_hr"], TZ, begin, eind,
-                            json.loads(entry["volgorde"] or "[]"))
+                            json.loads(entry["volgorde"] or "[]"), json.loads(entry["hrv_reeks"] or "[]"))
     if verloop:
         verloop["id"] = entry["id"]
+        nacht = night_of(date.fromisoformat(entry["datum"]))
+        verloop["hrv"], verloop["hrv_nacht"] = hrv_cijfers(entry["hrv_reeks"]), nacht.get("hrv")
     return verloop
 
 
@@ -748,6 +789,7 @@ def session_page(entry_id):
     datum = date.fromisoformat(row["datum"])
     return render_template(
         "sessie.html", entry=row, verloop=verloop, duur=duur, zones=zones,
+        hrv=hrv_cijfers(row["hrv_reeks"]), nacht=night_of(datum), metingen=meetregels(row["extra"], SESSIE_VELDEN),
         gem=round(sum(hart) / len(hart)) if hart else None, hoogste=max(hart, default=None),
         som=sum(per_fase.values()) or 1, bewerk=request.args.get("bewerk") == "1",
         fasen=[(k, namen.get(k, k), kleur.get(k, 0), per_fase.get(k, 0)) for k in keys],
@@ -795,7 +837,7 @@ def sleep_page(dag):
         if sec:
             fasen.append({"soort": soort, "naam": naam, "tijd": hours(sec / 60), "pct": round(100 * sec / totaal)})
     return render_template(
-        "slaap.html", nacht=night, slaap=sleep_chart(night), fasen=fasen, duur=hours(night["slaap_min"]),
+        "slaap.html", nacht=night, metingen=nacht_regels(night), slaap=sleep_chart(night), fasen=fasen, duur=hours(night["slaap_min"]),
         datum=f"{DAGEN[day.weekday()].capitalize()} {day.day} {MAANDEN[day.month - 1]}",
         terug=url_for("today_page") if day == datetime.now(TZ).date() else url_for("index", dag=dag))
 

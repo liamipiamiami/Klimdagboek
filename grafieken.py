@@ -109,7 +109,7 @@ def _fasen(tijdlijn, blokken, start, end, eigen=()):
     return uit
 
 
-def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None, volgorde=()):
+def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None, volgorde=(), hrv=()):
     """Grafiek met fasenbalk, plus per fase de minuten, gemiddelde hartslag en zone.
     blokken: {key: minuten} uit de urenverdeling; begin/eind: tijdstippen van de sessie, als die bekend zijn."""
     if not tijdlijn and not samples and not blokken:
@@ -171,6 +171,8 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         lijnen.append(f'<path class="hr-lijn z{zone(vv, max_hr)}" d="M{x:.1f},{yy:.1f}"/>')
     if lijnen:
         parts.append(f'<g class="hr">{"".join(lijnen)}</g>')
+    if samples and (lijn := _hr(hrv, start, end, 0, 276, 8, 196, "hrv")):
+        parts += [lijn[0], lijn[-1]]        # zonder eigen schaal: rechts staan de zones al
     uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
     if not relatief:
         parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]

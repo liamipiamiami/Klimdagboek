@@ -329,3 +329,20 @@ bovenrand de eerdere afspraak "geen eigen glas/blur op de website". Nog steeds g
 
 - Nacontrole (2026-12-28): knop "Opnieuw verbinden" op `/gezondheid/koppelen`, zodat een nieuwe scope toegestaan kan
   worden zonder te ontkoppelen (ontkoppelen wist de gegevens).
+
+## HRV, extra Google Health-gegevens, herstelbalk, swipen, rustiger uiterlijk (2026-12-28, branch fitbit_support)
+Wensen eigenaar: HRV bij sessie en slaap; alle extra Google Health-gegevens op de slaap- en sessiepagina; herstelscore
+alleen tekst boven een balk (uitleg na tik); fasevolgorde bewerken door te swipen; Vandaag en Gezondheid mooier
+(Figma-project als inspiratie); titel en profielfoto alleen bovenaan de pagina. Dit bestand bij elke wijziging bijwerken.
+- Nieuwe kolommen: `gezondheid_dag.extra`, `trainingen.hrv_reeks`, `trainingen.extra` (JSON).
+- Slaap: inslaaptijd, wakker-momenten, uit bed, HRV diepe slaap/entropie, hartslag non-REM, SpO2, ademhaling (ook per
+  fase), huidtemperatuur. Sessie: HRV, stappen, actieve zoneminuten, door Fitbit herkende activiteit. Geen nieuwe scopes.
+  Alles is optioneel: ontbreekt iets, dan valt de regel weg. Sessiegegevens alleen voor de laatste 7 dagen.
+- Fitbit meet HRV vooral in de slaap; zonder HRV tijdens de sessie toont de app de nacht ervoor.
+- Fix: verversen wiste `hr`/`hrv_reeks` van nachten ouder dan 7 dagen; die blijven nu bewaard.
+- `sessie.js`: pijlen vervangen door swipen op de fasenaam. `.account` scrollt mee (behalve op de agenda, waar hij bij de
+  vaste kalenderkop hoort); `kop-weg` is verwijderd.
+- **Figma niet kunnen openen** (geblokkeerd voor automatische toegang): het uiterlijk is een eigen voorstel (randloze
+  kaarten, drie cijfers in één strook). Schermafbeeldingen nodig om het ontwerp te volgen.
+- Alleen website en server, geen nieuwe app-build. Getest met unittests (`test_gezondheid.test_pages` faalde al eerder)
+  en Chromium met voorbeelddata; niet op een iPhone of met een echt Google-account.

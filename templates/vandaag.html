@@ -3,8 +3,8 @@
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script><script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
 {% set edit = entry %}
-{# tabblad Vandaag: sessie, slaap en logboek; via de agenda blijft de volledige dag #}
-{% set kaal = request.endpoint == 'today_page' %}
+{# elke dag: sessie, slaap en logboek; alleen het tabblad Vandaag heeft de herstelbalk #}
+{% set tabblad = request.endpoint == 'today_page' %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
 {% include "menu.html" %}
 <div class="tabpagina"{% if not vandaag %} data-dag{% endif %}>
@@ -12,7 +12,7 @@
   <h1 class="titel">{{ 'Vandaag' if vandaag else datum }}</h1>
   {% if vandaag %}<p class="datum">{{ datum }}</p>{% endif %}
 
-  {% if vandaag and not kaal %}
+  {% if tabblad %}
   {% if gereed %}
   <details class="herstelkaart niveau-{{ gereed.kleur }}">
     <summary>
@@ -30,7 +30,6 @@
   {% endif %}
   {% endif %}
 
-  {% if vandaag and klaar and not kaal %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}
   {% if vandaag and not klaar %}
   <section class="kaartje sessiekaart">
     <div class="tijdrij">
@@ -52,33 +51,13 @@
       <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>
     </div>
   </section>
-  {% endif %}
-
-  {% if kaal %}
-  {% if klaar %}{% if verloop %}<div id="verloop" data-max="{{ max_hr }}">{% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}</div>
-  {% else %}<div class="kaartje"><p class="muted klein">De sessie van vandaag is klaar.</p></div>{% endif %}{% endif %}
-  {% with terug = 'vandaag' %}{% include "slaapkaart.html" %}{% endwith %}
-  {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
+  {% elif verloop %}
+  <div id="verloop" data-max="{{ max_hr }}">{% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}</div>
   {% else %}
-  <h2 class="sectie">Herstel {{ 'vannacht' if vandaag else 'die nacht' }}</h2>
-  <div class="tegels">
-    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b><small class="trend {{ 'goed' if nacht_delta.slaap and nacht_delta.slaap.goed else 'slecht' if nacht_delta.slaap else '' }}">{{ '%+d%%' % nacht_delta.slaap.pct if nacht_delta.slaap else '–' }}</small></div>
-    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.rust_hr and nacht_delta.rust_hr.goed else 'slecht' if nacht_delta.rust_hr else '' }}">{{ '%+d%%' % nacht_delta.rust_hr.pct if nacht_delta.rust_hr else '–' }}</small></div>
-    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.hrv and nacht_delta.hrv.goed else 'slecht' if nacht_delta.hrv else '' }}">{{ '%+d%%' % nacht_delta.hrv.pct if nacht_delta.hrv else '–' }}</small></div>
-  </div>
+  <div class="kaartje"><p class="muted klein">{{ 'De sessie van vandaag is klaar.' if vandaag else 'Geen sessie op deze dag.' }}</p></div>
+  {% endif %}
   {% with terug = 'vandaag' if vandaag else day %}{% include "slaapkaart.html" %}{% endwith %}
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
-
-  {% if verloop %}
-  <div id="verloop" data-max="{{ max_hr }}">
-    <h2 class="sectie">Sessieverloop</h2>
-    {% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}
-  </div>
-  {% elif not vandaag %}
-  <h2 class="sectie">Sessieverloop</h2><div class="kaartje"><p class="muted klein">Geen sessieverloop op deze dag.</p></div>
-  {% endif %}
-
-  {% endif %}
 
   <h2 class="sectie">Logboek <small id="bewaard" aria-live="polite">Wordt vanzelf opgeslagen</small></h2>
   <div class="logtabs" role="group" aria-label="Logboek">

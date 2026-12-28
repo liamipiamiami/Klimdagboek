@@ -398,3 +398,10 @@ Wensen eigenaar: HRV en rusteloosheid uit de slaapkaart; gemiddelde BPM rechtsbo
 wijziging bijwerken.
 - `slaapkaart.html`: geen HRV-regel, HRV-lijn, HRV-schakelaar of rusteloosheid meer (`/slaap/<dag>` houdt alles).
 - `session_chart` geeft `gem`; staat rechtsboven op de sessiekaart en op `/sessie/<id>`. Zonder meting blijft het weg.
+
+## Agendadagen in de indeling van Vandaag, herstelbalk terug (2026-12-28, branch fitbit_support)
+Wensen eigenaar: een dag uit de agenda heeft dezelfde indeling als Vandaag; alleen het tabblad Vandaag heeft de
+herstelbalk. Dit bestand bij elke wijziging bijwerken.
+- `vandaag.html`: elke dag = sessie (timer of verloop), slaapkaart, logboek. `tabblad` (endpoint `today_page`) voegt de
+  herstelbalk toe. De tegels "Herstel die nacht" en de kop Sessieverloop zijn weg; vervangt `kaal` van eerder.
+- De herstelmeter op Gezondheid blijft ook staan.

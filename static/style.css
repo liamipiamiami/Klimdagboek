@@ -925,7 +925,6 @@ body:has([data-dag]) .data-knop{display:none}
 .naar-dag{display:inline-block;margin-bottom:8px;text-decoration:none}
 .data-knop input:focus{outline:none;box-shadow:none}
 
-.agendatitel{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin:0;padding:8px 14px;background:var(--bg)}
 .sessiekaart .knoppen-rij button.ghost.open{background:var(--field);color:var(--muted)}
 #onderdelen{margin-top:8px}#onderdelen .onderdeel{margin-bottom:6px}#onderdelen .onderdeel.klaar{border-color:#34c759}
 .graf text{font-size:10px}.graf .zonelijn{stroke-width:1;stroke-dasharray:3 3;opacity:.9}.graf .zonelijn.z1{stroke:#2f7bff}.graf .zonelijn.z2{stroke:#20a66a}.graf .zonelijn.z3{stroke:#e6c229}.graf .zonelijn.z4{stroke:#e34b4b}.graf .hr-dot.z0{fill:var(--muted)}.graf .hr-dot.z1{fill:#2f7bff}.graf .hr-dot.z2{fill:#20a66a}.graf .hr-dot.z3{fill:#e6c229}.graf .hr-dot.z4{fill:#e34b4b}.zonelegenda{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.zonelegenda i{display:inline-block;width:7px;height:7px;border-radius:50%}.zonelegenda .z1{background:#2f7bff}.zonelegenda .z2{background:#20a66a}.zonelegenda .z3{background:#e6c229}.zonelegenda .z4{background:#e34b4b}
@@ -949,9 +948,6 @@ body:has([data-dag]) .data-knop{display:none}
 .graf-uit i{width:10px;height:10px;border-radius:50%}.graf-uit i[hidden]{display:none}.graf-uit em{font-style:normal}.graf-uit small{color:var(--muted);min-height:1.4em}
 .graf-uit i.s-AWAKE{background:#ff8a65}.graf-uit i.s-REM{background:#5ac8fa}.graf-uit i.s-LIGHT{background:#2f7bff}.graf-uit i.s-DEEP{background:#5e5ce6}
 .graf .punt{fill:#ff6b81;stroke:var(--text);stroke-width:1.5}
-/* profielknop boven de Agenda-balk, op één lijn met de titel */
-body:has(.agendatitel) .account{z-index:6;top:calc(env(safe-area-inset-top) + 6px)}
-body:has(.agendatitel) .pmenu-list{z-index:7;top:calc(env(safe-area-inset-top) + 58px)}
 /* niet zoomen, niet selecteren of kopiëren; invoervelden blijven bruikbaar */
 html{touch-action:pan-x pan-y}
 body,.bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1038,8 +1034,8 @@ body:has(#coach) .data-knop.open span{max-width:0;opacity:0;margin:0}
 body:has(.webbalk)::before{height:calc(env(safe-area-inset-top) + 10px);background:color-mix(in srgb,var(--bg) 55%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 html.native body:has(.webbalk)::before{-webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important}
 body:has(.webbalk) .titel{margin:0;padding:8px 64px 8px 4px}
-/* titel en profielfoto staan alleen bovenaan; op de agenda hoort de foto bij de vaste kalenderkop */
-body:not(:has(.agendatitel)) .account{position:absolute}
+/* titel en profielfoto staan alleen bovenaan */
+.account{position:absolute}
 /* compacte kaarten, detailpagina's */
 .kaartlink{display:block;color:inherit;text-decoration:none}.kaartlink .graf[data-graf]{touch-action:auto;cursor:pointer}
 .fasesleutel{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:.82rem;color:var(--muted)}.fasesleutel span{display:flex;align-items:center;gap:6px}
@@ -1084,3 +1080,26 @@ section.herstelkaart .kopje{margin:0 0 4px}
 /* zonelegenda in twee kolommen: links Licht en Gemiddeld, rechts Energiek en Piek */
 .zonelegenda{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1fr 1fr;gap:6px 16px}
 .verloopkaart .slaapkop span{text-align:left}
+
+#agenda{padding-top:10px}
+/* Gezondheid als dashboard: pil-tabs, meter en gekleurde tegels (vlak, zonder verlopen) */
+.htabs{display:flex;gap:6px;margin:6px 0 14px}
+.htabs input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.htabs label{padding:9px 16px;border-radius:999px;background:var(--card);font-size:.88rem;font-weight:600}
+.htabs input:checked+label{background:var(--text);color:var(--bg)}
+.htabs input:focus-visible+label{outline:2px solid var(--accent)}
+.hp{display:none}
+.tabpagina:has(#ht1:checked) .hp1,.tabpagina:has(#ht2:checked) .hp2,.tabpagina:has(#ht3:checked) .hp3{display:block}
+.meter{text-align:center}
+.meter .boog{display:block;width:min(240px,100%);height:auto;margin:4px auto -40px}
+.boog path{fill:none;stroke:var(--field);stroke-width:9;stroke-linecap:round}
+.boog path.vul{stroke:var(--h)}
+.meter b{display:block;font-size:3.2rem;line-height:1;letter-spacing:-.03em}
+.meter .regel{text-align:left}
+.bento{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.tabpagina .bento .kaartje{display:flex;flex-direction:column;min-height:150px;margin:0;background:color-mix(in srgb,var(--c) 18%,var(--card))}
+.bento svg{display:block;width:100%;height:34px;margin:auto 0 8px}
+.bento polyline{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.bento b{font-size:1.7rem;line-height:1.15;white-space:nowrap}
+.bento small{color:var(--muted)}
+.bento .trend{font-weight:700}.bento .trend.goed{color:#20c878}.bento .trend.slecht{color:#ff626b}

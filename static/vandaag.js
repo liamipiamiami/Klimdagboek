@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s);
   const button = $('#sessie');
   const form = $('#log'), melding = $('#bewaard');
-  if (!form) return;
+  if (!form && !button) return;
 
   const KEY = 'kd-sessie-' + button?.dataset.user;
   const bridge = window.webkit?.messageHandlers?.kd;
@@ -71,12 +71,14 @@
     });
   };
   const wijzig = () => { vuil = true; clearTimeout(timer); timer = setTimeout(bewaar, 800); };
+  if (form) {
   form.addEventListener('input', wijzig);
   form.addEventListener('change', wijzig);
   form.addEventListener('click', e => { if (e.target.closest('.weg')) wijzig(); });
   form.addEventListener('submit', e => { e.preventDefault(); bewaar(); });
   addEventListener('pagehide', bewaar);
   window.kdBewaar = bewaar;
+  }
   if (!button) return;
   setInterval(tick, 1000);
   addEventListener('pageshow', () => { start = undefined; tick(); });

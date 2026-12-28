@@ -3,6 +3,8 @@
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script><script src="{{ asset('vandaag.js') }}" defer></script>{% endblock %}
 {% block body %}
 {% set edit = entry %}
+{# tabblad Vandaag: alleen sessie en slaap; via de agenda blijft de volledige dag (met logboek) #}
+{% set kaal = request.endpoint == 'today_page' %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
 {% include "menu.html" %}
 <div class="tabpagina"{% if not vandaag %} data-dag{% endif %}>
@@ -10,7 +12,7 @@
   <h1 class="titel">{{ 'Vandaag' if vandaag else datum }}</h1>
   {% if vandaag %}<p class="datum">{{ datum }}</p>{% endif %}
 
-  {% if vandaag %}
+  {% if vandaag and not kaal %}
   {% if gereed %}
   <details class="herstelkaart niveau-{{ gereed.kleur }}">
     <summary>
@@ -28,7 +30,7 @@
   {% endif %}
   {% endif %}
 
-  {% if vandaag and klaar %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}
+  {% if vandaag and klaar and not kaal %}<p class="muted">De sessie van vandaag is klaar.</p>{% endif %}
   {% if vandaag and not klaar %}
   <section class="kaartje sessiekaart">
     <div class="tijdrij">
@@ -52,6 +54,12 @@
   </section>
   {% endif %}
 
+  {% if kaal %}
+  {% if klaar %}{% if verloop %}<div id="verloop" data-max="{{ max_hr }}">{% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}</div>
+  {% else %}<div class="kaartje"><p class="muted klein">De sessie van vandaag is klaar.</p></div>{% endif %}{% endif %}
+  {% with terug = 'vandaag' %}{% include "slaapkaart.html" %}{% endwith %}
+  {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}
+  {% else %}
   <h2 class="sectie">Herstel {{ 'vannacht' if vandaag else 'die nacht' }}</h2>
   <div class="tegels">
     <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht.slaap or '–' }}</b><small class="trend {{ 'goed' if nacht_delta.slaap and nacht_delta.slaap.goed else 'slecht' if nacht_delta.slaap else '' }}">{{ '%+d%%' % nacht_delta.slaap.pct if nacht_delta.slaap else '–' }}</small></div>
@@ -87,6 +95,7 @@
     <input type="hidden" name="zeker" value="ja">
     <button class="group remove">Sessie verwijderen</button>
   </form>
+  {% endif %}
   {% endif %}
 </div>
 

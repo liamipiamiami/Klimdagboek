@@ -369,3 +369,16 @@ Wens eigenaar: Energiek en Piek rechts naast Licht en Gemiddeld, ook op de sessi
 Wens eigenaar: in de sessieverloopkaart tonen hoeveel uur er getraind is. Dit bestand bij elke wijziging bijwerken.
 - `session_chart` geeft `getraind` (start–eindtijd, anders `duur_min`, anders de som van de fasen) als "1 u 30";
   `sessiegrafiek.html` toont het bovenaan de kaart. De detailpagina had al "Sessieduur".
+
+## Vandaag alleen sessie en slaap, Gezondheid als dashboard, kale agenda (2026-12-28, branch fitbit_support)
+Wensen eigenaar: op Vandaag alleen de sessiekaart (boven) en de slaapkaart; slaapkaart met slaapuren linksboven, score
+rechtsboven, geen pijltje; Gezondheid geïnspireerd op een dashboardvoorbeeld (pil-tabs, meter, 2×2 tegels); agenda
+zonder titel en profielknop. Dit bestand bij elke wijziging bijwerken.
+- `vandaag.html`: `kaal` = endpoint `today_page`. Na een afgeronde sessie staat het sessieverloop op de plek van de timer.
+  Vandaag via de agenda (`/?dag=`) houdt tegels en logboek; daar vul je nu handmatig in.
+- `vandaag.js` werkt ook zonder logboekformulier (live hartslag blijft).
+- `gezondheid.html`: tabs Vandaag / Gemiddeld / Training (radio + `:has`, geen JS). Herstelscore verhuisd van Vandaag naar
+  de meter hier. Tegels met lijn van 14 dagen (`sparkline` in `app.py`). Vlakke kleuren, bewust geen verlopen of glas.
+- Agenda: profielmenu alleen nog via Vandaag en Gezondheid.
+- Alleen website en server, geen nieuwe app-build. Niet visueel of op een iPhone getest; `test_gezondheid.test_pages`
+  faalde al eerder (oude tekst "Score <strong>").

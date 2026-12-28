@@ -852,6 +852,15 @@ def health_refresh():
     return redirect(url_for("index", dag=terug) if parse_date(terug) else url_for("today_page"))
 
 
+def sparkline(waarden):
+    """Punten voor een kleine lijn in een viewBox van 100 x 30; leeg bij minder dan twee metingen."""
+    vol = [(i, v) for i, v in enumerate(waarden) if v]
+    if len(vol) < 2:
+        return ""
+    laag, hoog = min(v for _, v in vol), max(v for _, v in vol)
+    return " ".join(f"{100 * i / (len(waarden) - 1):.1f},{27 - 24 * ((v - laag) / (hoog - laag) if hoog > laag else .5):.1f}" for i, v in vol)
+
+
 def trends(nights, entries, first, days):
     nacht = {r["dag"]: r for r in nights}
     alle = all_nights()
@@ -952,8 +961,18 @@ def health_page():
     previous = db().execute("SELECT * FROM gezondheid_dag WHERE gebruiker=? AND dag BETWEEN ? AND ?",
                             (uid(), previous_first.isoformat(), (first - timedelta(days=1)).isoformat())).fetchall()
     vandaag = db().execute("SELECT * FROM trainingen WHERE gebruiker=? AND datum=?", (uid(), today.isoformat())).fetchall()
+    if night:
+        night["slaap"] = hours(night["slaap_min"]) if night.get("slaap_min") else None
+    dagen14 = [(today - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    per_dag = {r["dag"]: r for r in history}
+    lijnen = {k: sparkline([per_dag[d][k] if d in per_dag else None for d in dagen14]) for k in ("slaap_min", "rust_hr", "hrv")}
+    lijnen["score"] = sparkline([scores_mod.slaapscore(per_dag[d], history) if d in per_dag else None for d in dagen14])
+    getraind = dict(db().execute("SELECT datum, SUM(duur_min) FROM trainingen WHERE gebruiker=? AND datum BETWEEN ? AND ? "
+                                 "AND type!='Rust' AND IFNULL(concept,0)=0 GROUP BY datum", (uid(), dagen14[0], dagen14[-1])).fetchall())
+    lijnen["training"] = sparkline([getraind.get(d) or 0 for d in dagen14])
     return render_template(
-        "gezondheid.html", dagen=days, trends=trends(nights, entries, first, days), nacht=night, slaap=sleep_chart(night),
+        "gezondheid.html", gereed=readiness(today), lijnen=lijnen, week=hours(sum(getraind.get(d) or 0 for d in dagen14[7:])),
+        gemiddeld_open=bool(request.args.get("dagen") or request.args.get("van")), dagen=days, trends=trends(nights, entries, first, days), nacht=night, slaap=sleep_chart(night),
         nacht_slaap=hours(night["slaap_min"]) if night.get("slaap_min") else None,
         vandaag=[{"e": e, "blokken": parse_blocks(e), "verloop": session_chart(e)} for e in vandaag],
         eigen=bool(van and tot), van=first.isoformat(), tot=last.isoformat(), vandaag_iso=today.isoformat(),

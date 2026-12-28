@@ -1,15 +1,37 @@
 {% extends "base.html" %}
 {% block slot %}2{% endblock %}
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script>{% endblock %}
+{% macro tegel(label, waarde, kleur, punten, delta=none, onder='') %}
+<div class="kaartje" style="--c:{{ kleur }}"><small>{{ label }}</small>
+  <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">{% if punten %}<polyline points="{{ punten }}"/>{% endif %}</svg>
+  <b>{{ waarde }}</b>
+  {% if delta %}<small class="trend {{ 'goed' if delta.goed else 'slecht' }}">{{ '%+d%%' % delta.pct }}</small>{% else %}<small>{{ onder or '–' }}</small>{% endif %}
+</div>{% endmacro %}
 {% block body %}
 {% include "menu.html" %}
 <div class="tabpagina">
   <h1 class="titel">Gezondheid</h1>
-  <h2 class="sectie">Herstel vannacht</h2>
-  <div class="tegels">
-    <div class="kaartje slaap"><small>Slaap</small><b>{{ nacht_slaap or '–' }}</b><small class="trend {{ 'goed' if nacht_delta.slaap and nacht_delta.slaap.goed else 'slecht' if nacht_delta.slaap else '' }}">{{ '%+d%%' % nacht_delta.slaap.pct if nacht_delta.slaap else '–' }}</small></div>
-    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.rust_hr and nacht_delta.rust_hr.goed else 'slecht' if nacht_delta.rust_hr else '' }}">{{ '%+d%%' % nacht_delta.rust_hr.pct if nacht_delta.rust_hr else '–' }}</small></div>
-    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % nacht.hrv if nacht.hrv else '–' }}</b><small class="trend {{ 'goed' if nacht_delta.hrv and nacht_delta.hrv.goed else 'slecht' if nacht_delta.hrv else '' }}">{{ '%+d%%' % nacht_delta.hrv.pct if nacht_delta.hrv else '–' }}</small></div>
+  <div class="htabs" role="radiogroup" aria-label="Onderdeel">
+    <input type="radio" name="ht" id="ht1" {{ '' if gemiddeld_open else 'checked' }}><label for="ht1">Vandaag</label>
+    <input type="radio" name="ht" id="ht2" {{ 'checked' if gemiddeld_open else '' }}><label for="ht2">Gemiddeld</label>
+    <input type="radio" name="ht" id="ht3"><label for="ht3">Training</label>
+  </div>
+  <section class="hp hp1">
+  {% if gereed %}
+  <details class="kaartje herstelkaart meter niveau-{{ gereed.kleur }}">
+    <summary>
+      <svg class="boog" viewBox="0 0 120 66" aria-hidden="true"><path d="M10 60a50 50 0 0 1 100 0"/><path class="vul" pathLength="100" stroke-dasharray="{{ gereed.score }} 100" d="M10 60a50 50 0 0 1 100 0"/></svg>
+      <b>{{ gereed.score }}</b><span>Herstel: {{ gereed.niveau }}{% if gereed.kalibratie %} (voorlopig){% endif %}</span>
+    </summary>
+    {% for d in gereed.delen %}<p class="regel"><span>{{ d.naam }}</span><b>{{ d.uitleg }}</b></p>{% endfor %}
+    {% if gereed.kalibratie %}<p class="muted klein">Voorlopig, kalibreren: {{ gereed.kalibratie }}.</p>{% endif %}
+  </details>
+  {% endif %}
+  <div class="bento">
+    {{ tegel('Slaap', nacht_slaap or '–', '#a99bff', lijnen.slaap_min, nacht_delta.slaap) }}
+    {{ tegel('Rusthartslag', nacht.rust_hr ~ ' bpm' if nacht.rust_hr else '–', '#ff6b81', lijnen.rust_hr, nacht_delta.rust_hr) }}
+    {{ tegel('HRV', '%.0f ms' % nacht.hrv if nacht.hrv else '–', '#4fd1c5', lijnen.hrv, nacht_delta.hrv) }}
+    {{ tegel('Getraind', week, '#f0a04b', lijnen.training, onder='laatste 7 dagen') }}
   </div>
   {% with terug = 'gezondheid' %}{% include "slaapkaart.html" %}{% endwith %}
   {% for item in vandaag %}{% set e = item.e %}
@@ -25,27 +47,25 @@
   {% if item.verloop %}{% with v = item.verloop %}{% include "sessiegrafiek.html" %}{% endwith %}{% endif %}
   {% else %}<p class="muted klein">Vandaag nog niets gelogd.</p>{% endfor %}
 
-  <h2 class="sectie" id="gemiddeld">Gemiddeld</h2>
+  </section>
+  <section class="hp hp2" id="gemiddeld">
   <div class="periode">
     <nav aria-label="Periode">
-      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}#gemiddeld" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
+      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
     </nav>
     <small>{{ bereik }}</small>
   </div>
-  <form class="datums" method="get" action="{{ url_for('health_page') }}#gemiddeld">
+  <form class="datums" method="get" action="{{ url_for('health_page') }}">
     <label>Van <input type="date" name="van" value="{{ van }}" max="{{ vandaag_iso }}" required></label>
     <label>Tot en met <input type="date" name="tot" value="{{ tot }}" max="{{ vandaag_iso }}" required></label>
     <button class="wide">Toon gemiddelde</button>
   </form>
 
-  <h2 class="sectie">Herstel gemiddeld</h2>
-  <div class="tegels">
-    <div class="kaartje slaap"><small>Slaap</small><b>{{ herstel.slaap or '–' }}</b><small class="trend {{ 'goed' if herstel.delta.slaap and herstel.delta.slaap.goed else 'slecht' if herstel.delta.slaap else '' }}">{{ '%+d%%' % herstel.delta.slaap.pct if herstel.delta.slaap else '–' }}</small></div>
-    <div class="kaartje hart"><small>Rusthartslag</small><b>{{ '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–' }}</b><small class="trend {{ 'goed' if herstel.delta.rust_hr and herstel.delta.rust_hr.goed else 'slecht' if herstel.delta.rust_hr else '' }}">{{ '%+d%%' % herstel.delta.rust_hr.pct if herstel.delta.rust_hr else '–' }}</small></div>
-    <div class="kaartje hrv"><small>HRV</small><b>{{ '%.0f ms' % herstel.hrv if herstel.hrv else '–' }}</b><small class="trend {{ 'goed' if herstel.delta.hrv and herstel.delta.hrv.goed else 'slecht' if herstel.delta.hrv else '' }}">{{ '%+d%%' % herstel.delta.hrv.pct if herstel.delta.hrv else '–' }}</small></div>
-  </div>
-  <div class="kaartje">
-    <p class="slaapkop"><span><small>Gemiddelde slaapscore</small><b>{{ herstel.score or '–' }}</b></span></p>
+  <div class="bento">
+    {{ tegel('Slaap', herstel.slaap or '–', '#a99bff', lijnen.slaap_min, herstel.delta.slaap) }}
+    {{ tegel('Rusthartslag', '%.0f bpm' % herstel.rust_hr if herstel.rust_hr else '–', '#ff6b81', lijnen.rust_hr, herstel.delta.rust_hr) }}
+    {{ tegel('HRV', '%.0f ms' % herstel.hrv if herstel.hrv else '–', '#4fd1c5', lijnen.hrv, herstel.delta.hrv) }}
+    {{ tegel('Slaapscore', herstel.score or '–', '#3b9dff', lijnen.score, onder='gemiddeld') }}
   </div>
   <div class="kaartje fase-lijst">
     <p class="kopje">Gemiddelde slaapverdeling</p>
@@ -63,6 +83,11 @@
     {% else %}<a href="{{ url_for('health_link') }}">Verbind Google Health</a> voor de gegevens van je Fitbit Air.{% endif %}
   </p>
 
+  <h2 class="sectie">Verloop per dag</h2>
+  {% for t in trends %}<div class="kaartje"><p class="fase-regel"><span>{{ t.naam }}</span><b>{% if t.gem %}gem. {{ t.gem }}{% else %}–{% endif %}</b></p>{{ t.svg }}</div>{% endfor %}
+  </section>
+  <section class="hp hp3">
+  <p class="muted klein">{{ bereik }}</p>
   <h2 class="sectie">Trainingsbelasting</h2>
   <div class="kaartje">
     <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>
@@ -82,9 +107,7 @@
     {% else %}<p class="muted">Geen getopte boulders in deze periode.</p>{% endfor %}
   </div>
 
-  <h2 class="sectie">Verloop per dag</h2>
-  {% for t in trends %}<div class="kaartje"><p class="fase-regel"><span>{{ t.naam }}</span><b>{% if t.gem %}gem. {{ t.gem }}{% else %}–{% endif %}</b></p>{{ t.svg }}</div>{% endfor %}
-
+  </section>
 </div>
 {% set tab = 'gezondheid' %}{% include "nav.html" %}
 {% endblock %}

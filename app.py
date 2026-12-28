@@ -747,6 +747,9 @@ def session_chart(entry):
                             json.loads(entry["volgorde"] or "[]"), json.loads(entry["hrv_reeks"] or "[]"))
     if verloop:
         verloop["id"] = entry["id"]
+        getraind = (span(entry["start_tijd"], entry["eind_tijd"]) or entry["duur_min"]
+                    or sum(r["min"] for r in verloop["rijen"]))
+        verloop["getraind"] = hours(getraind) if getraind else None
     return verloop
 
 

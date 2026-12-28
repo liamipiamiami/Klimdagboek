@@ -364,3 +364,8 @@ horizontale streep tussen de fasen en de hartslagzones. Dit bestand bij elke wij
 Wens eigenaar: Energiek en Piek rechts naast Licht en Gemiddeld, ook op de sessiepagina. Dit bestand bij elke wijziging bijwerken.
 - `.zonelegenda` is een raster van twee kolommen (onderaan `style.css`); vervangt de eerdere verticale lijst.
   Geldt voor de sessieverloopkaart en `/sessie/<id>`.
+
+## Getrainde tijd in het sessieverloop (2026-12-28, branch fitbit_support)
+Wens eigenaar: in de sessieverloopkaart tonen hoeveel uur er getraind is. Dit bestand bij elke wijziging bijwerken.
+- `session_chart` geeft `getraind` (start–eindtijd, anders `duur_min`, anders de som van de fasen) als "1 u 30";
+  `sessiegrafiek.html` toont het bovenaan de kaart. De detailpagina had al "Sessieduur".

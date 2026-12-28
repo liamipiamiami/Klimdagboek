@@ -326,3 +326,6 @@ bovenrand de eerdere afspraak "geen eigen glas/blur op de website". Nog steeds g
 - Rusteloosheid is een eigen indeling uit de wakkere fasen (<8% rustig, <15% matig).
 - De schermafbeelding van de knoppen is niet ontvangen; indeling is terug links, potlood en verwijderen rechts.
 - Niet op een iPhone of met een echt Google-account getest.
+
+- Nacontrole (2026-12-28): knop "Opnieuw verbinden" op `/gezondheid/koppelen`, zodat een nieuwe scope toegestaan kan
+  worden zonder te ontkoppelen (ontkoppelen wist de gegevens).

@@ -487,3 +487,10 @@ Wens eigenaar: Account eerste tab; alles op dezelfde pagina (geen aparte account
 - `app.js`: tab-wissel zonder herladen, `history.replaceState` voor `?tab=`; default `account`.
 - Profielmenu: alleen Instellingen + AI-coach (geen aparte Account/Fases-links).
 - Avatar/wachtwoord-redirects naar `settings_page(tab=account)`.
+
+## Profiel weg, native topknoppen, geen balk-animatie, compacte periode (2026-12-29)
+- Profielknop (`.pmenu`) verwijderd van Vandaag/Gezondheid; CSS verbergt hem overal.
+- Sessie/slaap: `.glasbalk`-knoppen als native Liquid Glass (`top` in ui-bericht, `NativeBalk.top`, `GlasBalk.topbalk`); webknoppen in native verborgen.
+- Verklein-animatie van de menubalk bij scrollen verwijderd.
+- Gezondheid Gemiddeld + Training: compacte periodechips, **tijdsbalk** (1–90 dagen) en compacte datumrij; training heeft dezelfde periodekeuze (`#training`).
+- Nieuwe IPA nodig voor native topknoppen.

@@ -6,7 +6,6 @@
 {# elke dag: sessie, slaap en logboek; alleen het tabblad Vandaag heeft de herstelbalk #}
 {% set tabblad = request.endpoint == 'today_page' %}
 {% macro val(name) %}{{ edit[name] if edit and edit[name] is not none and not (edit.concept and name in ('start_tijd', 'eind_tijd')) else '' }}{% endmacro %}
-{% include "menu.html" %}
 <div class="tabpagina"{% if not vandaag %} data-dag{% endif %}>
   {% if not vandaag %}<a class="naar-dag" href="{{ url_for('index', maand=day.strftime('%Y-%m')) }}">&lsaquo; Agenda</a>{% endif %}
   <h1 class="titel">{{ 'Vandaag' if vandaag else datum }}</h1>

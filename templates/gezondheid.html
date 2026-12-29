@@ -1,6 +1,24 @@
 {% extends "base.html" %}
 {% block slot %}2{% endblock %}
-{% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script>
+<script>
+(() => {
+  // Tijdsbalk: slepen kiest aantal dagen
+  document.querySelectorAll('[data-periode-range]').forEach(r => {
+    const label = r.closest('.tijdsbalk')?.querySelector('.tijdsbalk-label em');
+    r.addEventListener('input', () => { if (label) label.textContent = r.value; });
+    r.addEventListener('change', () => {
+      const hash = r.dataset.hash ? '#' + r.dataset.hash : '';
+      location.href = '{{ url_for("health_page") }}?dagen=' + r.value + hash;
+    });
+  });
+  // Training-tab openen via #training
+  if (location.hash === '#training') {
+    const t = document.getElementById('ht3');
+    if (t) t.checked = true;
+  }
+})();
+</script>{% endblock %}
 {% macro tegel(label, waarde, kleur, punten, delta=none, onder='') %}
 <div class="kaartje {{ kleur }}"><small>{{ label }}</small>
   <b>{{ waarde }}</b>
@@ -8,7 +26,6 @@
   <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">{% if punten %}<path class="spark-vlak" d="{{ punten.vlak }}"/><path class="spark-gem" d="{{ punten.gem }}"/><path class="spark-lijn" d="{{ punten.lijn }}"/>{% endif %}</svg>
 </div>{% endmacro %}
 {% block body %}
-{% include "menu.html" %}
 <div class="tabpagina">
   <h1 class="titel">Gezondheid</h1>
   <div class="htabs" role="radiogroup" aria-label="Onderdeel">
@@ -49,17 +66,23 @@
 
   </section>
   <section class="hp hp2" id="gemiddeld">
-  <div class="periode">
-    <nav aria-label="Periode">
-      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }} dagen</a>{% endfor %}
+{% set tab_train = false %}
+  <div class="periode-compact">
+    <nav class="periode-chips" aria-label="Periode">
+      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}{% if tab_train %}#training{% endif %}" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }}d</a>{% endfor %}
     </nav>
-    <small>{{ bereik }}</small>
+    <label class="tijdsbalk">
+      <span class="tijdsbalk-label"><em id="dagen-label">{{ dagen }}</em> dagen</span>
+      <input type="range" min="1" max="90" step="1" value="{{ dagen }}" data-periode-range{% if tab_train %} data-hash="training"{% endif %} aria-label="Aantal dagen">
+    </label>
+    <form class="datums-compact" method="get" action="{{ url_for('health_page') }}">
+      <input type="date" name="van" value="{{ van }}" max="{{ vandaag_iso }}" required aria-label="Van">
+      <span class="datums-sep">–</span>
+      <input type="date" name="tot" value="{{ tot }}" max="{{ vandaag_iso }}" required aria-label="Tot">
+      <button type="submit" class="datums-go" aria-label="Toon">Toon</button>
+    </form>
+    <small class="periode-bereik">{{ bereik }}</small>
   </div>
-  <form class="datums" method="get" action="{{ url_for('health_page') }}">
-    <label>Van <input type="date" name="van" value="{{ van }}" max="{{ vandaag_iso }}" required></label>
-    <label>Tot en met <input type="date" name="tot" value="{{ tot }}" max="{{ vandaag_iso }}" required></label>
-    <button class="wide">Toon gemiddelde</button>
-  </form>
 
   <div class="bento">
     {{ tegel('Slaap', herstel.slaap or '–', 'c-slaap', lijnen.slaap_min, herstel.delta.slaap) }}
@@ -86,8 +109,25 @@
   <h2 class="sectie">Verloop per dag</h2>
   {% for t in trends %}<div class="kaartje"><p class="fase-regel"><span>{{ t.naam }}</span><b>{% if t.gem %}gem. {{ t.gem }}{% else %}–{% endif %}</b></p>{{ t.svg }}</div>{% endfor %}
   </section>
-  <section class="hp hp3">
-  <p class="muted klein">{{ bereik }}</p>
+  <section class="hp hp3" id="training">
+{% set tab_train = true %}
+  <div class="periode-compact">
+    <nav class="periode-chips" aria-label="Periode">
+      {% for n in (7, 30, 90) %}<a href="{{ url_for('health_page', dagen=n) }}{% if tab_train %}#training{% endif %}" {% if n == dagen and not eigen %}class="on" aria-current="true"{% endif %}>{{ n }}d</a>{% endfor %}
+    </nav>
+    <label class="tijdsbalk">
+      <span class="tijdsbalk-label"><em id="dagen-label">{{ dagen }}</em> dagen</span>
+      <input type="range" min="1" max="90" step="1" value="{{ dagen }}" data-periode-range{% if tab_train %} data-hash="training"{% endif %} aria-label="Aantal dagen">
+    </label>
+    <form class="datums-compact" method="get" action="{{ url_for('health_page') }}">
+      <input type="date" name="van" value="{{ van }}" max="{{ vandaag_iso }}" required aria-label="Van">
+      <span class="datums-sep">–</span>
+      <input type="date" name="tot" value="{{ tot }}" max="{{ vandaag_iso }}" required aria-label="Tot">
+      <button type="submit" class="datums-go" aria-label="Toon">Toon</button>
+    </form>
+    <small class="periode-bereik">{{ bereik }}</small>
+  </div>
+
   <h2 class="sectie">Trainingsbelasting</h2>
   <div class="kaartje">
     <p class="totaal"><b>{{ belasting.totaal }}</b><span>{{ belasting.sessies }} {{ 'sessie' if belasting.sessies == 1 else 'sessies' }}</span></p>

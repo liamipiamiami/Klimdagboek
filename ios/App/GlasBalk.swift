@@ -16,10 +16,18 @@ struct NativeKnop: Identifiable, Equatable {
     let uitgeschakeld: Bool
 }
 
+struct NativeTopKnop: Identifiable, Equatable {
+    let id: String
+    let icoon: String
+    let label: String
+    let gevaar: Bool
+}
+
 /// Knoppen die de website doorgeeft (Vandaag, Agenda, Gezondheid). Ze worden native getekend, als Liquid Glass.
 final class NativeBalk: ObservableObject {
     static let shared = NativeBalk()
     @Published var knoppen: [NativeKnop] = []
+    @Published var top: [NativeTopKnop] = []
     @Published var popup: NativePopup?
     @Published var balkAan = false
     @Published var compact = false
@@ -56,6 +64,16 @@ final class NativeBalk: ObservableObject {
             if nieuw != self.knoppen { self.knoppen = nieuw }
         }
     }
+
+    func zetTop(_ lijst: [[String: Any]]) {
+        let nieuw = lijst.compactMap { d -> NativeTopKnop? in
+            guard let id = d["id"] as? String, let icoon = d["icoon"] as? String else { return nil }
+            return NativeTopKnop(id: id, icoon: icoon, label: d["label"] as? String ?? "", gevaar: d["gevaar"] as? Bool ?? false)
+        }
+        DispatchQueue.main.async {
+            if nieuw != self.top { self.top = nieuw }
+        }
+    }
 }
 
 struct GlasBalk: View {
@@ -64,19 +82,48 @@ struct GlasBalk: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
+                if !balk.top.isEmpty { topbalk }
                 Spacer()
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }
     }
 
+    private var topbalk: some View {
+        HStack(spacing: 10) {
+            ForEach(balk.top.filter { $0.icoon == "chevron.left" }) { knop in
+                Button { balk.tik(knop.id) } label: {
+                    Image(systemName: knop.icoon)
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .modifier(GlasVorm(tint: nil))
+                .foregroundStyle(Color.white)
+                .accessibilityLabel(knop.label)
+            }
+            Spacer(minLength: 0)
+            ForEach(balk.top.filter { $0.icoon != "chevron.left" }) { knop in
+                Button { balk.tik(knop.id) } label: {
+                    Image(systemName: knop.icoon)
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .modifier(GlasVorm(tint: knop.gevaar ? Color.red : nil))
+                .foregroundStyle(knop.gevaar ? Color.red : Color.white)
+                .accessibilityLabel(knop.label)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, Maat.knopTop)
+    }
+
     // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen
     private var menubalk: some View {
-        SysteemBalk(knoppen: balk.knoppen, compact: balk.compact, tik: balk.tik)
-            .frame(height: balk.compact ? Maat.balkHoogte - 10 : Maat.balkHoogte)
+        SysteemBalk(knoppen: balk.knoppen, compact: false, tik: balk.tik)
+            .frame(height: Maat.balkHoogte)
             .padding(.bottom, Maat.balkOnder)
-            .scaleEffect(balk.compact ? 0.94 : 1, anchor: .bottom)
-            .animation(.easeInOut(duration: 0.22), value: balk.compact)
     }
 }
 

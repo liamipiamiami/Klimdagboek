@@ -80,10 +80,18 @@
     coach: () => { const url = document.querySelector('.data-knop')?.dataset.coach; if (url) location.href = url; },
   };
   let popupEls = [];
+  let topEls = [];
   window.kdNativeTap = id => {
     if (id === 'p:sluit') {
       const pm = document.querySelector('.pmenu');
       if (pm?.open) pm.open = false;
+      return;
+    }
+    if (id.startsWith('top:')) {
+      const el = topEls[+id.slice(4)];
+      if (!el) return;
+      if (el.tagName === 'BUTTON' && el.form) el.form.requestSubmit ? el.click() : el.click();
+      else el.click();
       return;
     }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
@@ -138,10 +146,21 @@
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const coach = document.querySelector('.data-knop')?.dataset.coach || '';  // Agenda en Gezondheid
     const ai = !!document.querySelector('.data-knop[data-ai]');
-    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai]);
+    // Bovenste knoppen op sessie/slaap: native Liquid Glass
+    const balk = document.querySelector('.glasbalk');
+    topEls = balk ? [...balk.querySelectorAll('a.glasknop, button.glasknop')] : [];
+    const top = topEls.map((el, i) => {
+      const lab = (el.getAttribute('aria-label') || el.textContent || '').trim();
+      const icoon = /terug/i.test(lab) ? 'chevron.left'
+        : /bewerk/i.test(lab) ? 'pencil'
+        : /verwijder/i.test(lab) ? 'trash'
+        : 'circle';
+      return { id: 'top:' + i, icoon, label: lab, gevaar: /verwijder/i.test(lab) };
+    });
+    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai, top]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai, top });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
@@ -149,22 +168,6 @@
     { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
 
 
-  // Revolut-stijl: omlaag scrollen → compacte menubalk (zonder tekst); omhoog → labels terug
-  let compact = false, scrollY = window.scrollY;
-  const stuurScroll = () => {
-    const y = window.scrollY;
-    const dy = y - scrollY;
-    scrollY = y;
-    let nieuw = compact;
-    if (y < 24) nieuw = false;
-    else if (dy > 8 && y > 48) nieuw = true;
-    else if (dy < -8) nieuw = false;
-    if (nieuw === compact) return;
-    compact = nieuw;
-    document.documentElement.classList.toggle('balk-compact', compact);
-    if (bridge) bridge.postMessage({ kind: 'scroll', compact });
-  };
-  window.addEventListener('scroll', stuurScroll, { passive: true });
 
   const alles = () => { sessie(); ui(); popup(); };
   // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;

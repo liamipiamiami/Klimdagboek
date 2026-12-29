@@ -443,3 +443,10 @@ Wensen eigenaar: duidelijke gloed bij de agenda; logboekknoppen cleaner (geen sc
 - Slaap-HR en HRV-lijnen in `.graf` krijgen een permanente zachte gloed.
 - Interactie in `grafiek.js`: naast het punt een grotere gloedcirkel (`.punt-gloed`) met blur; de verticale cursor is lichter. Dit geeft het Revolut-achtige gevoel van een verlichte plek met gloed.
 - Alleen website: server bijwerken is genoeg. Niet op een iPhone getest.
+
+## Light mode: Elegant Luxury (2026-12-29, branch fitbit_support)
+Wens eigenaar: light mode wordt [Elegant Luxury](https://21st.dev/@serafimcloud/themes/elegant-luxury) (21st/@serafimcloud); slaap- en sessiegrafiekkleuren niet verstoren, net als eerder.
+- `static/thema.css`: alleen `:root[data-mode=licht]` omgezet naar Elegant Luxury-tokens (primary #9b2c2c, background #faf7f5, secondary #fdf2d6, muted/field #f0ebe8, border #f5e8d2, radius 0.375rem, chart-1–5 in rode/amber tinten).
+- Dark mode blijft Solar Dusk-oranje.
+- Vaste datakleuren in `style.css` (slaapfasen, sessiehartslag zones, agenda h1–h8, HRV) ongewijzigd.
+- Server bijwerken is genoeg. Niet op een iPhone getest.

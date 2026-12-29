@@ -494,3 +494,6 @@ Wens eigenaar: Account eerste tab; alles op dezelfde pagina (geen aparte account
 - Verklein-animatie van de menubalk bij scrollen verwijderd.
 - Gezondheid Gemiddeld + Training: compacte periodechips, **tijdsbalk** (1–90 dagen) en compacte datumrij; training heeft dezelfde periodekeuze (`#training`).
 - Nieuwe IPA nodig voor native topknoppen.
+
+## Gezondheid periode: alleen van–tot, default 30 dagen (2026-12-29)
+Op Gemiddeld en Training alleen datum van–tot; chips en tijdsbalk weg. Server default blijft 30 dagen.

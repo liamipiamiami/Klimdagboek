@@ -437,7 +437,7 @@ Wensen eigenaar: Uiterlijk repareren; slaap, agenda en sessieverloop weer in de 
 
 ## Agenda-gloed, schone logboekknoppen, grafiekkaarten en Revolut-achtige scrub (2026-12-29, branch fitbit_support)
 Wensen eigenaar: duidelijke gloed bij de agenda; logboekknoppen cleaner (geen scherpe randen); grafiek van de kaart onder de tekst; dezelfde gloed bij HRV- en hartslaggrafieken van slaap; bij vinger op de grafiek een deel lichter met gloed (zoals Revolut), niet alleen een punt. Dit bestand bij elke wijziging bijwerken.
-- Agenda: in `thema.css` extra duidelijke gekleurde gloed op de dagen (sterker op vandaag en gekleurde/fase-dagen).
+- Agenda: in `thema.css` duidelijke gloed **alleen** op de dag van vandaag (andere dagen hebben alleen een lichte schaduw + eventuele faserings).
 - Logboek: `.logtabs button` krijgt `border-radius:999px` en een zachte schaduw op de actieve knop, zodat de randen bij de rest van de vibe passen.
 - Gezondheidskaarten (bento): grafiek staat nu onder de tekst (flex-column, geen absolute rechts). Gloed via `drop-shadow` op de lijn van `.c-hart` en `.c-hrv`.
 - Slaap-HR en HRV-lijnen in `.graf` krijgen een permanente zachte gloed.

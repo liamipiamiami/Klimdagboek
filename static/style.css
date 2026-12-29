@@ -816,7 +816,7 @@ i.deel1,i.deel2{opacity:1}i.deel2{background:var(--accent-text)}i.deel4{backgrou
 .graad svg{width:100%;height:8px}.graad rect{fill:var(--accent)}.graad small{text-align:right}
 .webbalk{position:fixed;z-index:2;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;display:flex;padding:5px;border-radius:999px;background:var(--solid);border:1px solid var(--edge);box-shadow:none}
 .webbalk a{flex:1;text-align:center;padding:10px 0;border-radius:999px;color:var(--text);text-decoration:none;font-size:.85rem}
-.webbalk a.on{background:var(--field);color:var(--accent-text);font-weight:700}
+.webbalk a.on{background:var(--accent);color:#fff;font-weight:700}
 .pill{bottom:calc(78px + env(safe-area-inset-bottom))}
 html.native .webbalk,html:not(.native) .in-app{display:none}
 html.native .buiten-app{display:none}
@@ -1031,7 +1031,7 @@ body:has(.webbalk) .titel{margin:0;padding:8px 64px 8px 4px}
 .glasbalk{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .glasgroep{display:flex;gap:2px;border-radius:999px}.glasgroep form{margin:0}
 .glasbalk>.glasknop,.glasgroep{background:color-mix(in srgb,var(--card) 55%,transparent);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8)}
-html.native .glasbalk>.glasknop,html.native .glasgroep{-webkit-backdrop-filter:blur(18px) saturate(1.8)!important;backdrop-filter:blur(18px) saturate(1.8)!important}
+html.native .glasbalk,html.native .glasbalk *{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 .glasknop{display:flex;align-items:center;justify-content:center;width:48px;height:48px;min-height:0;padding:0;border:0;border-radius:50%;background:none}
 .glasknop svg{width:22px;height:22px;fill:none;stroke:var(--text);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .fase-bewerk{margin-bottom:12px}.fase-bewerk p{display:flex;align-items:center;gap:8px;margin:0}.fase-bewerk span{flex:1}
@@ -1138,3 +1138,14 @@ svg.defs{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 .tabpagina:has(#ht2:checked) .sectie,
 .tabpagina:has(#ht3:checked) .sectie{margin:12px 0 6px;font-size:.95rem}
 .tabpagina:has(#ht3:checked) .belast p{margin:8px 0 4px}
+
+/* Titel verschijnt bovenaan bij scrollen */
+.scroll-titel{position:fixed;z-index:25;left:0;right:0;top:0;display:flex;align-items:flex-end;justify-content:center;
+  padding:0 56px 10px;height:calc(env(safe-area-inset-top) + 44px);box-sizing:border-box;
+  font-size:.95rem;font-weight:700;letter-spacing:-.01em;color:var(--text);text-align:center;
+  background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border-bottom:1px solid transparent;opacity:0;transform:translateY(-12px);pointer-events:none;
+  transition:opacity .28s ease,transform .28s ease,border-color .28s ease}
+html.titel-vast .scroll-titel{opacity:1;transform:none;pointer-events:none;border-bottom-color:var(--edge)}
+html.native .scroll-titel{height:calc(env(safe-area-inset-top) + 48px);padding-bottom:12px}
+.scroll-titel span{max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

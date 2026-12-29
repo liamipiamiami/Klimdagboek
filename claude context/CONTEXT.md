@@ -497,3 +497,9 @@ Wens eigenaar: Account eerste tab; alles op dezelfde pagina (geen aparte account
 
 ## Gezondheid periode: alleen van–tot, default 30 dagen (2026-12-29)
 Op Gemiddeld en Training alleen datum van–tot; chips en tijdsbalk weg. Server default blijft 30 dagen.
+
+## Native topknoppen verborgen, actieve tab accent, Log Data op settings, scroll-titel (2026-12-29)
+- Web `.glasbalk` volledig verborgen in native (visibility/opacity/pointer-events).
+- Actieve menubalk-tab gebruikt primaire accentkleur (web `.webbalk a.on` + native `UITabBar.tintColor` = DataStand.kleur).
+- Log Data-knop ook op Instellingen (`settings_page`).
+- Bij omlaag scrollen verschijnt pagina-titel seamless vast bovenaan (`.scroll-titel` + IntersectionObserver); verdwijnt weer omhoog.

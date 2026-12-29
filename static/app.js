@@ -683,3 +683,15 @@ if (photo) {
     vorm.style.transform = toetsen > 100 ? `translateY(${-toetsen + 60}px)` : '';
   });
 })();
+
+/* Pagina-titel vast bovenaan bij scrollen */
+(() => {
+  const bar = document.querySelector('.scroll-titel span');
+  const h1 = document.querySelector('main h1.titel, main h1');
+  if (!bar || !h1) return;
+  bar.textContent = h1.textContent.trim();
+  const io = new IntersectionObserver(([e]) => {
+    document.documentElement.classList.toggle('titel-vast', !e.isIntersecting);
+  }, { rootMargin: '-8px 0px 0px 0px', threshold: 0 });
+  io.observe(h1);
+})();

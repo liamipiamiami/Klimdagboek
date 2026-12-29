@@ -32,3 +32,5 @@ html.native .dock,html.native .composer{bottom:var(--appbalk)}
 html.native .sheet>*:last-child,html.native .wo section,html.native .set{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 /* "Vandaag" staat boven de timerknop, niet erachter */
 html.native .pill{bottom:calc(150px + env(safe-area-inset-bottom))}
+
+html.native .glasbalk,html.native .glasbalk *{visibility:hidden!important;opacity:0!important;pointer-events:none!important}

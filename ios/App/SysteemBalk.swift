@@ -5,6 +5,7 @@ import UIKit
 struct SysteemBalk: UIViewRepresentable {
     let knoppen: [NativeKnop]
     let compact: Bool
+    let accent: Color
     let tik: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -13,8 +14,8 @@ struct SysteemBalk: UIViewRepresentable {
         let balk = UITabBar()
         balk.delegate = context.coordinator
         balk.overrideUserInterfaceStyle = .dark
-        balk.tintColor = .white
-        balk.unselectedItemTintColor = .white
+        balk.tintColor = UIColor(accent)
+        balk.unselectedItemTintColor = UIColor.white.withAlphaComponent(0.55)
 
         // alleen voor het gevoel: kijkt mee met de vinger zonder de eigen gebaren van de balk te storen
         let gevoel = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.voel(_:)))
@@ -33,6 +34,8 @@ struct SysteemBalk: UIViewRepresentable {
         let zelfde = context.coordinator.knoppen == knoppen && context.coordinator.compact == compact
         context.coordinator.knoppen = knoppen
         context.coordinator.compact = compact
+        balk.tintColor = UIColor(accent)
+        balk.unselectedItemTintColor = UIColor.white.withAlphaComponent(0.55)
         guard !zelfde else { return }
 
         if balk.items?.map({ $0.accessibilityIdentifier ?? "" }) != knoppen.map(\.id) {

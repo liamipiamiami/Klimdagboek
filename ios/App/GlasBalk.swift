@@ -78,6 +78,7 @@ final class NativeBalk: ObservableObject {
 
 struct GlasBalk: View {
     @ObservedObject private var balk = NativeBalk.shared
+    @ObservedObject private var stand = DataStand.shared
 
     var body: some View {
         ZStack {
@@ -121,7 +122,7 @@ struct GlasBalk: View {
 
     // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen
     private var menubalk: some View {
-        SysteemBalk(knoppen: balk.knoppen, compact: false, tik: balk.tik)
+        SysteemBalk(knoppen: balk.knoppen, compact: false, accent: stand.kleur, tik: balk.tik)
             .frame(height: Maat.balkHoogte)
             .padding(.bottom, Maat.balkOnder)
     }

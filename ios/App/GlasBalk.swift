@@ -73,8 +73,10 @@ struct GlasBalk: View {
     // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen
     private var menubalk: some View {
         SysteemBalk(knoppen: balk.knoppen, compact: balk.compact, tik: balk.tik)
-            .frame(height: Maat.balkHoogte)
+            .frame(height: balk.compact ? Maat.balkHoogte - 10 : Maat.balkHoogte)
             .padding(.bottom, Maat.balkOnder)
+            .scaleEffect(balk.compact ? 0.94 : 1, anchor: .bottom)
+            .animation(.easeInOut(duration: 0.22), value: balk.compact)
     }
 }
 

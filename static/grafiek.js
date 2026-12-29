@@ -46,6 +46,8 @@
       onder.textContent = tijd;
       stip.setAttribute('class', klasse || '');
       stip.hidden = !klasse;
+      midden.hidden = !naam && !klasse;
+      onder.hidden = !tijd;
       if (boven) boven.textContent = '';
     };
     const los = () => {

@@ -77,6 +77,7 @@ niet opnieuw toevoegen. Dit bestand bij elke wijziging bijwerken.
 - Logboek op Vandaag heeft tabbladen: Klimmen, Slaap & eten, Gevoel.
 - Gezondheid: nieuwe slaapkaart, trainingsbelasting als lijst, hoogste graad bovenaan.
 - Slaapscore is een eigen schatting (`sleep_score` in `app.py`): de Google Health API geeft die van Fitbit niet.
+- Vanaf 2026-12-29 gelden schaduwen wél weer, in plaats van randen. Zie "Thema Solar Dusk".
   Duur 50, diep+REM 25, efficiëntie 25.
 - Niet getest op een iPhone.
 
@@ -417,12 +418,19 @@ Wens eigenaar: overal waar de slaapkaart staat weer een HRV-schakelaar. Dit best
 - Alleen zichtbaar bij nachten met een HRV-reeks (opgehaald in de laatste 7 dagen).
 
 ## Thema Solar Dusk (2026-12-29, branch fitbit_support)
-Wens eigenaar: het hele themasysteem vervangen door Solar Dusk (zoals de ontwerpfoto's), en de grafieken meteen in die stijl.
-Dit bestand bij elke wijziging bijwerken.
+Wens eigenaar: het hele themasysteem vervangen door Solar Dusk (zoals de ontwerpfoto's). Dit bestand bij elke wijziging bijwerken.
+De grafiekafspraak hieronder is aangepast op dezelfde dag: slaap, agenda-uren en sessieverloop doen niet meer mee met het thema. Zie de volgende paragraaf.
 - Cookie `thema` is alleen nog `donker` of `licht` (`MODI` in `app.py`). Grijs, accent (paars/blauw/oranje/groen) en agenda-kleur (vuur/paars) zijn weg. Een oude cookie met `licht` als eerste deel blijft licht, al het andere wordt donker.
-- Instellingen → Uiterlijk → Thema: alleen Donker en Licht. `base.html` zet `data-mode`, geen `data-accent` of `data-agenda`.
-- Tokens staan bovenaan `static/style.css` (licht en donker), dezelfde kleuren als het ontwerp. De app-namen blijven: `--accent` is de primaire oranje knopkleur (shadcn `--primary`), `--field` is het gedempte vlak (shadcn `--muted`), `--muted` blijft de gedempte tekst (`--muted-foreground`), `--accent-vlak` is het teal/zand accentvlak. Radius 0.3rem; kaarten `calc(var(--radius) + 10px)`.
+- Instellingen → Uiterlijk → Thema: alleen Donker en Licht, als een schakelaar van twee knoppen (geen lege kleurbolletjes). `base.html` zet `data-mode`, geen `data-accent` of `data-agenda`.
+- Tokens, lettertypen en schaduwen staan alleen in `static/thema.css` (na `style.css` en `glas.css`). Toekomstige themakleuren horen daar. De app-namen blijven: `--accent` is de primaire oranje knopkleur (shadcn `--primary`), `--field` is het gedempte vlak (shadcn `--muted`), `--muted` blijft de gedempte tekst (`--muted-foreground`), `--accent-vlak` is het teal/zand accentvlak. Radius 0.3rem.
 - Lettertypen lokaal in `static/fonts/` (Oxanium, Merriweather, Fira Code), want de CSP laat geen externe fonts toe. Tekst is Oxanium, code Fira Code.
-- Grafieken: oranje lijn (`--chart-1`) met vlak eronder, staven als losse oranje blokken, gezondheidstegels met lijn + vlak en een gestippelde gemiddelde (`sparkline` geeft nu een dict, geen puntenstring). Hartslagzones blijven als gestippelde hulplijnen en legenda, niet meer als kleur van de lijn zelf. HRV is een gestippelde steenkleurige lijn. Schakelaar aan = `--chart-2`.
-- Agenda-uren blijven een oranje schaal (`--h1`–`--h8`), geen paarse variant meer.
+- Kaarten hebben geen rand meer: `--edge` is transparant en `.kaartje`, `.group`, de menubalk en de agenda-dagen krijgen `box-shadow`. Dit vervangt de wens van 2026-12-26 om geen schaduwen te gebruiken. De gekleurde faserings om een agendadag blijft staan (dat is data, geen omlijning).
 - Niet op een iPhone getest. Server bijwerken is genoeg voor de website; de native logknop leest `--accent` en wordt dus oranje zonder nieuwe kleurenlogica, wel pas na een geladen pagina.
+
+## Grafieken los van het thema, sessiekop (2026-12-29, branch fitbit_support)
+Wensen eigenaar: Uiterlijk repareren; slaap, agenda en sessieverloop weer in de oude kleuren (die volgen het thema niet); een themabestand; schaduwen in plaats van omlijningen; grafieken zoals de fotokaart (donkere kaart, groot getal, vloeiende lijn, vervagend vlak, stippels); op de sessiepagina bovenaan alleen de tijd, en bij slepen de extra info op die plek, zoals bij slaap. Dit bestand bij elke wijziging bijwerken.
+- `static/thema.css` is het enige themabestand. `style.css` houdt de vaste datakleuren: agenda `--h1`–`--h8` geel naar rood; slaapfasen `.s-AWAKE` #ff8a65, `.s-REM` #5ac8fa, `.s-LIGHT` #2f7bff, `.s-DEEP` #5e5ce6; sessiehartslag zones z0 gedempt, z1 #2f7bff, z2 #20a66a, z3 #e6c229, z4 #e34b4b, plus het roze vlak #ff6b81 en HRV #4fd1c5. Fasebalken `.b0`–`.b6` en de faserings zijn ook weer de oude kleuren.
+- Gezondheidstegels volgen het thema wél: oranje lijn `--chart-1`, vervagend vlak (`#thema-vul`), stille gestippelde gemiddelde, rond stippeltjesraster. Het getal staat links, de grafiek rechts, zoals de foto. De foto is groen; dat is alleen de stijl, de themakleur blijft Solar Dusk-oranje.
+- Sessieverloop: stippeltjes alleen achter de hartslag, vloeiende lijn (`kromme` in `grafieken.py`) in de zonekleur, roze vlak eronder. De zonehulplijnen liggen boven het vlak. De slaapgrafiek houdt een lijn zonder vlak, anders verdwijnen de fasen.
+- `/sessie/<id>`: geen vaste kop met duur én gemiddelde bpm meer. `grafiek.js` zet erboven alleen de duur; tijdens slepen komt daar bpm of fasenaam, met de klok eronder, net als op de slaappagina. De compacte kaart op Vandaag blijft een link en is niet te slepen.
+- `test_gezondheid.test_pages` faalde al eerder (oude tekst "Score <strong>"). Niet op een iPhone getest.

@@ -1,10 +1,3 @@
-@font-face{font-family:Oxanium;font-style:normal;font-weight:200 800;font-display:swap;src:url("fonts/oxanium.woff2") format("woff2")}
-@font-face{font-family:Merriweather;font-style:normal;font-weight:300 900;font-display:swap;src:url("fonts/merriweather.woff2") format("woff2")}
-@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("fonts/fira-code.woff2") format("woff2")}
-/* Solar Dusk, donker. shadcn --muted (vlak) = --field, --muted-foreground = --muted,
-   shadcn --accent (vlak) = --accent-vlak, shadcn --primary = --accent (knoppen). */
-:root{--background:#1C1917;--foreground:#F5F5F4;--primary:#F97316;--primary-foreground:#FFFFFF;--secondary:#57534E;--secondary-foreground:#E7E5E4;--muted-foreground:#A8A29E;--accent-vlak:#1e4252;--accent-foreground:#E7E5E4;--destructive:#DC2626;--destructive-foreground:#FFFFFF;--border:#44403C;--input:#44403C;--ring:#F97316;--radius:0.3rem;--chart-1:#F97316;--chart-2:#0EA5E9;--chart-3:#EAB308;--chart-4:#A8A29E;--chart-5:#78716C;--popover:#292524;--popover-foreground:#F5F5F4;--card-foreground:#F5F5F4;--font-mono:"Fira Code",monospace;--font-sans:Oxanium,sans-serif;--font-serif:Merriweather,serif;--sidebar:#292524;--shadow-blur:3px;--shadow-color:hsl(0 0% 5%);--sidebar-ring:#F97316;--shadow-spread:0px;--shadow-opacity:0.18;--sidebar-accent:#0EA5E9;--sidebar-border:#44403C;--shadow-offset-x:0px;--shadow-offset-y:2px;--sidebar-primary:#F97316;--sidebar-foreground:#F5F5F4;--sidebar-accent-foreground:#0C2A4D;--sidebar-primary-foreground:#FFFFFF;color-scheme:dark;--bg:var(--background);--solid:var(--popover);--card:#292524;--field:#201d1a;--text:var(--foreground);--muted:var(--muted-foreground);--line:var(--border);--edge:var(--border);--glass:var(--popover);--shadow:0 2px 3px hsl(0 0% 5% / .18);--err:var(--destructive);--accent:var(--primary);--accent-text:var(--primary);--glow:color-mix(in srgb,var(--primary) 18%,transparent)}
-:root[data-mode=licht]{--background:#FDFBF7;--foreground:#4A3B33;--primary:#B45309;--primary-foreground:#FFFFFF;--secondary:#E4C090;--secondary-foreground:#57534E;--muted-foreground:#78716C;--accent-vlak:#f2daba;--accent-foreground:#57534E;--destructive:#991B1B;--destructive-foreground:#FFFFFF;--border:#E4D9BC;--input:#E4D9BC;--ring:#B45309;--chart-1:#B45309;--chart-2:#78716C;--chart-3:#A16207;--chart-4:#78716C;--chart-5:#CA8A04;--popover:#F8F4EE;--popover-foreground:#4A3B33;--card-foreground:#4A3B33;--sidebar:#F1E9DA;--shadow-color:hsl(28 18% 25%);--sidebar-ring:#B45309;--sidebar-accent:#A16207;--sidebar-border:#E4D9BC;--sidebar-primary:#B45309;--sidebar-foreground:#4A3B33;--sidebar-accent-foreground:#FFFFFF;--sidebar-primary-foreground:#FFFFFF;color-scheme:light;--bg:var(--background);--solid:#F8F4EE;--card:#F8F4EE;--field:#F1E9DA;--text:var(--foreground);--muted:var(--muted-foreground);--line:var(--border);--edge:var(--border);--glass:#F8F4EE;--shadow:0 2px 3px hsl(28 18% 25% / .18);--err:var(--destructive);--accent:var(--primary);--accent-text:var(--primary);--glow:color-mix(in srgb,var(--primary) 16%,transparent)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 var(--font-sans)}
 main{max-width:640px;margin:0 auto;padding:env(safe-area-inset-top) 12px 0}
@@ -535,7 +528,7 @@ body.open .sessie-knop{display:none}
 .keuze span{color:var(--muted)}
 .keuze input:checked+span{color:var(--text)}
 /* ---------- agenda: doorzichtig glas ---------- */
-:root{--h1:#FDBA74;--h2:#FB923C;--h3:#F97316;--h4:#EA580C;--h5:#C2410C;--h6:#9A3412;--h7:#7C2D12;--h8:#451A03}
+:root{--h1:#ffe766;--h2:#ffc93c;--h3:#ffa62b;--h4:#fb8320;--h5:#ee5a1c;--h6:#d3341b;--h7:#a91d1d;--h8:#6e0f16}
 #agenda .weeks{padding:7px 7px 2px;background:color-mix(in srgb,var(--glass) 38%,transparent);
   ;;
   border:1px solid var(--edge);box-shadow:none}
@@ -1097,56 +1090,15 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .fase-lijn svg{display:block;width:100%;height:6px}
 .slaapkop span:only-child{text-align:left}
 
-/* ---------- Solar Dusk: kaarten, knoppen en grafieken ---------- */
-h1,.titel,.grote-tijd,.meter b,.graf-uit b,.bento b{font-weight:700;letter-spacing:-.03em}
-.version b,code{font-family:var(--font-mono)}
-button,.tabs a,.periode a,.htabs label,.set-tabs,.set-tabs button,.logtabs,.logtabs button,.chip,.chip-status,
-.data-knop,.data-knop button,#to-today,a.knop,a.wide.ghost,.sessiekaart .wide,.steps,.segment,.steps button,
-.segment button,.coach-tabs,.coach-tabs button,.signin input,input,select,textarea,input[type=time],.wo-tabs,
-.wo-streep,#wo-view,.kies-knop,.rt-edit,.looks .segment button{border-radius:var(--radius)}
-.kaartje,.card,.group,.sessiekaart,.menu>div,.ex-menu,.rt-kaart,.paneel .kaart,.tabpagina .tegels{
-  border-radius:calc(var(--radius) + 10px)}
-.tabpagina .kaartje,.tabpagina .bento .kaartje{background:var(--card);border:1px solid var(--border);border-top:0}
-.webbalk{border-radius:calc(var(--radius) + 8px);background:var(--card);border:1px solid var(--border)}
-.webbalk a{border-radius:var(--radius)}
-.webbalk a.on{background:var(--primary);color:var(--primary-foreground)}
-.htabs input:checked+label{background:var(--primary);color:var(--primary-foreground)}
-.tegels .kaartje{border-top:0}
-.tegels .kaartje>small:first-child::before,
-.tegels .kaartje.hart>small:first-child::before,
-.tegels .kaartje.hrv>small:first-child::before{background:var(--chart-1)}
-.bento .c-slaap,.bento .c-hart,.bento .c-hrv,.bento .c-train,.bento .c-score{--c:var(--chart-1)}
-.bento svg,.spark{display:block;width:100%;height:84px;margin:8px 0 10px}
-.spark .spark-vlak{fill:var(--chart-1);opacity:.28}
-.spark .spark-lijn{fill:none;stroke:var(--chart-1);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.spark .spark-gem{fill:none;stroke:var(--chart-4);stroke-width:1.3;stroke-dasharray:2.4 2.2;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.bento polyline{stroke:var(--chart-1)}
-.graf .hr-vlak,.graf .vlak,#grafiek .vlak{fill:var(--chart-1);opacity:.22;stroke:none}
-.graf .hrv-vlak{fill:var(--chart-4);opacity:.16;stroke:none}
-.graf .hr-lijn,.graf .hr-lijn.z0,.graf .hr-lijn.z1,.graf .hr-lijn.z2,.graf .hr-lijn.z3,.graf .hr-lijn.z4,
-#grafiek .lijn,#live-graf .hr-lijn{fill:none;stroke:var(--chart-1);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.graf .staaf{fill:var(--chart-1);stroke:none}
-.graf .punt,.graf .hr-punt,#grafiek .nu-punt{fill:var(--chart-1);stroke:var(--card);stroke-width:1.5}
-.graf .hrv-lijn{fill:none;stroke:var(--chart-4);stroke-width:1.7;stroke-dasharray:4 3;stroke-linejoin:round}
-.graf .hr text,#grafiek text.gemiddelde,.hr-kop i,.live-badge,.bpm small,.live-bpm b{fill:var(--chart-1);color:var(--chart-1);stroke:none}
-.graf .hrv text{fill:var(--chart-4);color:var(--chart-4)}
-#grafiek .gemiddelde{stroke:var(--chart-4);stroke-dasharray:3 4}
-.live-badge{background:color-mix(in srgb,var(--chart-1) 16%,transparent)}
-.hr-schakel input:checked{background:var(--chart-2)}
-#agenda .day.today,.day.today{outline:2px solid var(--ring);outline-offset:2px;color:var(--foreground);box-shadow:none}
-[data-fase=basis]{--fc:var(--chart-2)}[data-fase=kracht]{--fc:var(--chart-1)}[data-fase=volume]{--fc:var(--chart-3)}
-[data-fase=piek]{--fc:var(--destructive)}[data-fase=herstel]{--fc:var(--chart-4)}
-.b0{fill:var(--chart-1);background:var(--chart-1)}.b1{fill:var(--chart-2);background:var(--chart-2)}
-.b2{fill:var(--chart-3);background:var(--chart-3)}.b3{fill:var(--chart-5);background:var(--chart-5)}
-.b4{fill:var(--chart-4);background:var(--chart-4)}.b5{fill:var(--secondary);background:var(--secondary)}
-.b6{fill:var(--destructive);background:var(--destructive)}
-.s-AWAKE,.graf-uit i.s-AWAKE,.f-wakker{fill:var(--chart-3);background:var(--chart-3)}
-.s-REM,.graf-uit i.s-REM,.f-rem{fill:var(--chart-2);background:var(--chart-2)}
-.s-LIGHT,.graf-uit i.s-LIGHT,.f-licht{fill:var(--chart-4);background:var(--chart-4)}
-.s-DEEP,.graf-uit i.s-DEEP,.f-diep{fill:var(--chart-1);background:var(--chart-1)}
-.graf .zonelijn.z1{stroke:var(--chart-2)}.graf .zonelijn.z2{stroke:var(--chart-3)}
-.graf .zonelijn.z3{stroke:var(--chart-1)}.graf .zonelijn.z4{stroke:var(--destructive)}
-.zonelegenda .z1{background:var(--chart-2)}.zonelegenda .z2{background:var(--chart-3)}
-.zonelegenda .z3{background:var(--chart-1)}.zonelegenda .z4{background:var(--destructive)}
-.balk .z1{fill:var(--chart-2)}.balk .z2{fill:var(--chart-3)}.balk .z3{fill:var(--chart-1)}.balk .z4{fill:var(--destructive)}
-
+/* Grafiekstijl zoals het kaartdesign: stippels en een vervagend vlak.
+   Kleuren van slaap, agenda en sessieverloop staan hierboven vast en volgen het thema niet. */
+svg.defs{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.graf .stipvak{fill:url(#kd-stip)}
+.stip{fill:var(--muted);opacity:.5}
+.graf .hr-vlak,#live-graf .vlak{fill:url(#oud-hr);stroke:none}
+.graf .hrv-vlak{fill:url(#oud-hrv);stroke:none}
+.spark{display:block;background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 65%,transparent) .7px,transparent .85px);background-size:11px 11px}
+.spark .spark-vlak{fill:url(#thema-vul);stroke:none;opacity:1}
+.spark .spark-lijn{fill:none;stroke:var(--chart-1);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spark .spark-gem{fill:none;stroke:var(--muted);stroke-width:1.15;stroke-dasharray:3 4;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.55}
+.graf .hr-lijn{stroke-width:2.4}

@@ -20,6 +20,23 @@ def _text(x, y, text, anchor="start"):
     return f'<text x="{x:.0f}" y="{y:.0f}" text-anchor="{anchor}">{escape(text)}</text>'
 
 
+def kromme(pts):
+    """Vloeiende lijn door de punten, zoals een kaartgrafiek."""
+    if len(pts) < 2:
+        return ""
+    if len(pts) == 2:
+        return f"M{pts[0][0]:.1f},{pts[0][1]:.1f} L{pts[1][0]:.1f},{pts[1][1]:.1f}"
+    delen = [f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"]
+    for i in range(len(pts) - 1):
+        p0 = pts[i - 1] if i else pts[i]
+        p1, p2 = pts[i], pts[i + 1]
+        p3 = pts[i + 2] if i + 2 < len(pts) else p2
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        delen.append(f"C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}")
+    return "".join(delen)
+
+
 def _hr(samples, start, end, x0, width, top, height, soort="hr", inzet=0):
     """Hartslaglijn met vlak eronder en eigen schaal rechts; een gat van 10 minuten breekt de lijn."""
     punten = [(t, v) for t, v in samples if start <= t <= end]
@@ -42,12 +59,8 @@ def _hr(samples, start, end, x0, width, top, height, soort="hr", inzet=0):
         stukken.append(stuk)
     tekens = []
     for seg in stukken:
-        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in seg)
-        if len(seg) >= 2:
-            tekens.append(f'<path class="{soort}-vlak" d="{d} L{seg[-1][0]:.1f},{onder:.1f} L{seg[0][0]:.1f},{onder:.1f} Z"/>')
+        d = kromme(seg)
         tekens.append(f'<path class="{soort}-lijn" d="{d}"/>')
-        if 1 < len(seg) <= 12:
-            tekens += [f'<circle class="{soort}-punt" cx="{x:.1f}" cy="{y:.1f}" r="2.2"/>' for x, y in seg]
     return [f'<g class="{soort}">{"".join(tekens)}', _text(320, top + 8 + inzet, str(high), "end"),
             _text(320, top + height - inzet, str(low), "end"), "</g>"]
 
@@ -148,10 +161,12 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         hoog = max([max_hr] + [v + 5 for v in waarden])
         schaal = [8, 196, laag, hoog]
         y = lambda v: 8 + (hoog - v) / (hoog - laag) * 196
+        parts.append('<rect class="stipvak" x="0" y="8" width="276" height="196"/>')
+        zones_svg = []
         for z, bpm in enumerate(ZONES, 1):
             lijn = y(bpm)
-            parts.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
-            parts.append(_text(320, lijn - 2, f"{('Licht', 'Gemiddeld', 'Energiek', 'Piek')[z-1]}", "end"))
+            zones_svg.append(f'<line class="zonelijn z{z}" x1="0" x2="276" y1="{lijn:.1f}" y2="{lijn:.1f}"/>')
+            zones_svg.append(_text(320, lijn - 2, f"{('Licht', 'Gemiddeld', 'Energiek', 'Piek')[z-1]}", "end"))
     kleur = {k: i % 7 for i, k in enumerate(namen)}      # elke fase een vaste kleur
     rijen, delen = {}, []
     for key, a, b, gemeten in fasen:
@@ -171,37 +186,40 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         minuten = blokken.get(key) or max(1, round(rij["sec"] / 60))
         regels.append({"key": key, "nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
                        "zone": zone(gem, max_hr) if gem else None})
-    # Elke lijnverbinding krijgt de kleur van de gemiddelde hartslag tussen de twee metingen.
-    # Eronder een oranje vlak, zoals de kaarten van Solar Dusk.
-    lijnen, vorige, stukken, stuk = [], None, [], []
-    for t, v in samples:
-        punt = ((t - start) / (end - start) * 276, y(v), t, v)
-        if vorige is not None:
-            x0, y0, t0, v0 = vorige
-            x1, y1, _, v1 = punt
-            if t - t0 > 600:
+    # Vloeiende hartslag: een vervagend vlak, de lijn in de vaste zonekleuren.
+    if samples:
+        stukken, stuk, vorige_t = [], [], None
+        for t, v in samples:
+            pt = ((t - start) / (end - start) * 276, y(v), zone(v, max_hr))
+            if vorige_t is not None and t - vorige_t > 600:
                 if len(stuk) >= 2:
                     stukken.append(stuk)
-                stuk = [(x1, y1)]
-                lijnen.append(f'<path class="hr-lijn z{zone(v0, max_hr)}" d="M{x0:.1f},{y0:.1f}"/>')
+                stuk = [pt]
             else:
-                stuk.append((x1, y1))
-                z = zone((v0 + v1) / 2, max_hr)
-                lijnen.append(f'<path class="hr-lijn z{z}" d="M{x0:.1f},{y0:.1f} L{x1:.1f},{y1:.1f}"/>')
-        else:
-            stuk = [(punt[0], punt[1])]
-        vorige = punt
-    if len(stuk) >= 2:
-        stukken.append(stuk)
-    vlakken = []
-    for seg in stukken:
-        d = "M" + " L".join(f"{x:.1f},{yy:.1f}" for x, yy in seg)
-        vlakken.append(f'<path class="hr-vlak" d="{d} L{seg[-1][0]:.1f},204 L{seg[0][0]:.1f},204 Z"/>')
-    if vorige is not None:
-        x, yy, _, vv = vorige
-        lijnen.append(f'<path class="hr-lijn z{zone(vv, max_hr)}" d="M{x:.1f},{yy:.1f}"/>')
-    if vlakken or lijnen:
-        parts.append(f'<g class="hr">{"".join(vlakken)}{"".join(lijnen)}</g>')
+                stuk.append(pt)
+            vorige_t = t
+        if len(stuk) >= 2:
+            stukken.append(stuk)
+        vlakken, lijnen = [], []
+        for stuk in stukken:
+            xy = [(p[0], p[1]) for p in stuk]
+            d = kromme(xy)
+            vlakken.append(f'<path class="hr-vlak" d="{d} L{xy[-1][0]:.1f},204 L{xy[0][0]:.1f},204 Z"/>')
+            run = [stuk[0]]
+            for pt in stuk[1:]:
+                if pt[2] != run[-1][2]:
+                    run.append(pt)
+                    lijnen.append(f'<path class="hr-lijn z{run[0][2]}" d="{kromme([(p[0], p[1]) for p in run])}"/>')
+                    run = [pt]
+                else:
+                    run.append(pt)
+            if len(run) >= 2:
+                lijnen.append(f'<path class="hr-lijn z{run[0][2]}" d="{kromme([(p[0], p[1]) for p in run])}"/>')
+        if vlakken:
+            parts.append(f'<g class="hr">{"".join(vlakken)}</g>')
+        parts += zones_svg
+        if lijnen:
+            parts.append(f'<g class="hr">{"".join(lijnen)}</g>')
     if samples and (lijn := _hr(hrv, start, end, 0, 276, 8, 196, "hrv")):
         parts += [lijn[0], lijn[-1]]        # zonder eigen schaal: rechts staan de zones al
     uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
@@ -209,9 +227,8 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]
     per = [sum(zone(v, max_hr) == z for v in waarden) for z in range(6)]
     zones = [{"z": z, "pct": round(100 * n / len(samples))} for z, n in enumerate(per) if n] if samples else []
-    gem = f"{round(sum(waarden) / len(waarden))} bpm" if waarden else _duur(end - start)
     data = {"van": start, "tot": end, "x": 0, "w": 276, "h": top + 22, "hr": samples, "schaal": schaal,
-            "relatief": relatief, "kop": [gem, "Gemiddeld" if waarden else "Sessie", uren], "delen": delen}
+            "relatief": relatief, "kop": [_duur(end - start), "", ""], "delen": delen}
     geschat = any(not gemeten for *_, gemeten in fasen)
     return {"svg": _svg(top + (46 if not relatief else 26), "Fasen, hartslag en zones", parts, data),
             "rijen": regels, "zones": zones, "geschat": geschat and not volgorde}

@@ -30,10 +30,10 @@
     <button class="wide big">Bewaren</button>
   </form>
   {% else %}
-  <div class="kaartje">
-    <p class="slaapkop"><span><small>Sessieduur</small><b>{{ '%d u %02d' % (duur // 60, duur % 60) if duur else '–' }}</b></span>{% if gem %}<span><small>Gem. hartslag</small><b>{{ gem }} bpm</b></span>{% endif %}</p>
+  <div class="kaartje" id="verloop">
     {% if verloop %}{{ verloop.svg }}{% if verloop.zones %}{% include "zonelegenda.html" %}{% endif %}
-    {% if 'class="hrv"' in verloop.svg %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="sessie" checked></label>{% endif %}{% endif %}
+    {% if 'class="hrv"' in verloop.svg %}<label class="hr-schakel">HRV <input type="checkbox" role="switch" data-hrv="sessie" checked></label>{% endif %}
+    {% else %}<p class="slaapkop"><span><small>Sessieduur</small><b>{{ '%d u %02d' % (duur // 60, duur % 60) if duur else '–' }}</b></span></p>{% endif %}
   </div>
   {% if verloop %}
   <h2 class="sectie">Tijdverdeling</h2>

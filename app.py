@@ -857,7 +857,7 @@ def sparkline(waarden):
         return 26 - 20 * ((v - laag) / span if span else .5)
 
     pts = [(100 * i / (len(waarden) - 1), y(v)) for i, v in vol]
-    lijn = "M" + " L".join(f"{x:.1f},{yy:.1f}" for x, yy in pts)
+    lijn = grafieken.kromme(pts)
     vlak = lijn + f" L{pts[-1][0]:.1f},30 L{pts[0][0]:.1f},30 Z"
     gem_y = y(sum(v for _, v in vol) / len(vol))
     return {"lijn": lijn, "vlak": vlak, "gem": f"M0,{gem_y:.1f} L100,{gem_y:.1f}"}

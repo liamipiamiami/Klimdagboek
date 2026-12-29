@@ -22,18 +22,14 @@
   <h3 class="label">Thema</h3>
   <form class="group looks" method="post" action="{{ url_for('set_theme') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    {% for key, title, options in [
-         ('mode', 'Weergave', [('donker', 'Donker'), ('grijs', 'Grijs'), ('licht', 'Licht')]),
-         ('accent', 'Kleur', [('paars', 'Paars'), ('blauw', 'Blauw'), ('oranje', 'Oranje'), ('groen', 'Groen')]),
-         ('agenda', 'Agenda', [('vuur', 'Geel-rood'), ('paars', 'Paars')])] %}
     <div class="choice">
-      <span>{{ title }}</span>
+      <span>Weergave</span>
       <div class="segment">
-        {% for value, label in options %}<button name="{{ key }}" value="{{ value }}" class="{{ 'on' if th[key] == value }} opt-{{ key }}-{{ value }}" aria-pressed="{{ 'true' if th[key] == value else 'false' }}"><i></i>{{ label }}</button>{% endfor %}
+        <button name="mode" value="donker" class="{{ 'on' if th.mode == 'donker' }}" aria-pressed="{{ 'true' if th.mode == 'donker' else 'false' }}">Donker</button>
+        <button name="mode" value="licht" class="{{ 'on' if th.mode == 'licht' }}" aria-pressed="{{ 'true' if th.mode == 'licht' else 'false' }}">Licht</button>
       </div>
     </div>
-    {% endfor %}
-    <p class="legend">1 uur {% for n in range(1,9) %}<i class="h{{ n }}"></i>{% endfor %} 8 uur</p>
+    <p class="legend">Solar Dusk. Agenda: 1 uur {% for n in range(1,9) %}<i class="h{{ n }}"></i>{% endfor %} 8 uur</p>
   </form>
 
   <h3 class="label">Training</h3>

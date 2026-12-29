@@ -237,20 +237,14 @@ def boulder_rows(imported, own):
 
 app.jinja_env.globals["boulder_rows"] = boulder_rows
 
-# thema: keuzes per apparaat, bewaard in een cookie (eerste waarde is de standaard)
-THEMA = {"mode": ("donker", "grijs", "licht"),
-         "accent": ("paars", "blauw", "oranje", "groen"), "agenda": ("vuur", "paars")}
+# Solar Dusk: licht of donker, per apparaat in een cookie.
+# Oude cookies (grijs, paars, blauw, vuur) vallen terug op donker, behalve als de eerste keuze licht was.
+MODI = ("donker", "licht")
 
 
 def theme():
-    chosen = request.cookies.get("thema", "").split(".")
-    chosen += [""] * len(THEMA)
-    if chosen[1] == "grijs":
-        if chosen[0] != "licht":
-            chosen[0] = "grijs"
-        chosen[1] = "paars"
-    return {key: value if value in options else options[0]
-            for (key, options), value in zip(THEMA.items(), chosen)}
+    mode = request.cookies.get("thema", "").split(".")[0]
+    return {"mode": mode if mode in MODI else "donker"}
 
 
 app.jinja_env.globals["theme"] = theme
@@ -851,12 +845,22 @@ def health_refresh():
 
 
 def sparkline(waarden):
-    """Punten voor een kleine lijn in een viewBox van 100 x 30; leeg bij minder dan twee metingen."""
+    """Lijn, vlak en gestippelde gemiddelde voor een kaartgrafiek (viewBox 100×30).
+    None bij minder dan twee metingen."""
     vol = [(i, v) for i, v in enumerate(waarden) if v]
     if len(vol) < 2:
-        return ""
+        return None
     laag, hoog = min(v for _, v in vol), max(v for _, v in vol)
-    return " ".join(f"{100 * i / (len(waarden) - 1):.1f},{27 - 24 * ((v - laag) / (hoog - laag) if hoog > laag else .5):.1f}" for i, v in vol)
+    span = hoog - laag
+
+    def y(v):
+        return 26 - 20 * ((v - laag) / span if span else .5)
+
+    pts = [(100 * i / (len(waarden) - 1), y(v)) for i, v in vol]
+    lijn = "M" + " L".join(f"{x:.1f},{yy:.1f}" for x, yy in pts)
+    vlak = lijn + f" L{pts[-1][0]:.1f},30 L{pts[0][0]:.1f},30 Z"
+    gem_y = y(sum(v for _, v in vol) / len(vol))
+    return {"lijn": lijn, "vlak": vlak, "gem": f"M0,{gem_y:.1f} L100,{gem_y:.1f}"}
 
 
 def trends(nights, entries, first, days):
@@ -1648,12 +1652,11 @@ def set_phase_names():
 
 @app.post("/instellingen/thema")
 def set_theme():
-    chosen = theme()
-    for key, options in THEMA.items():
-        if request.form.get(key) in options:
-            chosen[key] = request.form[key]
+    mode = request.form.get("mode", "")
+    if mode not in MODI:
+        mode = theme()["mode"]
     resp = redirect(url_for("settings_page"))
-    resp.set_cookie("thema", ".".join(chosen.values()), max_age=400 * 86400, samesite="Lax",
+    resp.set_cookie("thema", mode, max_age=400 * 86400, samesite="Lax",
                     secure=app.config["SESSION_COOKIE_SECURE"], httponly=True)
     return resp
 

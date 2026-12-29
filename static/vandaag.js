@@ -23,13 +23,21 @@
     const punten = data.punten || [], waarden = punten.filter(Boolean).map(p => (p[0] + p[1]) / 2);
     $('#live-bpm').textContent = data.bpm || '–';
     const laag = Math.min(...waarden) - 5, hoog = Math.max(...waarden) + 5;
-    let d = '', gat = true;
+    const stukken = [];
+    let stuk = '';
     punten.forEach((p, i) => {
-      if (!p) { gat = true; return; }
-      d += `${gat ? 'M' : 'L'}${((i + .5) / punten.length * 220).toFixed(1)},${(4 + (hoog - (p[0] + p[1]) / 2) / (hoog - laag) * 62).toFixed(1)}`;
-      gat = false;
+      if (!p) { if (stuk) { stukken.push(stuk); stuk = ''; } return; }
+      const x = ((i + .5) / punten.length * 220).toFixed(1);
+      const y = (4 + (hoog - (p[0] + p[1]) / 2) / (hoog - laag) * 62).toFixed(1);
+      stuk += `${stuk ? 'L' : 'M'}${x},${y}`;
     });
-    $('#live-graf').innerHTML = d ? `<path class="hr-lijn" d="${d}"/>`
+    if (stuk) stukken.push(stuk);
+    const lijn = stukken.join('');
+    const vlak = stukken.filter(s => s.includes('L')).map(s => {
+      const xs = [...s.matchAll(/[ML]([\d.]+),/g)].map(m => m[1]);
+      return `${s} L${xs[xs.length - 1]},70 L${xs[0]},70 Z`;
+    }).join('');
+    $('#live-graf').innerHTML = lijn ? `<path class="vlak" d="${vlak}"/><path class="hr-lijn" d="${lijn}"/>`
       : `<text x="110" y="38" text-anchor="middle">${bridge ? 'Wachten op de hartslagband…' : 'Alleen in de iPhone-app'}</text>`;
   };
 

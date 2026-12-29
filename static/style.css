@@ -1,12 +1,12 @@
-:root{--bg:#08070b;--solid:#17151d;--card:rgba(120,112,145,.16);--field:rgba(150,140,180,.16);--text:#f2f0f7;--muted:#9a96a8;--line:rgba(255,255,255,.09);--edge:rgba(255,255,255,.13);--glass:rgba(38,34,50,.55);--shadow:0 8px 28px rgba(0,0,0,.45);--err:#ff7b72;color-scheme:dark;--accent:#8b5cf6;--accent-text:#b79cff;--glow:rgba(139,92,246,.22)}
-:root[data-mode=grijs]{--bg:#1a1b1e;--solid:#26272b;--card:rgba(170,175,186,.13);--field:rgba(175,180,190,.15);--text:#eceef2;--muted:#9b9ea8;--glass:rgba(52,54,60,.55)}
-:root[data-mode=licht]{--bg:#f2f1f6;--solid:#fff;--card:rgba(255,255,255,.72);--field:rgba(95,85,125,.10);--text:#1b1822;--muted:#6b6778;--line:rgba(40,30,70,.10);--edge:rgba(255,255,255,.85);--glass:rgba(255,255,255,.55);--shadow:0 8px 24px rgba(50,35,90,.16);--err:#c0271d;color-scheme:light}
-:root[data-accent=blauw]{--accent:#2f7bff;--accent-text:#6ea2ff;--glow:rgba(47,123,255,.2)}
-:root[data-accent=oranje]{--accent:#e8743f;--accent-text:#f08a58;--glow:rgba(232,116,63,.18)}
-:root[data-accent=groen]{--accent:#20a66a;--accent-text:#54d99a;--glow:rgba(32,166,106,.2)}
-:root[data-mode=licht]{--accent-text:var(--accent)}
+@font-face{font-family:Oxanium;font-style:normal;font-weight:200 800;font-display:swap;src:url("fonts/oxanium.woff2") format("woff2")}
+@font-face{font-family:Merriweather;font-style:normal;font-weight:300 900;font-display:swap;src:url("fonts/merriweather.woff2") format("woff2")}
+@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("fonts/fira-code.woff2") format("woff2")}
+/* Solar Dusk, donker. shadcn --muted (vlak) = --field, --muted-foreground = --muted,
+   shadcn --accent (vlak) = --accent-vlak, shadcn --primary = --accent (knoppen). */
+:root{--background:#1C1917;--foreground:#F5F5F4;--primary:#F97316;--primary-foreground:#FFFFFF;--secondary:#57534E;--secondary-foreground:#E7E5E4;--muted-foreground:#A8A29E;--accent-vlak:#1e4252;--accent-foreground:#E7E5E4;--destructive:#DC2626;--destructive-foreground:#FFFFFF;--border:#44403C;--input:#44403C;--ring:#F97316;--radius:0.3rem;--chart-1:#F97316;--chart-2:#0EA5E9;--chart-3:#EAB308;--chart-4:#A8A29E;--chart-5:#78716C;--popover:#292524;--popover-foreground:#F5F5F4;--card-foreground:#F5F5F4;--font-mono:"Fira Code",monospace;--font-sans:Oxanium,sans-serif;--font-serif:Merriweather,serif;--sidebar:#292524;--shadow-blur:3px;--shadow-color:hsl(0 0% 5%);--sidebar-ring:#F97316;--shadow-spread:0px;--shadow-opacity:0.18;--sidebar-accent:#0EA5E9;--sidebar-border:#44403C;--shadow-offset-x:0px;--shadow-offset-y:2px;--sidebar-primary:#F97316;--sidebar-foreground:#F5F5F4;--sidebar-accent-foreground:#0C2A4D;--sidebar-primary-foreground:#FFFFFF;color-scheme:dark;--bg:var(--background);--solid:var(--popover);--card:#292524;--field:#201d1a;--text:var(--foreground);--muted:var(--muted-foreground);--line:var(--border);--edge:var(--border);--glass:var(--popover);--shadow:0 2px 3px hsl(0 0% 5% / .18);--err:var(--destructive);--accent:var(--primary);--accent-text:var(--primary);--glow:color-mix(in srgb,var(--primary) 18%,transparent)}
+:root[data-mode=licht]{--background:#FDFBF7;--foreground:#4A3B33;--primary:#B45309;--primary-foreground:#FFFFFF;--secondary:#E4C090;--secondary-foreground:#57534E;--muted-foreground:#78716C;--accent-vlak:#f2daba;--accent-foreground:#57534E;--destructive:#991B1B;--destructive-foreground:#FFFFFF;--border:#E4D9BC;--input:#E4D9BC;--ring:#B45309;--chart-1:#B45309;--chart-2:#78716C;--chart-3:#A16207;--chart-4:#78716C;--chart-5:#CA8A04;--popover:#F8F4EE;--popover-foreground:#4A3B33;--card-foreground:#4A3B33;--sidebar:#F1E9DA;--shadow-color:hsl(28 18% 25%);--sidebar-ring:#B45309;--sidebar-accent:#A16207;--sidebar-border:#E4D9BC;--sidebar-primary:#B45309;--sidebar-foreground:#4A3B33;--sidebar-accent-foreground:#FFFFFF;--sidebar-primary-foreground:#FFFFFF;color-scheme:light;--bg:var(--background);--solid:#F8F4EE;--card:#F8F4EE;--field:#F1E9DA;--text:var(--foreground);--muted:var(--muted-foreground);--line:var(--border);--edge:var(--border);--glass:#F8F4EE;--shadow:0 2px 3px hsl(28 18% 25% / .18);--err:var(--destructive);--accent:var(--primary);--accent-text:var(--primary);--glow:color-mix(in srgb,var(--primary) 16%,transparent)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 var(--font-sans)}
 main{max-width:640px;margin:0 auto;padding:env(safe-area-inset-top) 12px 0}
 h1{font-size:1.5rem;margin:0;text-align:center}h2{font-size:1rem;margin:0}
 a{color:var(--accent)}
@@ -160,7 +160,7 @@ a{color:var(--accent-text)}
 body::before{background:var(--bg);pointer-events:none}
 .group,.weeks{border-radius:20px}
 .group{border:1px solid var(--line);box-shadow:none}
-button{border-radius:999px;background:var(--accent);box-shadow:none}
+button{border-radius:var(--radius);background:var(--accent);color:var(--primary-foreground);box-shadow:none}
 button:active,.fab:active,.account:active,.day:active{transform:scale(.94)}
 button.link,button.add,.steps button,.segment button,button.group.remove,button.suggest{box-shadow:none}
 button.link,button.add,.steps button,.segment button{background:none}
@@ -220,12 +220,6 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .study-selection{border-top:1px solid var(--line);margin:4px 0 12px}
 .study-selection>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;color:var(--text);font-weight:500}
 .study-selection>summary span{color:var(--muted);font-size:.8rem}
-:root[data-agenda=paars] .h1{background:#eadcff}:root[data-agenda=paars] .h2{background:#d6bcfa}
-:root[data-agenda=paars] .h3{background:#bf98f7}:root[data-agenda=paars] .h4{background:#a874f3}
-:root[data-agenda=paars] .h5{background:#9150ea}:root[data-agenda=paars] .h6{background:#7a34d3}
-:root[data-agenda=paars] .h7{background:#5f22ab}:root[data-agenda=paars] .h8{background:#431680}
-:root[data-agenda=paars] .day.h1,:root[data-agenda=paars] .day.h2,:root[data-agenda=paars] .day.h3{color:#1b1822}
-:root[data-agenda=paars] .day.h4{color:#fff}
 
 /* boulders: rustige rij met een gekleurde rand */
 .st-flash{--c:#7ddc9a}.st-getopt{--c:#c3d45c}.st-poging{--c:#8e8b99}
@@ -331,9 +325,6 @@ button.link.save{justify-self:end;background:var(--accent);color:#fff;font-weigh
 .looks .segment button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px;border-radius:16px;background:var(--field);border:2px solid transparent;color:var(--text);font-size:.85rem}
 .looks .segment button.on{background:var(--glow);border-color:var(--accent);color:var(--text)}
 .looks .segment i{width:30px;height:30px;border-radius:50%;border:1px solid var(--edge)}
-.opt-mode-donker i{background:#14121a}.opt-mode-grijs i{background:#4a4f58}.opt-mode-licht i{background:#fff}
-.opt-accent-paars i{background:#8b5cf6}.opt-accent-blauw i{background:#2f7bff}.opt-accent-oranje i{background:#e8743f}.opt-accent-groen i{background:#20a66a}
-.opt-agenda-vuur i{background:linear-gradient(135deg,#ffe766,#fb8320,#6e0f16)}.opt-agenda-paars i{background:linear-gradient(135deg,#eadcff,#9150ea,#431680)}
 .state{font-size:.75rem;padding:2px 10px;border-radius:999px;background:var(--field);color:var(--muted)}
 .state.ok{background:rgba(70,200,120,.18);color:#4fc985}
 .version{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -544,8 +535,7 @@ body.open .sessie-knop{display:none}
 .keuze span{color:var(--muted)}
 .keuze input:checked+span{color:var(--text)}
 /* ---------- agenda: doorzichtig glas ---------- */
-:root{--h1:#ffe766;--h2:#ffc93c;--h3:#ffa62b;--h4:#fb8320;--h5:#ee5a1c;--h6:#d3341b;--h7:#a91d1d;--h8:#6e0f16}
-:root[data-agenda=paars]{--h1:#eadcff;--h2:#d6bcfa;--h3:#bf98f7;--h4:#a874f3;--h5:#9150ea;--h6:#7a34d3;--h7:#5f22ab;--h8:#431680}
+:root{--h1:#FDBA74;--h2:#FB923C;--h3:#F97316;--h4:#EA580C;--h5:#C2410C;--h6:#9A3412;--h7:#7C2D12;--h8:#451A03}
 #agenda .weeks{padding:7px 7px 2px;background:color-mix(in srgb,var(--glass) 38%,transparent);
   ;;
   border:1px solid var(--edge);box-shadow:none}
@@ -1106,3 +1096,57 @@ section.herstelkaart .kopje{margin:0 0 4px}
 .bento .c-slaap{--c:#a99bff}.bento .c-hart{--c:#ff6b81}.bento .c-hrv{--c:#4fd1c5}.bento .c-train{--c:#f0a04b}.bento .c-score{--c:#3b9dff}
 .fase-lijn svg{display:block;width:100%;height:6px}
 .slaapkop span:only-child{text-align:left}
+
+/* ---------- Solar Dusk: kaarten, knoppen en grafieken ---------- */
+h1,.titel,.grote-tijd,.meter b,.graf-uit b,.bento b{font-weight:700;letter-spacing:-.03em}
+.version b,code{font-family:var(--font-mono)}
+button,.tabs a,.periode a,.htabs label,.set-tabs,.set-tabs button,.logtabs,.logtabs button,.chip,.chip-status,
+.data-knop,.data-knop button,#to-today,a.knop,a.wide.ghost,.sessiekaart .wide,.steps,.segment,.steps button,
+.segment button,.coach-tabs,.coach-tabs button,.signin input,input,select,textarea,input[type=time],.wo-tabs,
+.wo-streep,#wo-view,.kies-knop,.rt-edit,.looks .segment button{border-radius:var(--radius)}
+.kaartje,.card,.group,.sessiekaart,.menu>div,.ex-menu,.rt-kaart,.paneel .kaart,.tabpagina .tegels{
+  border-radius:calc(var(--radius) + 10px)}
+.tabpagina .kaartje,.tabpagina .bento .kaartje{background:var(--card);border:1px solid var(--border);border-top:0}
+.webbalk{border-radius:calc(var(--radius) + 8px);background:var(--card);border:1px solid var(--border)}
+.webbalk a{border-radius:var(--radius)}
+.webbalk a.on{background:var(--primary);color:var(--primary-foreground)}
+.htabs input:checked+label{background:var(--primary);color:var(--primary-foreground)}
+.tegels .kaartje{border-top:0}
+.tegels .kaartje>small:first-child::before,
+.tegels .kaartje.hart>small:first-child::before,
+.tegels .kaartje.hrv>small:first-child::before{background:var(--chart-1)}
+.bento .c-slaap,.bento .c-hart,.bento .c-hrv,.bento .c-train,.bento .c-score{--c:var(--chart-1)}
+.bento svg,.spark{display:block;width:100%;height:84px;margin:8px 0 10px}
+.spark .spark-vlak{fill:var(--chart-1);opacity:.28}
+.spark .spark-lijn{fill:none;stroke:var(--chart-1);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.spark .spark-gem{fill:none;stroke:var(--chart-4);stroke-width:1.3;stroke-dasharray:2.4 2.2;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.bento polyline{stroke:var(--chart-1)}
+.graf .hr-vlak,.graf .vlak,#grafiek .vlak{fill:var(--chart-1);opacity:.22;stroke:none}
+.graf .hrv-vlak{fill:var(--chart-4);opacity:.16;stroke:none}
+.graf .hr-lijn,.graf .hr-lijn.z0,.graf .hr-lijn.z1,.graf .hr-lijn.z2,.graf .hr-lijn.z3,.graf .hr-lijn.z4,
+#grafiek .lijn,#live-graf .hr-lijn{fill:none;stroke:var(--chart-1);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.graf .staaf{fill:var(--chart-1);stroke:none}
+.graf .punt,.graf .hr-punt,#grafiek .nu-punt{fill:var(--chart-1);stroke:var(--card);stroke-width:1.5}
+.graf .hrv-lijn{fill:none;stroke:var(--chart-4);stroke-width:1.7;stroke-dasharray:4 3;stroke-linejoin:round}
+.graf .hr text,#grafiek text.gemiddelde,.hr-kop i,.live-badge,.bpm small,.live-bpm b{fill:var(--chart-1);color:var(--chart-1);stroke:none}
+.graf .hrv text{fill:var(--chart-4);color:var(--chart-4)}
+#grafiek .gemiddelde{stroke:var(--chart-4);stroke-dasharray:3 4}
+.live-badge{background:color-mix(in srgb,var(--chart-1) 16%,transparent)}
+.hr-schakel input:checked{background:var(--chart-2)}
+#agenda .day.today,.day.today{outline:2px solid var(--ring);outline-offset:2px;color:var(--foreground);box-shadow:none}
+[data-fase=basis]{--fc:var(--chart-2)}[data-fase=kracht]{--fc:var(--chart-1)}[data-fase=volume]{--fc:var(--chart-3)}
+[data-fase=piek]{--fc:var(--destructive)}[data-fase=herstel]{--fc:var(--chart-4)}
+.b0{fill:var(--chart-1);background:var(--chart-1)}.b1{fill:var(--chart-2);background:var(--chart-2)}
+.b2{fill:var(--chart-3);background:var(--chart-3)}.b3{fill:var(--chart-5);background:var(--chart-5)}
+.b4{fill:var(--chart-4);background:var(--chart-4)}.b5{fill:var(--secondary);background:var(--secondary)}
+.b6{fill:var(--destructive);background:var(--destructive)}
+.s-AWAKE,.graf-uit i.s-AWAKE,.f-wakker{fill:var(--chart-3);background:var(--chart-3)}
+.s-REM,.graf-uit i.s-REM,.f-rem{fill:var(--chart-2);background:var(--chart-2)}
+.s-LIGHT,.graf-uit i.s-LIGHT,.f-licht{fill:var(--chart-4);background:var(--chart-4)}
+.s-DEEP,.graf-uit i.s-DEEP,.f-diep{fill:var(--chart-1);background:var(--chart-1)}
+.graf .zonelijn.z1{stroke:var(--chart-2)}.graf .zonelijn.z2{stroke:var(--chart-3)}
+.graf .zonelijn.z3{stroke:var(--chart-1)}.graf .zonelijn.z4{stroke:var(--destructive)}
+.zonelegenda .z1{background:var(--chart-2)}.zonelegenda .z2{background:var(--chart-3)}
+.zonelegenda .z3{background:var(--chart-1)}.zonelegenda .z4{background:var(--destructive)}
+.balk .z1{fill:var(--chart-2)}.balk .z2{fill:var(--chart-3)}.balk .z3{fill:var(--chart-1)}.balk .z4{fill:var(--destructive)}
+

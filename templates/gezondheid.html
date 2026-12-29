@@ -3,7 +3,7 @@
 {% block scripts %}<script src="{{ asset('grafiek.js') }}" defer></script>{% endblock %}
 {% macro tegel(label, waarde, kleur, punten, delta=none, onder='') %}
 <div class="kaartje {{ kleur }}"><small>{{ label }}</small>
-  <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">{% if punten %}<polyline points="{{ punten }}"/>{% endif %}</svg>
+  <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">{% if punten %}<path class="spark-vlak" d="{{ punten.vlak }}"/><path class="spark-gem" d="{{ punten.gem }}"/><path class="spark-lijn" d="{{ punten.lijn }}"/>{% endif %}</svg>
   <b>{{ waarde }}</b>
   {% if delta %}<small class="trend {{ 'goed' if delta.goed else 'slecht' }}">{{ '%+d%%' % delta.pct }}</small>{% else %}<small>{{ onder or '–' }}</small>{% endif %}
 </div>{% endmacro %}

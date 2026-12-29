@@ -21,16 +21,34 @@ def _text(x, y, text, anchor="start"):
 
 
 def _hr(samples, start, end, x0, width, top, height, soort="hr", inzet=0):
-    """Hartslaglijn met eigen schaal rechts; een gat van 10 minuten breekt de lijn."""
+    """Hartslaglijn met vlak eronder en eigen schaal rechts; een gat van 10 minuten breekt de lijn."""
     punten = [(t, v) for t, v in samples if start <= t <= end]
     if not punten:
         return []
     low, high = min(v for _, v in punten) - 5, max(v for _, v in punten) + 5
-    d, vorige = "", None
+    onder = top + height
+    stukken, stuk, vorige = [], [], None
     for t, v in punten:
-        d += f'{"M" if vorige is None or t - vorige > 600 else "L"}{x0 + (t - start) / (end - start) * width:.1f},{top + (high - v) / (high - low) * height:.1f}'
+        x = x0 + (t - start) / (end - start) * width
+        y = top + (high - v) / (high - low) * height
+        if vorige is None or t - vorige > 600:
+            if stuk:
+                stukken.append(stuk)
+            stuk = [(x, y)]
+        else:
+            stuk.append((x, y))
         vorige = t
-    return [f'<g class="{soort}"><path class="{soort}-lijn" d="{d}"/>', _text(320, top + 8 + inzet, str(high), "end"),
+    if stuk:
+        stukken.append(stuk)
+    tekens = []
+    for seg in stukken:
+        d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in seg)
+        if len(seg) >= 2:
+            tekens.append(f'<path class="{soort}-vlak" d="{d} L{seg[-1][0]:.1f},{onder:.1f} L{seg[0][0]:.1f},{onder:.1f} Z"/>')
+        tekens.append(f'<path class="{soort}-lijn" d="{d}"/>')
+        if 1 < len(seg) <= 12:
+            tekens += [f'<circle class="{soort}-punt" cx="{x:.1f}" cy="{y:.1f}" r="2.2"/>' for x, y in seg]
+    return [f'<g class="{soort}">{"".join(tekens)}', _text(320, top + 8 + inzet, str(high), "end"),
             _text(320, top + height - inzet, str(low), "end"), "</g>"]
 
 
@@ -154,23 +172,36 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         regels.append({"key": key, "nr": rij["nr"], "naam": rij["naam"], "min": minuten, "gem": gem,
                        "zone": zone(gem, max_hr) if gem else None})
     # Elke lijnverbinding krijgt de kleur van de gemiddelde hartslag tussen de twee metingen.
-    lijnen, vorige = [], None
+    # Eronder een oranje vlak, zoals de kaarten van Solar Dusk.
+    lijnen, vorige, stukken, stuk = [], None, [], []
     for t, v in samples:
         punt = ((t - start) / (end - start) * 276, y(v), t, v)
         if vorige is not None:
             x0, y0, t0, v0 = vorige
             x1, y1, _, v1 = punt
             if t - t0 > 600:
+                if len(stuk) >= 2:
+                    stukken.append(stuk)
+                stuk = [(x1, y1)]
                 lijnen.append(f'<path class="hr-lijn z{zone(v0, max_hr)}" d="M{x0:.1f},{y0:.1f}"/>')
             else:
+                stuk.append((x1, y1))
                 z = zone((v0 + v1) / 2, max_hr)
                 lijnen.append(f'<path class="hr-lijn z{z}" d="M{x0:.1f},{y0:.1f} L{x1:.1f},{y1:.1f}"/>')
+        else:
+            stuk = [(punt[0], punt[1])]
         vorige = punt
+    if len(stuk) >= 2:
+        stukken.append(stuk)
+    vlakken = []
+    for seg in stukken:
+        d = "M" + " L".join(f"{x:.1f},{yy:.1f}" for x, yy in seg)
+        vlakken.append(f'<path class="hr-vlak" d="{d} L{seg[-1][0]:.1f},204 L{seg[0][0]:.1f},204 Z"/>')
     if vorige is not None:
         x, yy, _, vv = vorige
         lijnen.append(f'<path class="hr-lijn z{zone(vv, max_hr)}" d="M{x:.1f},{yy:.1f}"/>')
-    if lijnen:
-        parts.append(f'<g class="hr">{"".join(lijnen)}</g>')
+    if vlakken or lijnen:
+        parts.append(f'<g class="hr">{"".join(vlakken)}{"".join(lijnen)}</g>')
     if samples and (lijn := _hr(hrv, start, end, 0, 276, 8, 196, "hrv")):
         parts += [lijn[0], lijn[-1]]        # zonder eigen schaal: rechts staan de zones al
     uren = f"{_klok(start, tz)} – {_klok(end, tz)}" if not relatief else "Geen tijden ingevuld"
@@ -192,7 +223,7 @@ def staven(label, waarden, eenheid):
     if not vol:
         return {"naam": label, "gem": None, "svg": ""}
     top, w = max(vol), 320 / len(waarden)
-    parts = [f'<rect class="staaf" x="{i * w:.1f}" y="{66 - v / top * 60:.1f}" width="{max(1, w - 1.5):.1f}" height="{v / top * 60:.1f}" rx="1.5"/>'
+    parts = [f'<rect class="staaf" x="{i * w + w * .22:.1f}" y="{66 - v / top * 60:.1f}" width="{max(2, w * .56):.1f}" height="{v / top * 60:.1f}" rx="1.8"/>'
              for i, (_, v) in enumerate(waarden) if v]
     parts += [_text(0, 80, waarden[0][0]), _text(320, 80, waarden[-1][0], "end")]
     return {"naam": label, "gem": f"{sum(vol) / len(vol):.{1 if top < 20 else 0}f} {eenheid}", "svg": _svg(84, label, parts)}

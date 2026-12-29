@@ -415,3 +415,14 @@ wijziging bijwerken.
 Wens eigenaar: overal waar de slaapkaart staat weer een HRV-schakelaar. Dit bestand bij elke wijziging bijwerken.
 - `slaapkaart.html`: schakelaar en HRV-lijn terug; de HRV-regel en rusteloosheid blijven weg.
 - Alleen zichtbaar bij nachten met een HRV-reeks (opgehaald in de laatste 7 dagen).
+
+## Thema Solar Dusk (2026-12-29, branch fitbit_support)
+Wens eigenaar: het hele themasysteem vervangen door Solar Dusk (zoals de ontwerpfoto's), en de grafieken meteen in die stijl.
+Dit bestand bij elke wijziging bijwerken.
+- Cookie `thema` is alleen nog `donker` of `licht` (`MODI` in `app.py`). Grijs, accent (paars/blauw/oranje/groen) en agenda-kleur (vuur/paars) zijn weg. Een oude cookie met `licht` als eerste deel blijft licht, al het andere wordt donker.
+- Instellingen → Uiterlijk → Thema: alleen Donker en Licht. `base.html` zet `data-mode`, geen `data-accent` of `data-agenda`.
+- Tokens staan bovenaan `static/style.css` (licht en donker), dezelfde kleuren als het ontwerp. De app-namen blijven: `--accent` is de primaire oranje knopkleur (shadcn `--primary`), `--field` is het gedempte vlak (shadcn `--muted`), `--muted` blijft de gedempte tekst (`--muted-foreground`), `--accent-vlak` is het teal/zand accentvlak. Radius 0.3rem; kaarten `calc(var(--radius) + 10px)`.
+- Lettertypen lokaal in `static/fonts/` (Oxanium, Merriweather, Fira Code), want de CSP laat geen externe fonts toe. Tekst is Oxanium, code Fira Code.
+- Grafieken: oranje lijn (`--chart-1`) met vlak eronder, staven als losse oranje blokken, gezondheidstegels met lijn + vlak en een gestippelde gemiddelde (`sparkline` geeft nu een dict, geen puntenstring). Hartslagzones blijven als gestippelde hulplijnen en legenda, niet meer als kleur van de lijn zelf. HRV is een gestippelde steenkleurige lijn. Schakelaar aan = `--chart-2`.
+- Agenda-uren blijven een oranje schaal (`--h1`–`--h8`), geen paarse variant meer.
+- Niet op een iPhone getest. Server bijwerken is genoeg voor de website; de native logknop leest `--accent` en wordt dus oranje zonder nieuwe kleurenlogica, wel pas na een geladen pagina.

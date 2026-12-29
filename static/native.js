@@ -88,10 +88,17 @@
       return;
     }
     if (id.startsWith('top:')) {
-      const el = topEls[+id.slice(4)];
+      // opnieuw zoeken: cached nodes raken soms stale na navigatie/DOM-update
+      const balk = document.querySelector('.glasbalk');
+      const els = balk ? [...balk.querySelectorAll('a.glasknop, button.glasknop')] : topEls;
+      const el = els[+id.slice(4)];
       if (!el) return;
-      if (el.tagName === 'BUTTON' && el.form) el.form.requestSubmit ? el.click() : el.click();
-      else el.click();
+      if (el.tagName === 'A' && el.href) {
+        location.href = el.href;
+        return;
+      }
+      // button (verwijderen e.d.): native click + event
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       return;
     }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
@@ -164,8 +171,21 @@
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
-  new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
-    { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
+  new MutationObserver((muts) => {
+    // titel-vast bij scrollen mag ui/topknoppen niet laten herberekenen (voelt sloom)
+    if (muts.every(m => m.type === 'attributes' && m.attributeName === 'class'
+        && (m.target === document.documentElement || m.target === document.body))) {
+      const t = document.documentElement.className + ' ' + document.body.className;
+      if (!muts.some(m => {
+        const old = m.oldValue || '';
+        const neu = m.target.className || '';
+        const strip = s => s.replace(/\btitel-vast\b/g, '').trim();
+        return strip(old) !== strip(neu);
+      })) return;
+    }
+    popup(); ui();
+  }).observe(document.documentElement,
+    { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'], attributeOldValue: true });
 
 
 

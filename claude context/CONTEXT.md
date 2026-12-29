@@ -503,3 +503,9 @@ Op Gemiddeld en Training alleen datum van–tot; chips en tijdsbalk weg. Server 
 - Actieve menubalk-tab gebruikt primaire accentkleur (web `.webbalk a.on` + native `UITabBar.tintColor` = DataStand.kleur).
 - Log Data-knop ook op Instellingen (`settings_page`).
 - Bij omlaag scrollen verschijnt pagina-titel seamless vast bovenaan (`.scroll-titel` + IntersectionObserver); verdwijnt weer omhoog.
+
+## Native topknoppen: sneller + uitlijning scroll-titel (2026-12-29)
+- MutationObserver negeert `titel-vast`-only class-wijzigingen (geen ui-herberekening bij scroll).
+- Top-tikken: verse DOM-query + `location.href` voor links; MouseEvent voor buttons.
+- GlasBalk Spacer `allowsHitTesting(false)` zodat midden van het scherm niet blokkeert.
+- Topbalk-hoogte 48 pt, gelijk aan `.scroll-titel`-band; knoppen uitgelijnd met titel.

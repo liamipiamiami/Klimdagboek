@@ -84,40 +84,40 @@ struct GlasBalk: View {
         ZStack {
             VStack(spacing: 0) {
                 if !balk.top.isEmpty { topbalk }
-                Spacer()
+                Spacer().allowsHitTesting(false)
                 if !balk.knoppen.isEmpty { menubalk }
             }
         }
     }
 
     private var topbalk: some View {
-        HStack(spacing: 10) {
+        // Zelfde band als .scroll-titel (safe-area + 48): knoppen verticaal gecentreerd met de titel
+        HStack(spacing: 12) {
             ForEach(balk.top.filter { $0.icoon == "chevron.left" }) { knop in
-                Button { balk.tik(knop.id) } label: {
-                    Image(systemName: knop.icoon)
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .modifier(GlasVorm(tint: nil))
-                .foregroundStyle(Color.white)
-                .accessibilityLabel(knop.label)
+                topKnop(knop)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 0).allowsHitTesting(false)
             ForEach(balk.top.filter { $0.icoon != "chevron.left" }) { knop in
-                Button { balk.tik(knop.id) } label: {
-                    Image(systemName: knop.icoon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .modifier(GlasVorm(tint: knop.gevaar ? Color.red : nil))
-                .foregroundStyle(knop.gevaar ? Color.red : Color.white)
-                .accessibilityLabel(knop.label)
+                topKnop(knop)
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, Maat.knopTop)
+        .frame(height: 48)
+    }
+
+    private func topKnop(_ knop: NativeTopKnop) -> some View {
+        Button {
+            balk.tik(knop.id)
+        } label: {
+            Image(systemName: knop.icoon)
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(GlasVorm(tint: knop.gevaar ? Color.red : nil))
+        .foregroundStyle(knop.gevaar ? Color.red : Color.white)
+        .accessibilityLabel(knop.label)
     }
 
     // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen

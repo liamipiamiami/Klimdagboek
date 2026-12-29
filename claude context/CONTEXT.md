@@ -450,3 +450,9 @@ Wens eigenaar: light mode wordt [Elegant Luxury](https://21st.dev/@serafimcloud/
 - Dark mode blijft Solar Dusk-oranje.
 - Vaste datakleuren in `style.css` (slaapfasen, sessiehartslag zones, agenda h1–h8, HRV) ongewijzigd.
 - Server bijwerken is genoeg. Niet op een iPhone getest.
+
+## Dark mode ook Elegant Luxury (2026-12-29, branch fitbit_support)
+Wens eigenaar: donkere thema ook Elegant Luxury (zelfde 21st-link).
+- `static/thema.css` `:root` (dark): primary #b91c1c, secondary #92400e, field/muted #1f1c1a, chart in rood/amber; radius 0.375rem.
+- Light was al Elegant Luxury. Slaap/sessie/agenda-datakleuren in style.css ongewijzigd.
+- Server bijwerken is genoeg.

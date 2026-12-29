@@ -60,6 +60,11 @@ def _hr(samples, start, end, x0, width, top, height, soort="hr", inzet=0):
     tekens = []
     for seg in stukken:
         d = kromme(seg)
+        if len(seg) >= 2:
+            # Vervagend vlak onder de lijn, zoals bij het sessieverloop
+            tekens.append(
+                f'<path class="{soort}-vlak" d="{d} L{seg[-1][0]:.1f},{onder:.1f} L{seg[0][0]:.1f},{onder:.1f} Z"/>'
+            )
         tekens.append(f'<path class="{soort}-lijn" d="{d}"/>')
     return [f'<g class="{soort}">{"".join(tekens)}', _text(320, top + 8 + inzet, str(high), "end"),
             _text(320, top + height - inzet, str(low), "end"), "</g>"]

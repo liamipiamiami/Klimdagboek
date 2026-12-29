@@ -1024,7 +1024,7 @@ body:has(.webbalk) .titel{margin:0;padding:8px 64px 8px 4px}
 .kaartlink{display:block;color:inherit;text-decoration:none}.kaartlink .graf[data-graf]{touch-action:auto;cursor:pointer}
 .fasesleutel{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:.82rem;color:var(--muted)}.fasesleutel span{display:flex;align-items:center;gap:6px}
 .fasesleutel i,.fase-bewerk i{width:9px;height:9px;border-radius:3px;flex:none}
-.graf .hrv-lijn{fill:none;stroke:#4fd1c5;stroke-width:1.8;stroke-linejoin:round}.graf .hr text{fill:#ff6b81}.graf .hrv text{fill:#4fd1c5}.zonder-hrv .graf .hrv{display:none}
+.graf .hrv-lijn{fill:none;stroke:#4fd1c5;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.graf .hr text{fill:#ff6b81}.graf .hrv text{fill:#4fd1c5}.zonder-hrv .graf .hrv{display:none}
 .ververs{background:none;border:0;padding:4px 0;min-height:0;width:auto;color:var(--muted);text-decoration:underline;font-size:.9rem}
 .balk{display:block;width:100%;height:6px;background:var(--field);border-radius:3px;margin:2px 0 8px}
 .balk .z1{fill:#2f7bff}.balk .z2{fill:#20a66a}.balk .z3{fill:#e6c229}.balk .z4{fill:#e34b4b}

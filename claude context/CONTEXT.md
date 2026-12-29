@@ -456,3 +456,10 @@ Wens eigenaar: donkere thema ook Elegant Luxury (zelfde 21st-link).
 - `static/thema.css` `:root` (dark): primary #b91c1c, secondary #92400e, field/muted #1f1c1a, chart in rood/amber; radius 0.375rem.
 - Light was al Elegant Luxury. Slaap/sessie/agenda-datakleuren in style.css ongewijzigd.
 - Server bijwerken is genoeg.
+
+## Slaap HR/HRV in sessiestijl (2026-12-29, branch fitbit_support)
+Wens eigenaar: dezelfde grafiekstijl als het sessieverloop op de slaap-HR- en HRV-lijnen.
+- `grafieken._hr`: onder elke vloeiende lijn een vervagend vlak (`hr-vlak` / `hrv-vlak`, zelfde gradients als sessie: `#oud-hr` / `#oud-hrv`).
+- Geldt voor slaap (hypnogram) én de HRV-lijn op de sessiegrafiek (die `_hr` deelt).
+- `style.css`: HRV-lijn stroke 2.4 + round caps, gelijk aan de sessie-hartslaglijn.
+- Server bijwerken is genoeg.

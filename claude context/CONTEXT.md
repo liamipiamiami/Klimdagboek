@@ -463,3 +463,10 @@ Wens eigenaar: dezelfde grafiekstijl als het sessieverloop op de slaap-HR- en HR
 - Geldt voor slaap (hypnogram) én de HRV-lijn op de sessiegrafiek (die `_hr` deelt).
 - `style.css`: HRV-lijn stroke 2.4 + round caps, gelijk aan de sessie-hartslaglijn.
 - Server bijwerken is genoeg.
+
+## Twee scrub-punten HR + HRV, geen gloed (2026-12-29, branch fitbit_support)
+Wens eigenaar: bij hartslag én HRV aan twee puntjes op de grafiek; gloed van de puntjes weg (ook sessieverloop).
+- `grafiek.js`: apart `.punt` (HR, roze) en `.punt-hrv` (teal); geen `punt-gloed` meer.
+- `grafieken.py`: `schaal_hrv` in data voor slaap en sessie; sessie krijgt ook `hrv` in `data-graf`.
+- `style.css`: punten zonder drop-shadow/blur; HRV-punt teal.
+- Server bijwerken is genoeg.

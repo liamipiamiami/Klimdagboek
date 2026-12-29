@@ -931,7 +931,7 @@ body:has([data-dag]) .data-knop{display:none}
 .graf-uit b{font-size:2rem;line-height:1.2}.graf-uit span{display:flex;align-items:center;gap:6px;min-height:1.4em;font-weight:600}
 .graf-uit i{width:10px;height:10px;border-radius:50%}.graf-uit i[hidden]{display:none}.graf-uit em{font-style:normal}.graf-uit small{color:var(--muted);min-height:1.4em}
 .graf-uit i.s-AWAKE{background:#ff8a65}.graf-uit i.s-REM{background:#5ac8fa}.graf-uit i.s-LIGHT{background:#2f7bff}.graf-uit i.s-DEEP{background:#5e5ce6}
-.graf .punt{fill:#ff6b81;stroke:var(--text);stroke-width:1.5}
+.graf .punt{fill:#ff6b81;stroke:#fff;stroke-width:2}
 /* niet zoomen, niet selecteren of kopiëren; invoervelden blijven bruikbaar */
 html{touch-action:pan-x pan-y}
 body,.bubble{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1105,6 +1105,6 @@ svg.defs{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 .graf .hr-lijn{stroke-width:2.4}
 
 /* Interactieve gloed bij vinger op grafiek */
-.graf .punt{fill:#fff;stroke:#ff6b81;stroke-width:2;filter:drop-shadow(0 0 4px #ff6b81)}
-.graf .punt-gloed{fill:#ff6b81;opacity:.28;filter:blur(6px)}
-.graf .cursor{stroke:color-mix(in srgb,#ff6b81 50%,transparent);stroke-width:1.5;stroke-dasharray:2 3;opacity:.7}
+.graf .punt{fill:#ff6b81;stroke:#fff;stroke-width:2}
+.graf .punt-hrv{fill:#4fd1c5;stroke:#fff;stroke-width:2}
+.graf .cursor{stroke:color-mix(in srgb,var(--muted) 70%,transparent);stroke-width:1;stroke-dasharray:2 3;opacity:.8}

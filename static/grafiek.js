@@ -28,9 +28,9 @@
     if (svg.closest('a')) return;   // compacte kaart: tikken opent de pagina
     const g = JSON.parse(svg.dataset.graf);
     const lijn = maak('line', { class: 'cursor', y1: 0, y2: g.h });
-    const gloed = maak('circle', { class: 'punt-gloed', r: 18 });
-    const punt = maak('circle', { class: 'punt', r: 5.5 });
-    svg.append(lijn, gloed, punt);
+    const punt = maak('circle', { class: 'punt', r: 5 });
+    const puntHrv = maak('circle', { class: 'punt punt-hrv', r: 5 });
+    svg.append(lijn, punt, puntHrv);
     const uit = document.createElement('div');
     uit.className = 'graf-uit';
     uit.innerHTML = '<b></b><span><i></i><em></em></span><small></small>';
@@ -55,7 +55,7 @@
     const los = () => {
       vast = false;
       vorig = null;
-      lijn.style.display = punt.style.display = gloed.style.display = 'none';
+      lijn.style.display = punt.style.display = puntHrv.style.display = 'none';
       balken.forEach(r => r.classList.remove('uit'));
       const [waarde, naam, tijd] = g.kop;
       const verborgen = g.schaal && g.kop[1] === 'Gemiddeld' && svg.closest('.zonder-hr');
@@ -72,20 +72,24 @@
       if (vorig !== null && vorig !== nr) window.kdHaptic?.('keuze');
       vorig = nr;
       const bpm = g.schaal && !svg.closest('.zonder-hr') ? meting(g.hr, t) : null;
-      const toonPunt = bpm !== null;
-      punt.style.display = gloed.style.display = toonPunt ? '' : 'none';
-      if (toonPunt) {
-        const [boven, hoogte, laag, hoog] = g.schaal;
-        const cy = boven + (hoog - bpm) / (hoog - laag) * hoogte;
+      punt.style.display = bpm !== null ? '' : 'none';
+      if (bpm !== null) {
+        const [top, hoogte, laag, hoog] = g.schaal;
+        const cy = top + (hoog - bpm) / (hoog - laag) * hoogte;
         punt.setAttribute('cx', x); punt.setAttribute('cy', cy);
-        gloed.setAttribute('cx', x); gloed.setAttribute('cy', cy);
+      }
+      const ms = g.hrv?.length && g.schaal_hrv && !svg.closest('.zonder-hrv') ? meting(g.hrv, t) : null;
+      puntHrv.style.display = ms !== null ? '' : 'none';
+      if (ms !== null) {
+        const [top, hoogte, laag, hoog] = g.schaal_hrv;
+        const cy = top + (hoog - ms) / (hoog - laag) * hoogte;
+        puntHrv.setAttribute('cx', x); puntHrv.setAttribute('cy', cy);
       }
       const hart = bpm === null ? '' : `${Math.round(bpm)} bpm`, fase = deel?.[2] || '';
       const tijd = g.relatief ? `na ${Math.round((t - g.van) / 60)} min` : klok(t);
       toon(hart || fase || '–', hart ? fase : '', tijd, deel?.[3]);
-      if (boven && !svg.closest('.zonder-hrv')) {
-        const ms = meting(g.hrv, t);
-        boven.textContent = `HRV ${ms === null ? '–' : Math.round(ms) + ' ms'}`;
+      if (boven) {
+        boven.textContent = svg.closest('.zonder-hrv') ? '' : `HRV ${ms === null ? '–' : Math.round(ms) + ' ms'}`;
       }
     };
 

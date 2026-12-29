@@ -111,7 +111,9 @@ def hypnogram(stages, samples, tz, hrv=()):
     parts += [_text(44, 200, _klok(start, tz)), _text(292, 200, _klok(end, tz), "end")]
     punten = _data_hr(samples, start, end)
     geslapen = sum(b - a for a, b, s in stages if s in FASEN and s != "AWAKE")
-    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": punten, "hrv": _data_hr(hrv, start, end), "schaal": _schaal(punten, 8, 166),
+    hrv_punten = _data_hr(hrv, start, end)
+    data = {"van": start, "tot": end, "x": 44, "w": 248, "h": 186, "hr": punten, "hrv": hrv_punten,
+            "schaal": _schaal(punten, 8, 166), "schaal_hrv": _schaal(hrv_punten, 8, 166) if hrv_punten else None,
             "kop": [_duur(geslapen), "Geslapen", f"{_klok(start, tz)} – {_klok(end, tz)}"],
             "delen": [[a, b, FASEN[s][1], "s-" + s] for a, b, s in stages if s in FASEN]}
     return _svg(206, "Slaapfasen en hartslag", parts, data)
@@ -232,7 +234,9 @@ def sessie(tijdlijn, samples, blokken, namen, max_hr, tz, begin=None, eind=None,
         parts += [_text(0, top + 38, _klok(start, tz)), _text(276, top + 38, _klok(end, tz), "end")]
     per = [sum(zone(v, max_hr) == z for v in waarden) for z in range(6)]
     zones = [{"z": z, "pct": round(100 * n / len(samples))} for z, n in enumerate(per) if n] if samples else []
-    data = {"van": start, "tot": end, "x": 0, "w": 276, "h": top + 22, "hr": samples, "schaal": schaal,
+    hrv_punten = _data_hr(hrv, start, end) if hrv else []
+    data = {"van": start, "tot": end, "x": 0, "w": 276, "h": top + 22, "hr": samples, "hrv": hrv_punten,
+            "schaal": schaal, "schaal_hrv": _schaal(hrv_punten, 8, 196) if hrv_punten else None,
             "relatief": relatief, "kop": [_duur(end - start), "", ""], "delen": delen}
     geschat = any(not gemeten for *_, gemeten in fasen)
     return {"svg": _svg(top + (46 if not relatief else 26), "Fasen, hartslag en zones", parts, data),

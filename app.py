@@ -1178,18 +1178,11 @@ def fases_page():
             phase = request.form.get("fase") if action == "nieuw" else None
             if not first or not last or last < first or (last - first).days > 7 * fases.MAX_WEKEN \
                     or (action == "nieuw" and phase not in fases.FASEN):
-                return redirect(url_for("fases_page", fout=1))
+                return redirect(url_for("settings_page", tab="fases", fout=1))
             fases.dagen_zetten(db(), uid(), first, last, phase)  # precies de gekozen dagen
         db().commit()
-        return redirect(url_for("fases_page", ok=1))
-    # opeenvolgende dagen met dezelfde fase tonen als één periode
-    known = db().execute("SELECT dag, fase FROM dagfases WHERE gebruiker=?", (uid(),)).fetchall()
-    periods = fases.perioden({r["dag"]: r["fase"] for r in known if r["fase"] in fases.FASEN})
-    for p in periods:
-        p["label"] = f"{p['start'].day} {MAANDEN[p['start'].month - 1][:3]} – {p['eind'].day} {MAANDEN[p['eind'].month - 1][:3]} {p['eind'].year}"
-        p["nu"] = p["start"] <= today <= p["eind"]
-    return render_template("fases.html", periodes=periods, vandaag=today, einde=today + timedelta(days=27), ok=request.args.get("ok"),
-                           fout=request.args.get("fout"))
+        return redirect(url_for("settings_page", tab="fases", ok=1))
+    return redirect(url_for("settings_page", tab="fases"))
 
 
 @app.get("/maanden")
@@ -1600,8 +1593,7 @@ def boardsesh_stop():
 
 @app.get("/account")
 def account_page():
-    return render_template("account.html", melding=session.pop("melding", None),
-                           boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")))
+    return redirect(url_for("settings_page", tab="account"))
 
 
 @app.get("/instellingen")
@@ -1627,6 +1619,12 @@ def settings_page():
             update_status = status_file.read().strip()[:500]
     except OSError:
         update_status = "Nog geen website-update aangevraagd."
+    today = datetime.now(TZ).date()
+    known = db().execute("SELECT dag, fase FROM dagfases WHERE gebruiker=?", (uid(),)).fetchall()
+    periods = fases.perioden({r["dag"]: r["fase"] for r in known if r["fase"] in fases.FASEN})
+    for p in periods:
+        p["label"] = f"{p['start'].day} {MAANDEN[p['start'].month - 1][:3]} – {p['eind'].day} {MAANDEN[p['eind'].month - 1][:3]} {p['eind'].year}"
+        p["nu"] = p["start"] <= today <= p["eind"]
     return render_template(
         "instellingen.html", training=training, oef=oefening_beheer() if g.user["beheerder"] else None, current_version=current_version, current_branch=current_branch, update_status=update_status,
         ai_providers=ai.status(settings), available_providers=ai.available(settings),
@@ -1636,6 +1634,9 @@ def settings_page():
                            if isinstance(settings.get("prompts"), dict) else default)
                     for kind, default in ai.PROMPTS.items()},
         default_provider=ai.choose_provider(settings), fasen_eigen=fases.eigen(db(), uid()),
+        boardsesh_on=bool(boardsesh.load(DB_PATH, uid()).get("refresh")),
+        periodes=periods, fases_vandaag=today, fases_einde=today + timedelta(days=27),
+        fases_ok=request.args.get("ok"), fases_fout=request.args.get("fout"),
         melding=session.pop("melding", None))
 
 
@@ -2100,7 +2101,7 @@ def set_avatar():
     if request.form.get("wissen"):
         if os.path.exists(avatar_path()):
             os.remove(avatar_path())
-        return redirect(url_for("account_page"))
+        return redirect(url_for("settings_page", tab="account"))
     upload = request.files.get("foto")
     try:
         image = Image.open(upload.stream, formats=["JPEG", "PNG", "WEBP", "MPO"])
@@ -2108,10 +2109,10 @@ def set_avatar():
         image = ImageOps.fit(ImageOps.exif_transpose(image).convert("RGB"), (512, 512), Image.LANCZOS)
     except Exception:
         session["melding"] = "Die foto kon ik niet lezen. Kies een JPG of PNG."
-        return redirect(url_for("account_page"))
+        return redirect(url_for("settings_page", tab="account"))
     os.makedirs(os.path.dirname(avatar_path()), mode=0o700, exist_ok=True)
     image.save(avatar_path(), "JPEG", quality=92)
-    return redirect(url_for("account_page"))
+    return redirect(url_for("settings_page", tab="account"))
 
 
 @app.post("/instellingen/wachtwoord")
@@ -2127,4 +2128,4 @@ def set_password():
         db().commit()
         session["v"] = fingerprint(hashed)
         session["melding"] = "Wachtwoord aangepast."
-    return redirect(url_for("account_page"))
+    return redirect(url_for("settings_page", tab="account"))

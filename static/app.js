@@ -67,17 +67,23 @@ document.querySelectorAll('.fase-rij select').forEach(sel => sel.addEventListene
 // instellingen in tabbladen
 const panes = document.querySelectorAll('[data-pane]');
 if ($('#set-tabs')) {
-  const tabs = $('#set-tabs').querySelectorAll('button');
+  const tabs = $('#set-tabs').querySelectorAll('button[data-tab]');
   const open = name => {
-    if (![...tabs].some(t => t.dataset.tab === name)) name = 'uiterlijk';
+    if (![...tabs].some(t => t.dataset.tab === name)) name = 'account';
     tabs.forEach(t => t.classList.toggle('on', t.dataset.tab === name));
     panes.forEach(p => { p.hidden = p.dataset.pane !== name; });
     try { sessionStorage.setItem('kd-tab', name); } catch {}
+    // URL bijwerken zonder herladen (continuïteit)
+    try {
+      const u = new URL(location.href);
+      if (name === 'account') u.searchParams.delete('tab'); else u.searchParams.set('tab', name);
+      history.replaceState(null, '', u.pathname + u.search);
+    } catch {}
   };
   tabs.forEach(t => t.addEventListener('click', () => open(t.dataset.tab)));
-  let last = '';
+  let last = null;
   try { last = sessionStorage.getItem('kd-tab'); } catch {}
-  open(new URLSearchParams(location.search).get('tab') || last);
+  open(new URLSearchParams(location.search).get('tab') || last || 'account');
 }
 
 if (agenda) {

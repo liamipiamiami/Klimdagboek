@@ -478,3 +478,12 @@ Wensen eigenaar: Account-knop in de menubalk → instellingen; op instellingen o
 - Scroll: `native.js` zet `balk-compact` en stuurt `{kind:'scroll',compact}` naar de app; browser-webbalk krimpt mee.
 - iOS: `WebView` handelt scroll af; `NativeBalk.compact`; `SysteemBalk` verbergt labels bij compact + `person.crop.circle`-iconen; `GlasBalk` schaalt de balk (0.92) met animatie.
 - Nieuwe IPA nodig voor native gedrag; website-deel werkt na server-update.
+
+## Instellingen: één pagina met Account/Fases (2026-12-29, branch fitbit_support)
+Wens eigenaar: Account eerste tab; alles op dezelfde pagina (geen aparte account/fases-pagina's); continuïteit bij tab-wissels.
+- Tabs op `/instellingen`: **Account** (eerste, standaard), Uiterlijk, AI-coach, Fases, Website — alleen `button[data-tab]`, inhoud via panelen.
+- `account_pane.html` / `fases_pane.html` opgenomen in instellingen; `/account` en GET `/fases` redirecten naar `?tab=…`.
+- POST fases blijft op `/fases` maar redirect terug naar instellingen tab fases.
+- `app.js`: tab-wissel zonder herladen, `history.replaceState` voor `?tab=`; default `account`.
+- Profielmenu: alleen Instellingen + AI-coach (geen aparte Account/Fases-links).
+- Avatar/wachtwoord-redirects naar `settings_page(tab=account)`.

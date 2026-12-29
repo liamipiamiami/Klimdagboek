@@ -9,18 +9,22 @@
   {% if melding %}<p class="melding">{{ melding }}</p>{% endif %}
 
   <nav class="set-tabs" id="set-tabs" aria-label="Onderdelen">
-    <button type="button" data-tab="uiterlijk" class="on">Uiterlijk</button>
-    <a href="{{ url_for('account_page') }}" class="set-link">Account</a>
+    <button type="button" data-tab="account" class="on">Account</button>
+    <button type="button" data-tab="uiterlijk">Uiterlijk</button>
     {% if g.user.beheerder %}
     <button type="button" data-tab="ai">AI-coach</button>
     {% endif %}
-    <a href="{{ url_for('fases_page') }}" class="set-link">Fases</a>
+    <button type="button" data-tab="fases">Fases</button>
     {% if g.user.beheerder %}
     <button type="button" data-tab="website">Website</button>
     {% endif %}
   </nav>
 
-  <section data-pane="uiterlijk">
+  <section data-pane="account">
+  {% include "account_pane.html" %}
+  </section>
+
+  <section data-pane="uiterlijk" hidden>
   {% set th = theme() %}
   <h3 class="label">Thema</h3>
   <form class="group looks" method="post" action="{{ url_for('set_theme') }}">
@@ -145,6 +149,10 @@
 
   </section>
 
+  <section data-pane="fases" hidden>
+  {% include "fases_pane.html" %}
+  </section>
+
   <section data-pane="website" hidden>
   <h3 class="label">Website bijwerken</h3>
   <form class="group update" method="post" action="{{ url_for('update_website') }}">
@@ -222,4 +230,4 @@
   {% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ asset('routines.js') }}" defer></script><script src="{{ asset('routines-instellingen.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ asset('band.js') }}" defer></script><script src="{{ asset('routines.js') }}" defer></script><script src="{{ asset('routines-instellingen.js') }}" defer></script>{% endblock %}

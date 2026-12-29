@@ -22,7 +22,14 @@ final class NativeBalk: ObservableObject {
     @Published var knoppen: [NativeKnop] = []
     @Published var popup: NativePopup?
     @Published var balkAan = false
+    @Published var compact = false
     var tik: (String) -> Void = { _ in }
+
+    func zetCompact(_ aan: Bool) {
+        DispatchQueue.main.async {
+            if self.compact != aan { self.compact = aan }
+        }
+    }
 
     func zetPopup(_ d: [String: Any]?) {
         var nieuw: NativePopup?
@@ -65,7 +72,7 @@ struct GlasBalk: View {
 
     // de echte systeem-tabbalk: op iOS 26 geeft die zelf het Liquid Glass, de donkere markering en de lens bij vegen
     private var menubalk: some View {
-        SysteemBalk(knoppen: balk.knoppen, tik: balk.tik)
+        SysteemBalk(knoppen: balk.knoppen, compact: balk.compact, tik: balk.tik)
             .frame(height: Maat.balkHoogte)
             .padding(.bottom, Maat.balkOnder)
     }

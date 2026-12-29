@@ -3,4 +3,5 @@
   <a href="{{ url_for('today_page') }}" {% if tab == 'vandaag' %}class="on" aria-current="page"{% endif %}>Vandaag</a>
   <a href="{{ url_for('index', dicht=1) }}" {% if tab == 'agenda' %}class="on" aria-current="page"{% endif %}>Agenda</a>
   <a href="{{ url_for('health_page') }}" {% if tab == 'gezondheid' %}class="on" aria-current="page"{% endif %}>Gezondheid</a>
+  <a href="{{ url_for('settings_page') }}" {% if tab == 'account' %}class="on" aria-current="page"{% endif %}>Account</a>
 </nav>

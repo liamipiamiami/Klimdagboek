@@ -4,6 +4,7 @@ import UIKit
 /// Menubalk onderaan als echte UITabBar, met een tik bij het aanraken en bij elke knop waar je overheen veegt.
 struct SysteemBalk: UIViewRepresentable {
     let knoppen: [NativeKnop]
+    let compact: Bool
     let tik: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -29,8 +30,10 @@ struct SysteemBalk: UIViewRepresentable {
     func updateUIView(_ balk: UITabBar, context: Context) {
         context.coordinator.tik = tik
         // SwiftUI komt hier ook bij elke tik van de sessieklok: zonder wijziging niets opnieuw zetten
-        guard context.coordinator.knoppen != knoppen else { return }
+        let zelfde = context.coordinator.knoppen == knoppen && context.coordinator.compact == compact
         context.coordinator.knoppen = knoppen
+        context.coordinator.compact = compact
+        guard !zelfde else { return }
 
         if balk.items?.map({ $0.accessibilityIdentifier ?? "" }) != knoppen.map(\.id) {
             let items = knoppen.enumerated().map { i, knop -> UITabBarItem in
@@ -43,7 +46,7 @@ struct SysteemBalk: UIViewRepresentable {
         }
         for (item, knop) in zip(balk.items ?? [], knoppen) {
             let (gewoon, gekozen) = Self.iconen(knop.icoon)
-            item.title = knop.label
+            item.title = compact ? nil : knop.label
             item.image = UIImage(systemName: gewoon)
             item.selectedImage = UIImage(systemName: gekozen) ?? UIImage(systemName: gewoon)
             item.isEnabled = !knop.uitgeschakeld
@@ -56,12 +59,14 @@ struct SysteemBalk: UIViewRepresentable {
         switch naam {
         case "stopwatch": return ("stopwatch", "stopwatch.fill")
         case "heart": return ("heart", "heart.fill")
+        case "person.crop.circle": return ("person.crop.circle", "person.crop.circle.fill")
         default: return (naam, naam)
         }
     }
 
     final class Coordinator: NSObject, UITabBarDelegate, UIGestureRecognizerDelegate {
         var knoppen: [NativeKnop] = []
+        var compact = false
         var tik: (String) -> Void = { _ in }
         private var onder: Int?
         /// Het aangetikte tabblad, zolang de nieuwe pagina nog laadt.
@@ -89,7 +94,7 @@ struct SysteemBalk: UIViewRepresentable {
             let id = knoppen[item.tag].id
             opgeven?.cancel()
             // een actie (Pauze, Volgende) is geen tabblad: de markering gaat er snel weer af
-            let tabblad = ["vandaag", "agenda", "gezondheid"].contains(id)
+            let tabblad = ["vandaag", "agenda", "gezondheid", "account"].contains(id)
             gewenst = tabblad ? id : nil
             let werk = DispatchWorkItem { [weak self, weak tabBar] in
                 self?.gewenst = nil

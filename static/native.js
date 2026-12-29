@@ -76,6 +76,7 @@
       if (vandaag && !open()) vandaag.click(); else location.href = agendaUrl();
     },
     gezondheid: () => { location.href = '/gezondheid'; },
+    account: () => { location.href = '/instellingen'; },
     coach: () => { const url = document.querySelector('.data-knop')?.dataset.coach; if (url) location.href = url; },
   };
   let popupEls = [];
@@ -127,6 +128,7 @@
       { id: 'vandaag', icoon: 'stopwatch', label: 'Vandaag', actief: location.pathname === '/vandaag' },
       { id: 'agenda', icoon: 'calendar', label: 'Agenda', actief: agenda },
       { id: 'gezondheid', icoon: 'heart', label: 'Gezondheid', actief: location.pathname.startsWith('/gezondheid') },
+      { id: 'account', icoon: 'person.crop.circle', label: 'Account', actief: location.pathname.startsWith('/instellingen') || location.pathname.startsWith('/account') || location.pathname.startsWith('/fases') },
     ];
     document.documentElement.classList.toggle('native-workout', !!live);
     const breed = document.documentElement.classList.contains('log-breed');
@@ -145,6 +147,24 @@
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
   new MutationObserver(() => { popup(); ui(); }).observe(document.documentElement,
     { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
+
+
+  // Revolut-stijl: omlaag scrollen → compacte menubalk (zonder tekst); omhoog → labels terug
+  let compact = false, scrollY = window.scrollY;
+  const stuurScroll = () => {
+    const y = window.scrollY;
+    const dy = y - scrollY;
+    scrollY = y;
+    let nieuw = compact;
+    if (y < 24) nieuw = false;
+    else if (dy > 8 && y > 48) nieuw = true;
+    else if (dy < -8) nieuw = false;
+    if (nieuw === compact) return;
+    compact = nieuw;
+    document.documentElement.classList.toggle('balk-compact', compact);
+    if (bridge) bridge.postMessage({ kind: 'scroll', compact });
+  };
+  window.addEventListener('scroll', stuurScroll, { passive: true });
 
   const alles = () => { sessie(); ui(); popup(); };
   // localStorage wordt door de workout- en sessiecode op dezelfde pagina bijgewerkt;

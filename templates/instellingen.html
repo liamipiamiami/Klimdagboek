@@ -10,9 +10,12 @@
 
   <nav class="set-tabs" id="set-tabs" aria-label="Onderdelen">
     <button type="button" data-tab="uiterlijk" class="on">Uiterlijk</button>
+    <a href="{{ url_for('account_page') }}" class="set-link">Account</a>
     {% if g.user.beheerder %}
-    <button type="button" data-tab="ai">AI</button>
-    <button type="button" data-tab="onderzoek">Onderzoek</button>
+    <button type="button" data-tab="ai">AI-coach</button>
+    {% endif %}
+    <a href="{{ url_for('fases_page') }}" class="set-link">Fases</a>
+    {% if g.user.beheerder %}
     <button type="button" data-tab="website">Website</button>
     {% endif %}
   </nav>
@@ -104,9 +107,6 @@
     <button class="wide">AI-instellingen opslaan</button>
   </form>
 
-  </section>
-
-  <section data-pane="onderzoek" hidden>
   <h3 class="label">Eigen onderzoeken</h3>
   <details class="group fold study-manager" {% if not research_studies %}open{% endif %}>
     <summary>Beheer onderzoeken <span>{{ research_studies|length }}</span></summary>

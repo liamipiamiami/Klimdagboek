@@ -470,3 +470,11 @@ Wens eigenaar: bij hartslag én HRV aan twee puntjes op de grafiek; gloed van de
 - `grafieken.py`: `schaal_hrv` in data voor slaap en sessie; sessie krijgt ook `hrv` in `data-graf`.
 - `style.css`: punten zonder drop-shadow/blur; HRV-punt teal.
 - Server bijwerken is genoeg.
+
+## Account in menubalk, AI+Onderzoek samen, compacte balk (2026-12-29, branch fitbit_support)
+Wensen eigenaar: Account-knop in de menubalk → instellingen; op instellingen ook Account, AI-coach en Fases; AI en Onderzoek samengevoegd; bij omlaag scrollen menubalk kleiner zonder tekst (Revolut), omhoog weer groot — native Liquid Glass (IPA).
+- Menubalk (web `nav.html` + `native.js`): vierde knop Account → `/instellingen`; actief op instellingen/account/fases.
+- Instellingen-tabs: Uiterlijk, Account (link), AI-coach (beheerder, inclusief onderzoek), Fases (link), Website (beheerder). AI- en Onderzoek-panelen zijn één paneel.
+- Scroll: `native.js` zet `balk-compact` en stuurt `{kind:'scroll',compact}` naar de app; browser-webbalk krimpt mee.
+- iOS: `WebView` handelt scroll af; `NativeBalk.compact`; `SysteemBalk` verbergt labels bij compact + `person.crop.circle`-iconen; `GlasBalk` schaalt de balk (0.92) met animatie.
+- Nieuwe IPA nodig voor native gedrag; website-deel werkt na server-update.

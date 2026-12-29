@@ -100,6 +100,10 @@ struct WebView: UIViewRepresentable {
                 DataStand.shared.klaar(ok: body["ok"] as? Bool ?? false, tekst: body["melding"] as? String ?? "")
                 return
             }
+            if body["kind"] as? String == "scroll" {
+                NativeBalk.shared.zetCompact(body["compact"] as? Bool ?? false)
+                return
+            }
             if body["kind"] as? String == "ui" {
                 DataStand.shared.aan = body["data"] as? Bool ?? false
                 DataStand.shared.breed = body["breed"] as? Bool ?? false

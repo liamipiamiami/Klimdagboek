@@ -434,3 +434,12 @@ Wensen eigenaar: Uiterlijk repareren; slaap, agenda en sessieverloop weer in de 
 - Sessieverloop: stippeltjes alleen achter de hartslag, vloeiende lijn (`kromme` in `grafieken.py`) in de zonekleur, roze vlak eronder. De zonehulplijnen liggen boven het vlak. De slaapgrafiek houdt een lijn zonder vlak, anders verdwijnen de fasen.
 - `/sessie/<id>`: geen vaste kop met duur én gemiddelde bpm meer. `grafiek.js` zet erboven alleen de duur; tijdens slepen komt daar bpm of fasenaam, met de klok eronder, net als op de slaappagina. De compacte kaart op Vandaag blijft een link en is niet te slepen.
 - `test_gezondheid.test_pages` faalde al eerder (oude tekst "Score <strong>"). Niet op een iPhone getest.
+
+## Agenda-gloed, schone logboekknoppen, grafiekkaarten en Revolut-achtige scrub (2026-12-29, branch fitbit_support)
+Wensen eigenaar: duidelijke gloed bij de agenda; logboekknoppen cleaner (geen scherpe randen); grafiek van de kaart onder de tekst; dezelfde gloed bij HRV- en hartslaggrafieken van slaap; bij vinger op de grafiek een deel lichter met gloed (zoals Revolut), niet alleen een punt. Dit bestand bij elke wijziging bijwerken.
+- Agenda: in `thema.css` extra duidelijke gekleurde gloed op de dagen (sterker op vandaag en gekleurde/fase-dagen).
+- Logboek: `.logtabs button` krijgt `border-radius:999px` en een zachte schaduw op de actieve knop, zodat de randen bij de rest van de vibe passen.
+- Gezondheidskaarten (bento): grafiek staat nu onder de tekst (flex-column, geen absolute rechts). Gloed via `drop-shadow` op de lijn van `.c-hart` en `.c-hrv`.
+- Slaap-HR en HRV-lijnen in `.graf` krijgen een permanente zachte gloed.
+- Interactie in `grafiek.js`: naast het punt een grotere gloedcirkel (`.punt-gloed`) met blur; de verticale cursor is lichter. Dit geeft het Revolut-achtige gevoel van een verlichte plek met gloed.
+- Alleen website: server bijwerken is genoeg. Niet op een iPhone getest.

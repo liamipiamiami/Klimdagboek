@@ -27,8 +27,10 @@
   document.querySelectorAll('svg[data-graf]').forEach(svg => {
     if (svg.closest('a')) return;   // compacte kaart: tikken opent de pagina
     const g = JSON.parse(svg.dataset.graf);
-    const lijn = maak('line', { class: 'cursor', y1: 0, y2: g.h }), punt = maak('circle', { class: 'punt', r: 4.5 });
-    svg.append(lijn, punt);
+    const lijn = maak('line', { class: 'cursor', y1: 0, y2: g.h });
+    const gloed = maak('circle', { class: 'punt-gloed', r: 18 });
+    const punt = maak('circle', { class: 'punt', r: 5.5 });
+    svg.append(lijn, gloed, punt);
     const uit = document.createElement('div');
     uit.className = 'graf-uit';
     uit.innerHTML = '<b></b><span><i></i><em></em></span><small></small>';
@@ -53,7 +55,7 @@
     const los = () => {
       vast = false;
       vorig = null;
-      lijn.style.display = punt.style.display = 'none';
+      lijn.style.display = punt.style.display = gloed.style.display = 'none';
       balken.forEach(r => r.classList.remove('uit'));
       const [waarde, naam, tijd] = g.kop;
       const verborgen = g.schaal && g.kop[1] === 'Gemiddeld' && svg.closest('.zonder-hr');
@@ -70,11 +72,13 @@
       if (vorig !== null && vorig !== nr) window.kdHaptic?.('keuze');
       vorig = nr;
       const bpm = g.schaal && !svg.closest('.zonder-hr') ? meting(g.hr, t) : null;
-      punt.style.display = bpm === null ? 'none' : '';
-      if (bpm !== null) {
+      const toonPunt = bpm !== null;
+      punt.style.display = gloed.style.display = toonPunt ? '' : 'none';
+      if (toonPunt) {
         const [boven, hoogte, laag, hoog] = g.schaal;
-        punt.setAttribute('cx', x);
-        punt.setAttribute('cy', boven + (hoog - bpm) / (hoog - laag) * hoogte);
+        const cy = boven + (hoog - bpm) / (hoog - laag) * hoogte;
+        punt.setAttribute('cx', x); punt.setAttribute('cy', cy);
+        gloed.setAttribute('cx', x); gloed.setAttribute('cy', cy);
       }
       const hart = bpm === null ? '' : `${Math.round(bpm)} bpm`, fase = deel?.[2] || '';
       const tijd = g.relatief ? `na ${Math.round((t - g.van) / 60)} min` : klok(t);

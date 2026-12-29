@@ -115,6 +115,7 @@ struct WebView: UIViewRepresentable {
                                                    blue: Double(rgb & 255) / 255)
                 }
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
+                NativeBalk.shared.zetTop(body["top"] as? [[String: Any]] ?? [])
                 return
             }
             if body["kind"] as? String == "hartslag" {

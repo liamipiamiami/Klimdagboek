@@ -1,9 +1,9 @@
 /* Solar Dusk. Enige plek voor het thema.
    Toekomstige kleuren, schaduwen en hoeken horen hier.
    Slaap, agenda-uren en sessieverloop staan in style.css en doen niet mee. */
-@font-face{font-family:Oxanium;font-style:normal;font-weight:200 800;font-display:swap;src:url("fonts/oxanium.woff2") format("woff2")}
-@font-face{font-family:Merriweather;font-style:normal;font-weight:300 900;font-display:swap;src:url("fonts/merriweather.woff2") format("woff2")}
-@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("fonts/fira-code.woff2") format("woff2")}
+@font-face{font-family:Oxanium;font-style:normal;font-weight:200 800;font-display:swap;src:url("oxanium.woff2") format("woff2")}
+@font-face{font-family:Merriweather;font-style:normal;font-weight:300 900;font-display:swap;src:url("merriweather.woff2") format("woff2")}
+@font-face{font-family:"Fira Code";font-style:normal;font-weight:300 700;font-display:swap;src:url("fira-code.woff2") format("woff2")}
 
 /* Donker is de standaard. shadcn --muted (vlak) = --field, --muted-foreground = --muted,
    shadcn --accent (vlak) = --accent-vlak, shadcn --primary = --accent (knoppen). */

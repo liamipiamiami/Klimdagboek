@@ -67,7 +67,7 @@ fi
 mkdir -p "$APP/templates" "$APP/static"
 cp ./*.py "$APP/"
 cp templates/*.html "$APP/templates/"
-cp static/* "$APP/static/"
+find static -type f -exec cp --parents {} "$APP/" \;
 systemctl restart klimdagboek
 
 for _ in $(seq 20); do

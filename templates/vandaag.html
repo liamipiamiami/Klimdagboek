@@ -52,7 +52,17 @@
   {% elif verloop %}
   <div id="verloop" data-max="{{ max_hr }}">{% with v = verloop %}{% include "sessiegrafiek.html" %}{% endwith %}</div>
   {% else %}
-  <div class="kaartje"><p class="muted klein">{{ 'De sessie van vandaag is klaar.' if vandaag else 'Geen sessie op deze dag.' }}</p></div>
+  <div class="kaartje">
+    <p class="muted klein">{% if vandaag %}De sessie van vandaag is klaar ({{ entry.start_tijd }}–{{ entry.eind_tijd }}), zonder fasen of hartslag.{% else %}Geen sessie op deze dag.{% endif %}</p>
+    {% if vandaag %}
+    <form method="post" action="{{ url_for('delete', entry_id=entry.id) }}" data-confirm="Sessie verwijderen? Ook het logboek van vandaag wordt gewist.">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="dag" value="{{ day }}">
+      <input type="hidden" name="zeker" value="ja"><input type="hidden" name="terug" value="vandaag">
+      <button class="group remove">Sessie verwijderen</button>
+    </form>
+    {% endif %}
+  </div>
   {% endif %}
   {% with terug = 'vandaag' if vandaag else day %}{% include "slaapkaart.html" %}{% endwith %}
   {% if not verbonden %}<p class="muted klein"><a href="{{ url_for('health_link') }}">Verbind Google Health</a> om je slaap automatisch in te vullen.</p>{% endif %}

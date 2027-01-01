@@ -564,3 +564,12 @@ HRV-tekst bij de timerknop weg. Dit bestand bij elke wijziging bijwerken.
 - Light mode: roomwit (#f8f1e3, kaarten #fffaf0) in `thema.css`, `base.html`, `WebView.swift`, `RootView.swift`.
 - `HRV vannacht` uit de sessiekaart op Vandaag.
 - Server bijwerken én nieuwe IPA installeren. Niet op een iPhone getest.
+
+## Sessie meteen "klaar" zonder grafiek (2027-01-01, branch fitbit_support)
+Melding eigenaar: na "Start sessie" meteen "De sessie van vandaag is klaar", zonder grafiek en niet te verwijderen.
+Dit bestand bij elke wijziging bijwerken.
+- `session_done` vraagt nu begin- én eindtijd. Alleen een begintijd (automatisch opgeslagen uit het logboek) telde als
+  klaar, waarna Start de sessie niet meer aanmaakte. Of dit de oorzaak bij de eigenaar was, is niet bevestigd.
+- Klaar zonder fasen en hartslag: de kaart op Vandaag toont de tijden en "Sessie verwijderen" (`terug=vandaag`).
+- Alleen server, geen nieuwe IPA. Unittests `test_gezondheid.test_pages` en
+  `test_routines.test_fase_van_12_tot_20_januari` faalden al vóór deze wijziging.

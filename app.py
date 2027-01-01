@@ -414,7 +414,7 @@ def day_row(day, prefer=None):
 
 def session_done(row):
     """Een afgeronde sessie; een losse live workout telt niet, die kan nog in een sessie opgaan."""
-    return bool(row and not row["concept"] and row["start_tijd"]
+    return bool(row and not row["concept"] and row["start_tijd"] and row["eind_tijd"]
                 and not (row["live_id"] and not row["tijdlijn"] and not row["blokken"]))
 
 
@@ -1276,7 +1276,8 @@ def delete(entry_id):
         abort(400, "Vink eerst 'zeker weten' aan om te verwijderen.")
     db().execute("DELETE FROM trainingen WHERE id=? AND gebruiker=?", (entry_id, uid()))
     db().commit()
-    return back(day)
+    # vanaf de sessiekaart op Vandaag: daar blijven
+    return redirect(url_for("today_page")) if request.form.get("terug") == "vandaag" else back(day)
 
 
 def all_rows():

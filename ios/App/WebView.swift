@@ -138,7 +138,7 @@ struct WebView: UIViewRepresentable {
                 HartslagManager.shared.handle(body)
                 return
             }
-            if body["kind"] as? String == "sessie" { LiveActivityManager.shared.handle(body) }  // alleen de sessietimer
+            if body["kind"] as? String == "sessie" { LiveActivityManager.shared.handle(body); WidgetStand.sessie(body) }  // alleen de sessietimer
         }
 
         // MARK: navigatie

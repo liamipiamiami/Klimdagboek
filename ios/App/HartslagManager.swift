@@ -129,6 +129,7 @@ final class HartslagManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         let nu = Date()
         metingen.append((nu, bpm))
         LiveActivityManager.shared.hartslag(bpm)
+        if let begin = sessieStart { WidgetStand.hartslag(bpm, verloop: verloop(vanaf: begin)) }
         if let eerste = metingen.first, nu.timeIntervalSince(eerste.tijd) > 6.5 * 3600 {
             metingen.removeAll { nu.timeIntervalSince($0.tijd) > 6 * 3600 }
         }

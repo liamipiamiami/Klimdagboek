@@ -31,22 +31,19 @@
 
   {% if vandaag and not klaar %}
   <section class="kaartje sessiekaart">
-    <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"{% if loopt %} data-run="{{ loopt|tojson|forceescape }}"{% endif %}><span>Start sessie</span></button>
-    <div id="uit" hidden>
     <div class="tijdrij">
       <p id="sessie-tijd" class="grote-tijd">00:00</p>
     </div>
     <div id="live" hidden>
       <svg id="live-graf" class="graf" viewBox="0 0 220 70" role="img" aria-label="Live hartslag"></svg>
-      <svg id="fase-balk" viewBox="0 0 220 8" preserveAspectRatio="none" aria-label="Fase per hartslag"></svg>
       <p class="live-bpm"><b id="live-bpm">–</b> bpm</p>
     </div>
-    </div>
+    <button type="button" id="sessie" class="wide big" data-user="{{ g.user.id }}"{% if loopt %} data-run="{{ loopt|tojson|forceescape }}"{% endif %}><span>Start sessie</span></button>
     <div class="knoppen-rij">
       <button type="button" id="sessie-log" class="wide big ghost" hidden>+ Log onderdeel</button>
       <button type="button" id="sessie-stop" class="wide big stop" hidden>■ Stop sessie</button>
     </div>
-    <div id="onderdelen">
+    <div id="onderdelen" hidden>
       <p id="paneel-tijden" class="muted klein"></p>
       <div id="paneel-lijst">{% for key, naam in keuzes %}<button type="button" class="onderdeel" data-key="{{ key }}"><span>{{ naam }}</span><small></small><i class="wis" title="Onkiezen" aria-label="{{ naam }} onkiezen" hidden>×</i></button>{% endfor %}</div>
       <button type="button" id="paneel-annuleer" class="tekstknop error">Annuleer sessie</button>

@@ -56,6 +56,9 @@ jobs:
           rm -rf Payload Klimdagboek.ipa
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Klimdagboek.app Payload/
+          # ad-hoc ondertekenen zodat het sideload-programma de App Group ziet
+          codesign -f -s - --entitlements groep.entitlements Payload/Klimdagboek.app/PlugIns/KlimdagboekWidgets.appex
+          codesign -f -s - --entitlements groep.entitlements Payload/Klimdagboek.app
           zip -qr Klimdagboek.ipa Payload
 
       - name: IPA controleren

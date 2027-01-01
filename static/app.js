@@ -405,11 +405,11 @@ if ($('#sessie')) {
     $('#sessie-log').hidden = $('#sessie-stop').hidden = !run;
     $('#sessie-tijd').textContent = clock(run ? Date.now() - run.start : 0);
     label.textContent = open ? 'Sessie opslaan' : 'Start sessie';
-    panel.hidden = false;
+    if (!run) panel.hidden = true;
     log.textContent = panel.hidden ? '+ Log onderdeel' : 'Annuleren';
     log.classList.toggle('open', !panel.hidden);
     log.setAttribute('aria-expanded', !panel.hidden);
-    if (run) {
+    if (run && !panel.hidden) {
       const done = totals(run);
       // de tijd die je nu aan een onderdeel geeft: sinds de vorige afvinking (of de start)
       const since = run.marks?.length ? run.marks[run.marks.length - 1][1] : run.start;

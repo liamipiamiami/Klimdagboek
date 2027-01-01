@@ -46,6 +46,7 @@ targets:
   KlimdagboekWidgets:
     type: app-extension
     platform: iOS
+    deploymentTarget: "17.0"
     sources:
       - path: Widgets
       - path: Shared

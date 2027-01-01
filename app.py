@@ -1,5 +1,3 @@
-import re
-import math
 import csv, hashlib, hmac, io, json, os, queue, re, secrets, sqlite3, threading, time, calendar
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
@@ -715,35 +713,6 @@ def training_load(rows):
     return {"totaal": hours(sum(r["duur_min"] or 0 for r in rows)), "sessies": len(rows), "delen": parts}
 
 
-def muscle_load(parts):
-    """Schatting 0-3 per spiergroep uit de namen van de onderdelen."""
-    regels = (("vinger|hang", "onderarm"), ("boulder|klim|techniek|project|volume", "onderarm rug schouder core"),
-              ("kracht|pull", "rug arm schouder"), ("push|borst", "borst arm schouder"), ("core|buik", "core"),
-              ("been|squat|loop|cardio", "been"))
-    load = dict.fromkeys(("schouder", "borst", "arm", "onderarm", "rug", "core", "been"), 0)
-    for part in parts:
-        for woorden, spieren in regels:
-            if re.search(woorden, part["naam"], re.I):
-                for spier in spieren.split():
-                    load[spier] += part["breed"]
-    top = max(load.values()) or 1
-    return {k: math.ceil(3 * v / top) for k, v in load.items()}
-
-
-def week_load(today):
-    start = today - timedelta(days=today.weekday() + 49)
-    rows = db().execute("SELECT datum, duur_min FROM trainingen WHERE gebruiker=? AND datum>=? AND type!='Rust' "
-                        "AND IFNULL(concept,0)=0", (uid(), start.isoformat())).fetchall()
-    sums = [0] * 8
-    for r in rows:
-        nr = (parse_date(r["datum"]) - start).days // 7
-        if 0 <= nr < 8:
-            sums[nr] += r["duur_min"] or 0
-    top = max(sums) or 1
-    return [{"naam": f"wk {(start + timedelta(weeks=i)).isocalendar()[1]}", "breed": round(100 * m / top),
-             "tijd": hours(m) if m else "–"} for i, m in enumerate(sums)]
-
-
 def sleep_chart(night):
     return grafieken.hypnogram(json.loads(night.get("stages") or "[]"), json.loads(night.get("hr") or "[]"), TZ,
                               json.loads(night.get("hrv_reeks") or "[]"))
@@ -1011,7 +980,7 @@ def health_page():
         eigen=bool(van and tot), van=first.isoformat(), tot=last.isoformat(), vandaag_iso=today.isoformat(),
         bereik=" – ".join(f"{d.day} {MAANDEN[d.month - 1][:3]}" + ("" if d.year == today.year else f" {d.year}") for d in (first, last)),
         herstel=recovery(nights, history, previous), nacht_delta=recovery([night] if night else [], history, night_baseline)["delta"],
-        belasting=training_load(entries), spier=muscle_load(training_load(entries)["delen"]), weken=week_load(today), getopt=sum(counts.values()),
+        belasting=training_load(entries), getopt=sum(counts.values()),
         graden=[(g_, n, round(100 * n / top)) for g_, n in sorted(counts.items(), key=lambda c: -grade_rank(c[0]))],
         verbonden=bool(google_health.tokens(DB_PATH, uid()).get("refresh")), fout=state["fout"] if state else None,
         laatst=datetime.fromtimestamp(state["tijd"], TZ).strftime("%d-%m %H:%M") if state and nights else None)

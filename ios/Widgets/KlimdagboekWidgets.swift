@@ -5,5 +5,6 @@ import WidgetKit
 struct KlimdagboekWidgets: WidgetBundle {
     var body: some Widget {
         TimerLiveActivity()
+        SessieWidget()
     }
 }

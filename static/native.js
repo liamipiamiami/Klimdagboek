@@ -187,6 +187,9 @@
         primary: id === 'sessie' || id === 'sessie-stop'
       });
     };
+    voegGlas(document.getElementById('sessie'), 'sessie');
+    voegGlas(document.getElementById('sessie-log'), 'sessie-log');
+    voegGlas(document.getElementById('sessie-stop'), 'sessie-stop');
     voegGlas(document.querySelector('.naar-dag'), 'naar-dag');
     voegGlas(document.getElementById('to-today'), 'to-today', { vast: true, icoon: 'arrow.uturn.backward' });
     document.querySelectorAll('.hr-schakel input').forEach((el, i) => voegGlas(el, 'schakel-' + i, { aan: el.checked }));

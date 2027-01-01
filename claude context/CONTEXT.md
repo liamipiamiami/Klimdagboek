@@ -531,3 +531,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - Naamconflict opgelost: GlasKnop hernoemd naar NativeGlasKnop (e90db83). Nieuwe build getriggerd.
 
+
+- Build geslaagd (e90db83). IPA bijgewerkt op release iphone-fitbit (2027-01-01 20:51 UTC).
+

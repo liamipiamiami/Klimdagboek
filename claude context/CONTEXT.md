@@ -519,3 +519,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 - Alleen actief als window.kdApp (html.native). Geen eigen CSS-glas.
 - Dit bestand bijgewerkt.
 
+
+- theme-color meta en native achtergrond aangepast naar sage #d3dac6 / #1e241e.
+

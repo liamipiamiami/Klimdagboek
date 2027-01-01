@@ -21,6 +21,15 @@ struct WebView: UIViewRepresentable {
         inhoud.add(WeakScriptHandler(context.coordinator), name: "kd")
         // zo weet de website dat hij in de app draait
         inhoud.addUserScript(WKUserScript(source: "window.kdApp = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Forceer zichtbare content (voorkomt zwart scherm als CSS traag laadt of cache oud is)
+        let forceCSS = """
+        (function(){
+          const style = document.createElement('style');
+          style.textContent = 'body{background:#1e241e!important;color:#e8ebe4!important} main{color:#e8ebe4!important} .kaartje,.card,.sessiekaart,.tabpagina{background:#252a25!important;color:#e8ebe4!important} h1,.titel,p,.muted{color:#e8ebe4!important}';
+          document.documentElement.appendChild(style);
+        })();
+        """
+        inhoud.addUserScript(WKUserScript(source: forceCSS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         configuratie.userContentController = inhoud
 
         let web = WKWebView(frame: .zero, configuration: configuratie)
@@ -30,7 +39,7 @@ struct WebView: UIViewRepresentable {
         // de site houdt zelf rekening met de notch en de balk onderaan (safe-area)
         web.scrollView.contentInsetAdjustmentBehavior = .never
         let sage = UIColor(red: 30 / 255, green: 36 / 255, blue: 30 / 255, alpha: 1)
-        web.isOpaque = false
+        web.isOpaque = true
         web.backgroundColor = sage
         web.scrollView.backgroundColor = sage
         if #available(iOS 16.4, *) {

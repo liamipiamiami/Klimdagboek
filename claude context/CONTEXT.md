@@ -539,3 +539,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 - DataStand.kleur standaard PostHog amber (#cd8407) i.p.v. paars.
 - GlasKnoppenOverlay: minimumgrootte 120x48, y-clamp zodat knoppen niet onder de menubalk verdwijnen.
 
+
+- WebView: isOpaque=true + injected CSS die body/cards/titels forceert op sage + licht tekst (tegen zwart scherm).
+

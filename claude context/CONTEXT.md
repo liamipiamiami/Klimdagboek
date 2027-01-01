@@ -528,3 +528,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - GlasKnoppenOverlay herschreven (eigen GlasKnopVorm) om Swift-compiler crash te omzeilen (0a14b19). Nieuwe build getriggerd.
 
+
+- Naamconflict opgelost: GlasKnop hernoemd naar NativeGlasKnop (e90db83). Nieuwe build getriggerd.
+

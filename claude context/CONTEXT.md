@@ -573,3 +573,11 @@ Dit bestand bij elke wijziging bijwerken.
 - Klaar zonder fasen en hartslag: de kaart op Vandaag toont de tijden en "Sessie verwijderen" (`terug=vandaag`).
 - Alleen server, geen nieuwe IPA. Unittests `test_gezondheid.test_pages` en
   `test_routines.test_fase_van_12_tot_20_januari` faalden al vóór deze wijziging.
+
+## Revamp Vandaag en Gezondheid (2027-01-01, branch fitbit_support)
+Wens eigenaar (vervangt "geen animaties" voor deze schermen): Start-knop bovenaan, tijd en hartslag schuiven eronder uit,
+fasen altijd zichtbaar, gelogde fase schuift omhoog met fasebalk onder de hartslag. Gezondheid als één pagina: Vannacht
+(sterrenhemel), Belasting (lijf half buiten beeld, rode spieren), Vandaag (herstel), zijmenu. Liquid Glass doet de eigenaar
+later zelf. Dit bestand bij elke wijziging bijwerken.
+- `static/revamp.css`, `static/gezondheid.js` (nieuw); `muscle_load`/`week_load` in `app.py`. Spierbelasting is een schatting op naam van onderdelen.
+- Native glas voor de sessieknoppen staat uit (`native.js`). De figuur is een eenvoudige eigen SVG.

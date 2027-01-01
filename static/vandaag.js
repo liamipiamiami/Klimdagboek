@@ -45,8 +45,37 @@
     if (!button) return;
     const run = read();
     if ($('#verloop')) $('#verloop').hidden = !!run;
+    const uit = $('#uit');
+    if (uit) uit.hidden = !run;
     live(run);
+    fasen(run);
   };
+
+  // balk onder de hartslag + gelogde fasen schuiven naar boven
+  let volgorde = '';
+  const fasen = run => {
+    const lijst = $('#paneel-lijst'), balk = $('#fase-balk');
+    if (!lijst || !balk) return;
+    const rijen = [...lijst.children], marks = run?.marks || [];
+    rijen.forEach((r, i) => { r.dataset.nr ??= i; r.classList.add('fk' + r.dataset.nr % 6); });
+    let van = run?.start;
+    balk.innerHTML = marks.map(([k, t]) => {
+      const nr = rijen.find(r => r.dataset.key === k)?.dataset.nr;
+      const schaal = 220 / Math.max(1, Date.now() - run.start);
+      const uit = nr === undefined ? '' : `<rect class="fk${nr % 6}" x="${(van - run.start) * schaal}" width="${(t - van) * schaal}" height="8"/>`;
+      van = t;
+      return uit;
+    }).join('');
+    const eerst = [...new Set(marks.map(m => m[0]).filter(Boolean))];
+    if (eerst.join() === volgorde) return;
+    volgorde = eerst.join();
+    const oud = new Map(rijen.map(r => [r, r.getBoundingClientRect().top]));
+    const plek = r => (eerst.indexOf(r.dataset.key) + 1) || 100 + +r.dataset.nr;
+    rijen.sort((a, b) => plek(a) - plek(b)).forEach(r => lijst.append(r));
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) rijen.forEach(r =>
+      r.animate([{ transform: `translateY(${oud.get(r) - r.getBoundingClientRect().top}px)` }, { transform: 'none' }], { duration: 450, easing: 'ease-out' }));
+  };
+  $('#paneel-lijst')?.addEventListener('click', () => setTimeout(draw));
 
   const tabs = document.querySelectorAll('.logtabs button');
   const kies = nr => {

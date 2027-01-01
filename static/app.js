@@ -692,6 +692,6 @@ if (photo) {
   bar.textContent = h1.textContent.trim();
   const io = new IntersectionObserver(([e]) => {
     document.documentElement.classList.toggle('titel-vast', !e.isIntersecting);
-  }, { rootMargin: 'calc(-1 * (env(safe-area-inset-top) + 48px)) 0px 0px 0px', threshold: 0 });
+  }, { rootMargin: `-${bar.parentElement.offsetHeight || 48}px 0px 0px 0px`, threshold: 0 });
   io.observe(h1);
 })();

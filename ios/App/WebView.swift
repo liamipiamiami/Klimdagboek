@@ -21,15 +21,6 @@ struct WebView: UIViewRepresentable {
         inhoud.add(WeakScriptHandler(context.coordinator), name: "kd")
         // zo weet de website dat hij in de app draait
         inhoud.addUserScript(WKUserScript(source: "window.kdApp = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        // Forceer zichtbare content (voorkomt zwart scherm als CSS traag laadt of cache oud is)
-        let forceCSS = """
-        (function(){
-          const style = document.createElement('style');
-          style.textContent = 'body{background:#1e241e!important;color:#e8ebe4!important} main{color:#e8ebe4!important} .kaartje,.card,.sessiekaart,.tabpagina{background:#252a25!important;color:#e8ebe4!important} h1,.titel,p,.muted{color:#e8ebe4!important}';
-          document.documentElement.appendChild(style);
-        })();
-        """
-        inhoud.addUserScript(WKUserScript(source: forceCSS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         configuratie.userContentController = inhoud
 
         let web = WKWebView(frame: .zero, configuration: configuratie)
@@ -38,10 +29,9 @@ struct WebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         // de site houdt zelf rekening met de notch en de balk onderaan (safe-area)
         web.scrollView.contentInsetAdjustmentBehavior = .never
-        let sage = UIColor(red: 30 / 255, green: 36 / 255, blue: 30 / 255, alpha: 1)
         web.isOpaque = true
-        web.backgroundColor = sage
-        web.scrollView.backgroundColor = sage
+        web.backgroundColor = .black
+        web.scrollView.backgroundColor = .black
         if #available(iOS 16.4, *) {
             web.isInspectable = true
         }
@@ -75,6 +65,7 @@ struct WebView: UIViewRepresentable {
         private let basis: URL
         private let fout: Binding<String?>
         weak var web: WKWebView?
+        private let glas = GlasKnoppen()
 
         /// Onderdelen uit de Live Activity doorgeven; pas uit de wachtrij als de pagina ze heeft aangenomen.
         @objc func stuurMerken() {
@@ -125,24 +116,20 @@ struct WebView: UIViewRepresentable {
                 }
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
                 NativeBalk.shared.zetTop(body["top"] as? [[String: Any]] ?? [])
-                if let lijst = body["glas"] as? [[String: Any]] {
-                    let knoppen = lijst.compactMap { d -> NativeGlasKnop? in
-                        guard let id = d["id"] as? String,
-                              let label = d["label"] as? String else { return nil }
-                        func num(_ key: String) -> CGFloat? {
-                            if let n = d[key] as? CGFloat { return n }
-                            if let n = d[key] as? Double { return CGFloat(n) }
-                            if let n = d[key] as? Int { return CGFloat(n) }
-                            return nil
-                        }
-                        guard let x = num("x"), let y = num("y"), let w = num("w"), let h = num("h") else { return nil }
-                        return NativeGlasKnop(id: id, label: label, x: x, y: y, w: w, h: h, primary: d["primary"] as? Bool ?? false)
+                let donker = body["donker"] as? Bool ?? true
+                DataStand.shared.donker = donker
+                if let web {
+                    let achtergrond: UIColor = donker ? .black : UIColor(red: 211 / 255, green: 218 / 255, blue: 198 / 255, alpha: 1)
+                    web.backgroundColor = achtergrond
+                    web.scrollView.backgroundColor = achtergrond
+                    let knoppen = (body["glas"] as? [[String: Any]] ?? []).compactMap { d -> NativeGlasKnop? in
+                        func num(_ key: String) -> Double? { (d[key] as? NSNumber)?.doubleValue }
+                        guard let id = d["id"] as? String, let label = d["label"] as? String,
+                              let x = num("x"), let y = num("y"), let w = num("w"), let h = num("h") else { return nil }
+                        return NativeGlasKnop(id: id, label: label, frame: CGRect(x: x, y: y, width: w, height: h),
+                                              primary: d["primary"] as? Bool ?? false)
                     }
-                    DispatchQueue.main.async {
-                        if GlasKnoppenStand.shared.knoppen != knoppen {
-                            GlasKnoppenStand.shared.knoppen = knoppen
-                        }
-                    }
+                    glas.zet(knoppen, kleur: DataStand.shared.kleur, in: web.scrollView)
                 }
                 return
             }
@@ -167,6 +154,10 @@ struct WebView: UIViewRepresentable {
                 }
             }
             decisionHandler(.allow)
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            glas.wis()  // knoppen van de vorige pagina
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

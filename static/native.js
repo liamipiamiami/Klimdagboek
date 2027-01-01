@@ -178,11 +178,12 @@
       if (!el || el.hidden || getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden') return;
       const r = el.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) return;
-      el.classList.add('native-glas');
+      // alleen toevoegen als hij ontbreekt: classList.add meldt ook zonder wijziging een mutatie (eindeloze lus)
+      if (!el.classList.contains('native-glas')) el.classList.add('native-glas');
       glas.push({
         id,
         label: (el.textContent || '').trim().replace(/\s+/g, ' '),
-        x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+        x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), w: Math.round(r.width), h: Math.round(r.height),
         primary: id === 'sessie' || id === 'sessie-stop'
       });
     };
@@ -190,10 +191,11 @@
     voegGlas(document.getElementById('sessie-log'), 'sessie-log');
     voegGlas(document.getElementById('sessie-stop'), 'sessie-stop');
     voegGlas(document.querySelector('.naar-dag'), 'naar-dag');
-    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai, top, glas]);
+    const donker = document.documentElement.dataset.mode !== 'licht';
+    const sig = JSON.stringify([donker, knoppen, data, accent, breed, coach, ai, top, glas]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai, top, glas });
+    bridge.postMessage({ kind: 'ui', donker, knoppen, data, accent, breed, coach, ai, top, glas });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde
@@ -230,7 +232,8 @@
   // Alleen de zichtbare sessieklok hoeft nog per seconde ververst te worden.
   setInterval(() => { sessie(); ui(); }, 1000);
   addEventListener('storage', alles);
-  addEventListener('pageshow', alles);
+  addEventListener('pageshow', e => { if (e.persisted) uiSig = null; alles(); });
+  addEventListener('resize', ui);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) alles(); });
   alles();
 })();

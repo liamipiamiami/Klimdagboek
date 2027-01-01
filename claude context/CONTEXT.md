@@ -542,3 +542,15 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - WebView: isOpaque=true + injected CSS die body/cards/titels forceert op sage + licht tekst (tegen zwart scherm).
 
+
+## Wit/zwart scherm opgelost, glazen knoppen opnieuw, OLED (2027-01-01, branch fitbit_support)
+Wens eigenaar: Liquid Glass-menustijlen werkend krijgen en dark mode OLED. Dit bestand bij elke wijziging bijwerken.
+- Oorzaak leeg scherm: `native.js` riep in `ui()` steeds `classList.add('native-glas')` aan; dat triggert de eigen
+  MutationObserver, eindeloos. Nooit in de observer-route een attribuut zetten zonder eerst te controleren.
+- `GlasKnoppenOverlay` (SwiftUI over het scherm) is vervangen door `GlasKnoppen`: UIButtons met `.glass()` /
+  `.prominentGlass()` in `web.scrollView`, plek in paginacoördinaten. Scrollt mee; geen y-klem of minimummaat meer.
+- CSS-injectie uit `WebView.swift` verwijderd.
+- Donker = #000. `ui`-bericht stuurt `donker`; de app kiest daarmee kleurenschema, statusbalk en achtergrond.
+  Menubalk en popups volgen dat schema (niet meer altijd donker/wit).
+- Server bijwerken (lost het lege scherm op) én nieuwe IPA installeren. Niet op een iPhone getest.
+- Vaste titel bij scrollen werkte niet (`rootMargin` met `calc(env())` is ongeldig); nu de gemeten hoogte in px.

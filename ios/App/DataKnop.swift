@@ -5,6 +5,8 @@ import UIKit
 final class DataStand: ObservableObject {
     static let shared = DataStand()
     @Published var aan = false
+    /// Thema van de website: bepaalt ook statusbalk en glas.
+    @Published var donker = true
     /// Na omhoog scrollen: breed met "LOG DATA".
     @Published var breed = false
     @Published var melding: String?

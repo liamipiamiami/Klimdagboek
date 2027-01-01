@@ -116,7 +116,7 @@ struct GlasBalk: View {
         }
         .buttonStyle(.plain)
         .modifier(GlasVorm(tint: knop.gevaar ? Color.red : nil))
-        .foregroundStyle(knop.gevaar ? Color.red : Color.white)
+        .foregroundStyle(knop.gevaar ? Color.red : Color.primary)
         .accessibilityLabel(knop.label)
     }
 
@@ -201,7 +201,7 @@ struct GlasPopup: View {
                             .font(.system(size: 17, weight: .medium))
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(rij.gevaar ? Color.red : Color.white)
+                    .foregroundStyle(rij.gevaar ? Color.red : Color.primary)
                     .padding(.horizontal, 18)
                     .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     .contentShape(Rectangle())
@@ -238,7 +238,7 @@ struct GlasPopup: View {
                         if rij.klaar { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green) }
                     }
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(rij.gevaar ? Color.red : Color.white)
+                    .foregroundStyle(rij.gevaar ? Color.red : Color.primary)
                     .padding(.horizontal, 14)
                     .frame(maxWidth: .infinity, minHeight: 36, alignment: rij.gevaar ? .center : .leading)
                     .background(rij.klaar ? Color.green.opacity(0.3) : Color.white.opacity(0.1), in: Capsule())
@@ -280,71 +280,44 @@ struct GlasKaart: ViewModifier {
     }
 }
 
-struct NativeGlasKnop: Identifiable, Equatable {
+struct NativeGlasKnop: Equatable {
     let id: String
     let label: String
-    let x: CGFloat
-    let y: CGFloat
-    let w: CGFloat
-    let h: CGFloat
+    let frame: CGRect  // plek in de pagina (niet op het scherm)
     let primary: Bool
 }
 
-final class GlasKnoppenStand: ObservableObject {
-    static let shared = GlasKnoppenStand()
-    @Published var knoppen: [NativeGlasKnop] = []
-}
+/// Glazen knoppen als onderdeel van de scrollview: ze scrollen daardoor zonder vertraging met de pagina mee.
+final class GlasKnoppen {
+    private var huidig: [NativeGlasKnop] = []
+    private var views: [UIView] = []
 
-struct GlasKnoppenOverlay: View {
-    @ObservedObject private var stand = GlasKnoppenStand.shared
-    @ObservedObject private var data = DataStand.shared
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                ForEach(stand.knoppen) { knop in
-                    let maxY = geo.size.height - Maat.balkHoogte - Maat.balkOnder - 8
-                    let y = min(knop.y, maxY - knop.h)
-                    let w = max(knop.w, 120)
-                    let h = max(knop.h, 48)
-                    Button {
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        NativeBalk.shared.tik(knop.id)
-                    } label: {
-                        Text(knop.label)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(knop.primary ? Color.black : Color.white)
-                            .frame(width: w, height: h)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .modifier(GlasKnopVorm(primary: knop.primary, kleur: data.kleur))
-                    .offset(x: knop.x, y: y)
-                }
-            }
-        }
-        .allowsHitTesting(true)
+    func wis() {
+        views.forEach { $0.removeFromSuperview() }
+        views = []
+        huidig = []
     }
-}
 
-struct GlasKnopVorm: ViewModifier {
-    let primary: Bool
-    let kleur: Color
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            if primary {
-                content.glassEffect(.regular.tint(kleur.opacity(0.7)), in: Capsule())
-            } else {
-                content.glassEffect(.regular, in: Capsule())
-            }
-        } else {
-            content.background(.ultraThinMaterial, in: Capsule())
+    func zet(_ knoppen: [NativeGlasKnop], kleur: Color, in scroll: UIScrollView) {
+        guard knoppen != huidig else { return }
+        wis()
+        huidig = knoppen
+        views = knoppen.map { knop in
+            var stijl: UIButton.Configuration = knop.primary ? .filled() : .gray()
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) { stijl = knop.primary ? .prominentGlass() : .glass() }
+            #endif
+            stijl.title = knop.label
+            stijl.cornerStyle = .capsule
+            if knop.primary { stijl.baseBackgroundColor = UIColor(kleur) }
+            stijl.baseForegroundColor = knop.primary ? .black : .label
+            let button = UIButton(configuration: stijl, primaryAction: UIAction { _ in
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                NativeBalk.shared.tik(knop.id)
+            })
+            button.frame = knop.frame
+            scroll.addSubview(button)
+            return button
         }
-        #else
-        content.background(.ultraThinMaterial, in: Capsule())
-        #endif
     }
 }

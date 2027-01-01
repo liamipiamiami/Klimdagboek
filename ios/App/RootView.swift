@@ -6,7 +6,10 @@ struct RootView: View {
     @State private var fout: String?
     @State private var versie = 0
 
-    private let achtergrond = Color(red: 30 / 255, green: 36 / 255, blue: 30 / 255)
+    @ObservedObject private var data = DataStand.shared
+
+    private var donker: Bool { data.donker || bewerken }
+    private var achtergrond: Color { donker ? .black : Color(red: 211 / 255, green: 218 / 255, blue: 198 / 255) }
 
     private var invoer: String {
         opgeslagen.isEmpty ? Config.standaardAdres : opgeslagen
@@ -23,8 +26,6 @@ struct RootView: View {
                 GlasBalk()
                     .ignoresSafeArea(.keyboard)
                 DataKnop()
-                GlasKnoppenOverlay()
-                    .ignoresSafeArea()
                 if let tekst = fout {
                     FoutScherm(
                         tekst: tekst,
@@ -47,6 +48,7 @@ struct RootView: View {
                 }
             }
         }
+        .preferredColorScheme(donker ? .dark : .light)
     }
 }
 

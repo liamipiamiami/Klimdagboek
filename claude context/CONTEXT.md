@@ -554,3 +554,4 @@ Wens eigenaar: Liquid Glass-menustijlen werkend krijgen en dark mode OLED. Dit b
   Menubalk en popups volgen dat schema (niet meer altijd donker/wit).
 - Server bijwerken (lost het lege scherm op) én nieuwe IPA installeren. Niet op een iPhone getest.
 - Vaste titel bij scrollen werkte niet (`rootMargin` met `calc(env())` is ongeldig); nu de gemeten hoogte in px.
+- IPA-build van 9a8b953 geslaagd (release `iphone-fitbit`).

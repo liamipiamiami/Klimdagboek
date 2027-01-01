@@ -101,12 +101,9 @@
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       return;
     }
-    if (id === 'sessie' || id === 'sessie-log' || id === 'sessie-stop' || id === 'naar-dag') {
-      const el = id === 'naar-dag' ? document.querySelector('.naar-dag') : document.getElementById(id);
-      if (el) {
-        if (el.tagName === 'A' && el.href) location.href = el.href;
-        else el.click();
-      }
+    const g = document.querySelector(`[data-glas="${id}"]`);
+    if (g) {
+      if (g.tagName === 'A' && g.href) location.href = g.href; else g.click();
       return;
     }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
@@ -174,16 +171,19 @@
     });
     // Native Liquid Glass voor timerknoppen en terug-naar-agenda
     const glas = [];
-    const voegGlas = (el, id) => {
+    const voegGlas = (el, id, extra = {}) => {
       if (!el || el.hidden || getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden') return;
       const r = el.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) return;
       // alleen toevoegen als hij ontbreekt: classList.add meldt ook zonder wijziging een mutatie (eindeloze lus)
       if (!el.classList.contains('native-glas')) el.classList.add('native-glas');
+      el.dataset.glas = id;
       glas.push({
+        ...extra,
         id,
         label: (el.textContent || '').trim().replace(/\s+/g, ' '),
-        x: Math.round(r.x + scrollX), y: Math.round(r.y + scrollY), w: Math.round(r.width), h: Math.round(r.height),
+        // vaste knoppen: plek op het scherm; de rest: plek in de pagina
+        x: Math.round(r.x + (extra.vast ? 0 : scrollX)), y: Math.round(r.y + (extra.vast ? 0 : scrollY)), w: Math.round(r.width), h: Math.round(r.height),
         primary: id === 'sessie' || id === 'sessie-stop'
       });
     };
@@ -191,6 +191,8 @@
     voegGlas(document.getElementById('sessie-log'), 'sessie-log');
     voegGlas(document.getElementById('sessie-stop'), 'sessie-stop');
     voegGlas(document.querySelector('.naar-dag'), 'naar-dag');
+    voegGlas(document.getElementById('to-today'), 'to-today', { vast: true, icoon: 'arrow.uturn.backward' });
+    document.querySelectorAll('.hr-schakel input').forEach((el, i) => voegGlas(el, 'schakel-' + i, { aan: el.checked }));
     const donker = document.documentElement.dataset.mode !== 'licht';
     const sig = JSON.stringify([donker, knoppen, data, accent, breed, coach, ai, top, glas]);
     if (sig === uiSig) return;

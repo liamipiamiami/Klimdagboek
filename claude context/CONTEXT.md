@@ -555,3 +555,12 @@ Wens eigenaar: Liquid Glass-menustijlen werkend krijgen en dark mode OLED. Dit b
 - Server bijwerken (lost het lege scherm op) én nieuwe IPA installeren. Niet op een iPhone getest.
 - Vaste titel bij scrollen werkte niet (`rootMargin` met `calc(env())` is ongeldig); nu de gemeten hoogte in px.
 - IPA-build van 9a8b953 geslaagd (release `iphone-fitbit`).
+
+## Glazen schakelaars en terugknop, creamy light mode (2027-01-01, branch fitbit_support)
+Wens eigenaar: hartslag- en HRV-schakelaars en de terugknop bij de agenda in Liquid Glass; light mode "creamy";
+HRV-tekst bij de timerknop weg. Dit bestand bij elke wijziging bijwerken.
+- `.hr-schakel input` wordt in de app een native `UISwitch`; `#to-today` een vierkante glazen knop (vast op het scherm,
+  `vast: true`). Knoppen worden nu per id hergebruikt in `GlasKnoppen`. Web-element en actie lopen via `data-glas`.
+- Light mode: roomwit (#f8f1e3, kaarten #fffaf0) in `thema.css`, `base.html`, `WebView.swift`, `RootView.swift`.
+- `HRV vannacht` uit de sessiekaart op Vandaag.
+- Server bijwerken én nieuwe IPA installeren. Niet op een iPhone getest.

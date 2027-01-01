@@ -9,7 +9,7 @@ struct RootView: View {
     @ObservedObject private var data = DataStand.shared
 
     private var donker: Bool { data.donker || bewerken }
-    private var achtergrond: Color { donker ? .black : Color(red: 211 / 255, green: 218 / 255, blue: 198 / 255) }
+    private var achtergrond: Color { donker ? .black : Color(red: 248 / 255, green: 241 / 255, blue: 227 / 255) }
 
     private var invoer: String {
         opgeslagen.isEmpty ? Config.standaardAdres : opgeslagen

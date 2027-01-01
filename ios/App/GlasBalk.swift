@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 /// Maten die gelijk zijn aan de website: de profielknop (.account in style.css) staat 8 pt onder de veilige rand en is 44 pt hoog.
 enum Maat {
@@ -280,44 +281,69 @@ struct GlasKaart: ViewModifier {
     }
 }
 
-struct NativeGlasKnop: Equatable {
+struct NativeGlasKnop {
     let id: String
     let label: String
-    let frame: CGRect  // plek in de pagina (niet op het scherm)
+    let frame: CGRect
     let primary: Bool
+    let vast: Bool      // staat vast op het scherm in plaats van in de pagina
+    let icoon: String?
+    let aan: Bool?      // alleen bij een schakelaar
 }
 
-/// Glazen knoppen als onderdeel van de scrollview: ze scrollen daardoor zonder vertraging met de pagina mee.
+/// Glazen knoppen en schakelaars. Wat in de pagina staat zit in de scrollview en scrollt dus zonder vertraging mee.
 final class GlasKnoppen {
-    private var huidig: [NativeGlasKnop] = []
-    private var views: [UIView] = []
+    private var views: [String: UIControl] = [:]
 
     func wis() {
-        views.forEach { $0.removeFromSuperview() }
-        views = []
-        huidig = []
+        views.values.forEach { $0.removeFromSuperview() }
+        views = [:]
     }
 
-    func zet(_ knoppen: [NativeGlasKnop], kleur: Color, in scroll: UIScrollView) {
-        guard knoppen != huidig else { return }
-        wis()
-        huidig = knoppen
-        views = knoppen.map { knop in
-            var stijl: UIButton.Configuration = knop.primary ? .filled() : .gray()
-            #if compiler(>=6.2)
-            if #available(iOS 26, *) { stijl = knop.primary ? .prominentGlass() : .glass() }
-            #endif
-            stijl.title = knop.label
-            stijl.cornerStyle = .capsule
-            if knop.primary { stijl.baseBackgroundColor = UIColor(kleur) }
-            stijl.baseForegroundColor = knop.primary ? .black : .label
-            let button = UIButton(configuration: stijl, primaryAction: UIAction { _ in
+    func zet(_ knoppen: [NativeGlasKnop], kleur: Color, in web: WKWebView) {
+        let ids = Set(knoppen.map(\.id))
+        for (id, view) in views where !ids.contains(id) {
+            view.removeFromSuperview()
+            views[id] = nil
+        }
+        for knop in knoppen {
+            let ouder: UIView = knop.vast ? web : web.scrollView
+            let id = knop.id
+            let tik = UIAction { _ in
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                NativeBalk.shared.tik(knop.id)
-            })
-            button.frame = knop.frame
-            scroll.addSubview(button)
-            return button
+                NativeBalk.shared.tik(id)
+            }
+            if let aan = knop.aan {
+                // de systeemschakelaar is op iOS 26 vanzelf Liquid Glass
+                let schakel = views[id] as? UISwitch ?? UISwitch()
+                if views[id] == nil { schakel.addAction(tik, for: .valueChanged) }
+                schakel.onTintColor = UIColor(kleur)
+                if schakel.isOn != aan { schakel.setOn(aan, animated: false) }
+                schakel.center = CGPoint(x: knop.frame.maxX - schakel.bounds.width / 2, y: knop.frame.midY)
+                if views[id] == nil { ouder.addSubview(schakel); views[id] = schakel }
+            } else {
+                let gevuld = knop.primary || knop.icoon != nil
+                var stijl: UIButton.Configuration = gevuld ? .filled() : .gray()
+                #if compiler(>=6.2)
+                if #available(iOS 26, *) { stijl = gevuld ? .prominentGlass() : .glass() }
+                #endif
+                if let icoon = knop.icoon {
+                    stijl.image = UIImage(systemName: icoon)
+                    stijl.cornerStyle = .fixed
+                    stijl.background.cornerRadius = 8  // vierkant, zoals de logknop
+                    stijl.baseForegroundColor = .white
+                } else {
+                    stijl.title = knop.label
+                    stijl.cornerStyle = .capsule
+                    stijl.baseForegroundColor = knop.primary ? .black : .label
+                }
+                if gevuld { stijl.baseBackgroundColor = UIColor(kleur) }
+                let button = views[id] as? UIButton ?? UIButton(type: .system)
+                if views[id] == nil { button.addAction(tik, for: .touchUpInside) }
+                button.configuration = stijl
+                button.frame = knop.frame
+                if views[id] == nil { ouder.addSubview(button); views[id] = button }
+            }
         }
     }
 }

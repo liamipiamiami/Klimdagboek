@@ -119,7 +119,7 @@ struct WebView: UIViewRepresentable {
                 let donker = body["donker"] as? Bool ?? true
                 DataStand.shared.donker = donker
                 if let web {
-                    let achtergrond: UIColor = donker ? .black : UIColor(red: 211 / 255, green: 218 / 255, blue: 198 / 255, alpha: 1)
+                    let achtergrond: UIColor = donker ? .black : UIColor(red: 248 / 255, green: 241 / 255, blue: 227 / 255, alpha: 1)
                     web.backgroundColor = achtergrond
                     web.scrollView.backgroundColor = achtergrond
                     let knoppen = (body["glas"] as? [[String: Any]] ?? []).compactMap { d -> NativeGlasKnop? in
@@ -127,9 +127,10 @@ struct WebView: UIViewRepresentable {
                         guard let id = d["id"] as? String, let label = d["label"] as? String,
                               let x = num("x"), let y = num("y"), let w = num("w"), let h = num("h") else { return nil }
                         return NativeGlasKnop(id: id, label: label, frame: CGRect(x: x, y: y, width: w, height: h),
-                                              primary: d["primary"] as? Bool ?? false)
+                                              primary: d["primary"] as? Bool ?? false,
+                                              vast: d["vast"] as? Bool ?? false, icoon: d["icoon"] as? String, aan: d["aan"] as? Bool)
                     }
-                    glas.zet(knoppen, kleur: DataStand.shared.kleur, in: web.scrollView)
+                    glas.zet(knoppen, kleur: DataStand.shared.kleur, in: web)
                 }
                 return
             }

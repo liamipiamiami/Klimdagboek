@@ -300,21 +300,27 @@ struct GlasKnoppenOverlay: View {
     @ObservedObject private var data = DataStand.shared
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(stand.knoppen) { knop in
-                Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    NativeBalk.shared.tik(knop.id)
-                } label: {
-                    Text(knop.label)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(knop.primary ? Color.black : Color.white)
-                        .frame(width: knop.w, height: knop.h)
-                        .contentShape(Rectangle())
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                ForEach(stand.knoppen) { knop in
+                    let maxY = geo.size.height - Maat.balkHoogte - Maat.balkOnder - 8
+                    let y = min(knop.y, maxY - knop.h)
+                    let w = max(knop.w, 120)
+                    let h = max(knop.h, 48)
+                    Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        NativeBalk.shared.tik(knop.id)
+                    } label: {
+                        Text(knop.label)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(knop.primary ? Color.black : Color.white)
+                            .frame(width: w, height: h)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .modifier(GlasKnopVorm(primary: knop.primary, kleur: data.kleur))
+                    .offset(x: knop.x, y: y)
                 }
-                .buttonStyle(.plain)
-                .modifier(GlasKnopVorm(primary: knop.primary, kleur: data.kleur))
-                .offset(x: knop.x, y: knop.y)
             }
         }
         .allowsHitTesting(true)

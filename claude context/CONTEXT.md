@@ -534,3 +534,8 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - Build geslaagd (e90db83). IPA bijgewerkt op release iphone-fitbit (2027-01-01 20:51 UTC).
 
+
+- WebView-achtergrond naar sage (#1e241e).
+- DataStand.kleur standaard PostHog amber (#cd8407) i.p.v. paars.
+- GlasKnoppenOverlay: minimumgrootte 120x48, y-clamp zodat knoppen niet onder de menubalk verdwijnen.
+

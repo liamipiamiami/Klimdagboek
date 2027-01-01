@@ -8,8 +8,8 @@ final class DataStand: ObservableObject {
     /// Na omhoog scrollen: breed met "LOG DATA".
     @Published var breed = false
     @Published var melding: String?
-    /// Themakleur van de website (Instellingen → Uiterlijk → Kleur); standaard paars.
-    @Published var kleur = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
+    /// Themakleur van de website; standaard PostHog amber.
+    @Published var kleur = Color(red: 205 / 255, green: 132 / 255, blue: 7 / 255)
     var verstuur: (String) -> Void = { _ in }
     /// Op de AI-pagina is de knop breed en opent een tik het invoerveld.
     @Published var coach = false

@@ -29,10 +29,10 @@ struct WebView: UIViewRepresentable {
         web.allowsBackForwardNavigationGestures = true
         // de site houdt zelf rekening met de notch en de balk onderaan (safe-area)
         web.scrollView.contentInsetAdjustmentBehavior = .never
-        let donker = UIColor(red: 8 / 255, green: 7 / 255, blue: 11 / 255, alpha: 1)
+        let sage = UIColor(red: 30 / 255, green: 36 / 255, blue: 30 / 255, alpha: 1)
         web.isOpaque = false
-        web.backgroundColor = donker
-        web.scrollView.backgroundColor = donker
+        web.backgroundColor = sage
+        web.scrollView.backgroundColor = sage
         if #available(iOS 16.4, *) {
             web.isInspectable = true
         }

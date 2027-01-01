@@ -522,3 +522,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - theme-color meta en native achtergrond aangepast naar sage #d3dac6 / #1e241e.
 
+
+- Buildfout opgelost: type-casting in WebView.swift voor glas-knoppen (e5b245a). Nieuwe IPA-build getriggerd.
+

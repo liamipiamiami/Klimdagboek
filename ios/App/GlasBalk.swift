@@ -280,7 +280,7 @@ struct GlasKaart: ViewModifier {
     }
 }
 
-struct GlasKnop: Identifiable, Equatable {
+struct NativeGlasKnop: Identifiable, Equatable {
     let id: String
     let label: String
     let x: CGFloat
@@ -292,7 +292,7 @@ struct GlasKnop: Identifiable, Equatable {
 
 final class GlasKnoppenStand: ObservableObject {
     static let shared = GlasKnoppenStand()
-    @Published var knoppen: [GlasKnop] = []
+    @Published var knoppen: [NativeGlasKnop] = []
 }
 
 struct GlasKnoppenOverlay: View {

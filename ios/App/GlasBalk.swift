@@ -279,3 +279,44 @@ struct GlasKaart: ViewModifier {
         #endif
     }
 }
+
+struct GlasKnop: Identifiable, Equatable {
+    let id: String
+    let label: String
+    let x: CGFloat
+    let y: CGFloat
+    let w: CGFloat
+    let h: CGFloat
+    let primary: Bool
+}
+
+final class GlasKnoppenStand: ObservableObject {
+    static let shared = GlasKnoppenStand()
+    @Published var knoppen: [GlasKnop] = []
+}
+
+struct GlasKnoppenOverlay: View {
+    @ObservedObject private var stand = GlasKnoppenStand.shared
+    @ObservedObject private var data = DataStand.shared
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(stand.knoppen) { knop in
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    NativeBalk.shared.tik(knop.id)
+                } label: {
+                    Text(knop.label)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(knop.primary ? Color.black : Color.white)
+                        .frame(width: knop.w, height: knop.h)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(GlasVorm(tint: knop.primary ? data.kleur : nil))
+                .offset(x: knop.x, y: knop.y)
+            }
+        }
+        .allowsHitTesting(true)
+    }
+}

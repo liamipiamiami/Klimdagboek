@@ -101,6 +101,14 @@
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       return;
     }
+    if (id === 'sessie' || id === 'sessie-log' || id === 'sessie-stop' || id === 'naar-dag') {
+      const el = id === 'naar-dag' ? document.querySelector('.naar-dag') : document.getElementById(id);
+      if (el) {
+        if (el.tagName === 'A' && el.href) location.href = el.href;
+        else el.click();
+      }
+      return;
+    }
     if (id.startsWith('p:')) { popSig = null; setTimeout(() => { popup(); ui(); }, 60); return popupEls[+id.slice(2)]?.click(); }
     if (id.startsWith('wo-')) { document.getElementById(id)?.click(); return; }
     acties[id]?.();
@@ -164,10 +172,28 @@
         : 'circle';
       return { id: 'top:' + i, icoon, label: lab, gevaar: /verwijder/i.test(lab) };
     });
-    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai, top]);
+    // Native Liquid Glass voor timerknoppen en terug-naar-agenda
+    const glas = [];
+    const voegGlas = (el, id) => {
+      if (!el || el.hidden || getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden') return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) return;
+      el.classList.add('native-glas');
+      glas.push({
+        id,
+        label: (el.textContent || '').trim().replace(/\s+/g, ' '),
+        x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+        primary: id === 'sessie' || id === 'sessie-stop'
+      });
+    };
+    voegGlas(document.getElementById('sessie'), 'sessie');
+    voegGlas(document.getElementById('sessie-log'), 'sessie-log');
+    voegGlas(document.getElementById('sessie-stop'), 'sessie-stop');
+    voegGlas(document.querySelector('.naar-dag'), 'naar-dag');
+    const sig = JSON.stringify([knoppen, data, accent, breed, coach, ai, top, glas]);
     if (sig === uiSig) return;
     uiSig = sig;
-    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai, top });
+    bridge.postMessage({ kind: 'ui', knoppen, data, accent, breed, coach, ai, top, glas });
   };
 
   // meteen bijwerken als een menu of paneel opent of sluit, niet pas bij de volgende seconde

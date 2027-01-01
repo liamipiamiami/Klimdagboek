@@ -116,6 +116,22 @@ struct WebView: UIViewRepresentable {
                 }
                 NativeBalk.shared.zet(body["knoppen"] as? [[String: Any]] ?? [])
                 NativeBalk.shared.zetTop(body["top"] as? [[String: Any]] ?? [])
+                if let lijst = body["glas"] as? [[String: Any]] {
+                    let knoppen = lijst.compactMap { d -> GlasKnop? in
+                        guard let id = d["id"] as? String,
+                              let label = d["label"] as? String,
+                              let x = d["x"] as? CGFloat ?? (d["x"] as? Double).map { CGFloat($0) },
+                              let y = d["y"] as? CGFloat ?? (d["y"] as? Double).map { CGFloat($0) },
+                              let w = d["w"] as? CGFloat ?? (d["w"] as? Double).map { CGFloat($0) },
+                              let h = d["h"] as? CGFloat ?? (d["h"] as? Double).map { CGFloat($0) } else { return nil }
+                        return GlasKnop(id: id, label: label, x: x, y: y, w: w, h: h, primary: d["primary"] as? Bool ?? false)
+                    }
+                    DispatchQueue.main.async {
+                        if GlasKnoppenStand.shared.knoppen != knoppen {
+                            GlasKnoppenStand.shared.knoppen = knoppen
+                        }
+                    }
+                }
                 return
             }
             if body["kind"] as? String == "hartslag" {

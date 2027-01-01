@@ -509,3 +509,13 @@ Op Gemiddeld en Training alleen datum van–tot; chips en tijdsbalk weg. Server 
 - Top-tikken: verse DOM-query + `location.href` voor links; MouseEvent voor buttons.
 - GlasBalk Spacer `allowsHitTesting(false)` zodat midden van het scherm niet blokkeert.
 - Topbalk-hoogte 48 pt, gelijk aan `.scroll-titel`-band; knoppen uitgelijnd met titel.
+
+
+## Thema PostHog + native Liquid Glass knoppen (2027-01-01, branch fitbit_support)
+Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerknoppen en terug-naar-dag knop op agenda; thema PostHog (sage #d3dac6, amber #cd8407, RoundHog-achtig) met light/dark switching.
+- `static/thema.css`: PostHog-kleuren voor light (exact canvas/ink/primary) en dark variant (sage-donker). Font system-ui als benadering voor RoundHog. Radius 8px, primary knoppen zwart op amber.
+- `static/style.css`: hoofdknoppen volgen primary-foreground (zwart) en 8px radius, 47px hoogte.
+- Native Liquid Glass voor timer (#sessie, #sessie-log, #sessie-stop) en .naar-dag: `native.js` stuurt posities mee in ui-bericht; web-knoppen worden opacity 0; `GlasKnoppenOverlay` in RootView tekent glassEffect-knoppen eroverheen en triggert de klik via kdNativeTap.
+- Alleen actief als window.kdApp (html.native). Geen eigen CSS-glas.
+- Dit bestand bijgewerkt.
+

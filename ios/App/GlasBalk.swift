@@ -313,10 +313,32 @@ struct GlasKnoppenOverlay: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .modifier(GlasVorm(tint: knop.primary ? data.kleur : nil))
+                .modifier(GlasKnopVorm(primary: knop.primary, kleur: data.kleur))
                 .offset(x: knop.x, y: knop.y)
             }
         }
         .allowsHitTesting(true)
+    }
+}
+
+struct GlasKnopVorm: ViewModifier {
+    let primary: Bool
+    let kleur: Color
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            if primary {
+                content.glassEffect(.regular.tint(kleur.opacity(0.7)), in: Capsule())
+            } else {
+                content.glassEffect(.regular, in: Capsule())
+            }
+        } else {
+            content.background(.ultraThinMaterial, in: Capsule())
+        }
+        #else
+        content.background(.ultraThinMaterial, in: Capsule())
+        #endif
     }
 }

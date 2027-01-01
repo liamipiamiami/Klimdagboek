@@ -119,11 +119,14 @@ struct WebView: UIViewRepresentable {
                 if let lijst = body["glas"] as? [[String: Any]] {
                     let knoppen = lijst.compactMap { d -> GlasKnop? in
                         guard let id = d["id"] as? String,
-                              let label = d["label"] as? String,
-                              let x = d["x"] as? CGFloat ?? (d["x"] as? Double).map { CGFloat($0) },
-                              let y = d["y"] as? CGFloat ?? (d["y"] as? Double).map { CGFloat($0) },
-                              let w = d["w"] as? CGFloat ?? (d["w"] as? Double).map { CGFloat($0) },
-                              let h = d["h"] as? CGFloat ?? (d["h"] as? Double).map { CGFloat($0) } else { return nil }
+                              let label = d["label"] as? String else { return nil }
+                        func num(_ key: String) -> CGFloat? {
+                            if let n = d[key] as? CGFloat { return n }
+                            if let n = d[key] as? Double { return CGFloat(n) }
+                            if let n = d[key] as? Int { return CGFloat(n) }
+                            return nil
+                        }
+                        guard let x = num("x"), let y = num("y"), let w = num("w"), let h = num("h") else { return nil }
                         return GlasKnop(id: id, label: label, x: x, y: y, w: w, h: h, primary: d["primary"] as? Bool ?? false)
                     }
                     DispatchQueue.main.async {

@@ -6,7 +6,7 @@ struct RootView: View {
     @State private var fout: String?
     @State private var versie = 0
 
-    private let achtergrond = Color(red: 8 / 255, green: 7 / 255, blue: 11 / 255)
+    private let achtergrond = Color(red: 30 / 255, green: 36 / 255, blue: 30 / 255)
 
     private var invoer: String {
         opgeslagen.isEmpty ? Config.standaardAdres : opgeslagen

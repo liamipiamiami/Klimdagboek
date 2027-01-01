@@ -525,3 +525,6 @@ Wens eigenaar: alle knoppen liquid glass (native, alleen IPA), met name timerkno
 
 - Buildfout opgelost: type-casting in WebView.swift voor glas-knoppen (e5b245a). Nieuwe IPA-build getriggerd.
 
+
+- GlasKnoppenOverlay herschreven (eigen GlasKnopVorm) om Swift-compiler crash te omzeilen (0a14b19). Nieuwe build getriggerd.
+
